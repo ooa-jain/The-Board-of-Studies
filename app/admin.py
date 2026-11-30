@@ -1530,7 +1530,8 @@ def app_settings():
     if kochi:
         kochi["summary"] = summary(kochi)
     return render_template("admin/settings.html", settings=s(), batches=batches(),
-                           stage_count=len(STAGES), kochi=kochi, kochi_default=KOCHI)
+                           stage_count=len(STAGES), kochi=kochi, kochi_default=KOCHI,
+                           choices=_dept_choices() if is_full(current_user()) else [])
 
 
 @bp.post("/settings/next-batch")
@@ -2637,27 +2638,23 @@ def _full_admin_only():
         abort(403)
 
 
-@bp.route("/programmes")
-@admin_required
-def all_programmes():
-    """Every department's programmes, in one table: its list, whether it is
-    run this year, and whether anything has been filled for it."""
-    db = get_db()
+def _programme_rows(depts, year):
+    """Each department's programmes as table rows: its list, whether it is run
+    this year, and whether anything has been filled for it."""
     from .workflow import master_programmes, offered_programmes
-    year = _year()
-    subs = {s["dept_code"]: s for s in db.submissions.find({"academic_year": year},
+    db = get_db()
+    codes = [d["dept_code"] for d in depts]
+    subs = {s["dept_code"]: s for s in db.submissions.find({"academic_year": year, "dept_code": {"$in": codes}},
                                                            {"dept_code": 1, "stages.dept_info": 1, "programmes": 1})}
     rows = []
-    for dept in db.departments.find({**scope_q()}, {"dept_code": 1, "dept_name": 1, "campus": 1, "school": 1,
-                                                   "programmes_master": 1, "programmes": 1}).sort("dept_code", 1):
+    for dept in depts:
         sub = subs.get(dept["dept_code"]) or {}
         offered = offered_programmes(sub) if sub else None
         run = {_row_code(r) for r in offered} if offered is not None else None
         filled = {str(c).upper() for c, parts in (sub.get("programmes") or {}).items()
                   if any((p or {}).get("data") for p in (parts or {}).values() if isinstance(p, dict))}
         seen = set()
-        listed = list(master_programmes(dept)) + [r for r in (offered or [])]
-        for r in listed:
+        for r in list(master_programmes(dept)) + list(offered or []):
             code = _row_code(r)
             if not code or code in seen:
                 continue
@@ -2666,37 +2663,73 @@ def all_programmes():
                          "campus": dept.get("campus", ""), "school": dept.get("school", ""),
                          "code": code, "name": r.get("programme_name", ""), "degree": r.get("degree", ""),
                          "run": None if run is None else code in run, "filled": code in filled})
-    from .access import is_full
-    return render_template("admin/programmes.html", rows=rows, year=year,
-                           can_delete=is_full(current_user()), q=request.args.get("q", ""))
+    return rows
 
 
-@bp.post("/programmes/<dept_code>/<programme_code>/delete")
+_DEPT_FIELDS = {"dept_code": 1, "dept_name": 1, "campus": 1, "school": 1, "programmes_master": 1, "programmes": 1}
+
+
+def _dept_choices():
+    """The departments, for a picker: code and name, by name."""
+    return list(get_db().departments.find({**scope_q()}, {"dept_code": 1, "dept_name": 1, "campus": 1})
+                .sort([("dept_name", 1), ("dept_code", 1)]))
+
+
+@bp.route("/programmes")
 @admin_required
-def programme_delete(dept_code, programme_code):
-    """Remove one programme for good: from the department's list, from every
-    year's Programmes offered, and everything filled and uploaded for it."""
-    _full_admin_only()
+def all_programmes():
+    """Every department's programmes, in one table."""
+    from .access import is_full
+    year = _year()
+    depts = list(get_db().departments.find({**scope_q()}, _DEPT_FIELDS).sort("dept_code", 1))
+    return render_template("admin/programmes.html", rows=_programme_rows(depts, year), year=year,
+                           can_delete=is_full(current_user()), q=request.args.get("q", ""),
+                           choices=_dept_choices())
+
+
+@bp.route("/programmes/open")
+@admin_required
+def programmes_open():
+    """The department picker's Open: to that department's programmes."""
+    code = (request.args.get("dept") or "").strip()
+    if not code:
+        flash("Choose a department first.", "error")
+        return redirect(request.referrer or url_for("admin.all_programmes"))
+    return redirect(url_for("admin.dept_programmes", dept_code=code))
+
+
+@bp.route("/programmes/<dept_code>")
+@admin_required
+def dept_programmes(dept_code):
+    """One department's programmes, with boxes to pick several and delete them."""
+    from .access import is_full
     db = get_db()
-    dept = db.departments.find_one({"dept_code": dept_code}) or abort(404)
-    code = programme_code.strip().upper()
-    back = redirect(url_for("admin.all_programmes", q=request.form.get("q") or None))
-    if (request.form.get("confirm") or "").strip().upper() != code:
-        flash(f"Type the programme code {code} to confirm. Nothing was deleted.", "error")
-        return back
+    dept = db.departments.find_one({"dept_code": dept_code}, _DEPT_FIELDS) or abort(404)
+    year = _year()
+    return render_template("admin/dept_programmes.html", dept=dept, rows=_programme_rows([dept], year),
+                           year=year, can_delete=is_full(current_user()), choices=_dept_choices())
+
+
+def _wipe_programmes(dept, codes):
+    """Remove these programmes for good: from the department's list, from every
+    year's Programmes offered, and everything filled and uploaded for them.
+    Returns (records changed, files deleted)."""
     from .workflow import master_programmes
-    master = [r for r in master_programmes(dept) if _row_code(r) != code]
+    db = get_db()
+    dept_code = dept["dept_code"]
+    codes = {c.strip().upper() for c in codes if c and c.strip()}
+    master = [r for r in master_programmes(dept) if _row_code(r) not in codes]
     db.departments.update_one({"_id": dept["_id"]}, {"$set": {"programmes_master": master, "updated_at": now()}})
     stored, records = [], 0
     for sub in db.submissions.find({"dept_code": dept_code}):
         sets, unsets = {}, {}
         data = ((sub.get("stages") or {}).get("dept_info") or {}).get("data")
         if isinstance(data, dict) and isinstance(data.get("programmes_offered"), list):
-            kept = [r for r in data["programmes_offered"] if not (isinstance(r, dict) and _row_code(r) == code)]
+            kept = [r for r in data["programmes_offered"] if not (isinstance(r, dict) and _row_code(r) in codes)]
             if len(kept) != len(data["programmes_offered"]):
                 sets["stages.dept_info.data.programmes_offered"] = kept
         for key, parts in (sub.get("programmes") or {}).items():
-            if str(key).upper() == code:
+            if str(key).upper() in codes:
                 _stored_names(parts, stored)
                 unsets[f"programmes.{key}"] = ""
         if sets or unsets:
@@ -2708,7 +2741,7 @@ def programme_delete(dept_code, programme_code):
     files = 0
     if stored:
         from .drive_store import trash_later
-        found = list(db.files.find({"dept_code": dept_code, "stored_name": {"$in": sorted(stored)}}))
+        found = list(db.files.find({"dept_code": dept_code, "stored_name": {"$in": sorted(set(stored))}}))
         trash_later([f.get("drive_id") for f in found])
         root = current_app.config["UPLOAD_ROOT"]
         for f in found:
@@ -2718,8 +2751,43 @@ def programme_delete(dept_code, programme_code):
             except OSError:
                 pass
         files = db.files.delete_many({"_id": {"$in": [f["_id"] for f in found]}}).deleted_count
-    audit(_actor(), "programme.deleted", dept_code, {"programme": code, "records": records, "files": files})
+    audit(_actor(), "programme.deleted", dept_code, {"programmes": sorted(codes), "records": records, "files": files})
+    return records, files
+
+
+@bp.post("/programmes/<dept_code>/<programme_code>/delete")
+@admin_required
+def programme_delete(dept_code, programme_code):
+    """Remove one programme for good (All programmes › Delete)."""
+    _full_admin_only()
+    dept = get_db().departments.find_one({"dept_code": dept_code}) or abort(404)
+    code = programme_code.strip().upper()
+    back = redirect(url_for("admin.all_programmes", q=request.form.get("q") or None))
+    if (request.form.get("confirm") or "").strip().upper() != code:
+        flash(f"Type the programme code {code} to confirm. Nothing was deleted.", "error")
+        return back
+    _, files = _wipe_programmes(dept, [code])
     flash(f"{code} is deleted from {dept.get('dept_name')} for good, with everything filled for it "
+          f"({files} file(s)).", "success")
+    return back
+
+
+@bp.post("/programmes/<dept_code>/delete-selected")
+@admin_required
+def programmes_delete_selected(dept_code):
+    """Remove the ticked programmes of one department for good."""
+    _full_admin_only()
+    dept = get_db().departments.find_one({"dept_code": dept_code}) or abort(404)
+    back = redirect(url_for("admin.dept_programmes", dept_code=dept_code))
+    codes = sorted({c.strip().upper() for c in request.form.getlist("code") if c.strip()})
+    if not codes:
+        flash("Tick at least one programme. Nothing was deleted.", "error")
+        return back
+    if (request.form.get("confirm") or "").strip().upper() != "DELETE":
+        flash("Type DELETE to confirm. Nothing was deleted.", "error")
+        return back
+    _, files = _wipe_programmes(dept, codes)
+    flash(f"Deleted {len(codes)} programme(s) from {dept.get('dept_name')} for good: {', '.join(codes)} "
           f"({files} file(s)).", "success")
     return back
 

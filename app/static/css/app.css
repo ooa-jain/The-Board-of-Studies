@@ -5464,3 +5464,14 @@ body.is-intro { margin: 0; background: #060c1a; color: #fff; }
 .ap-del { text-align: right; white-space: nowrap; }
 .ap-none { padding: 12px 16px; margin: 0; }
 @media (max-width: 640px) { .launch-row { flex-direction: column; align-items: flex-start; } .ap-q { min-width: 0; width: 100%; } }
+/* a department picker, and one department's programmes */
+.dept-pick { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.dept-pick select { height: 34px; max-width: 100%; min-width: 0; flex: 1 1 260px; padding: 0 10px; border-radius: 8px;
+  border: 1px solid var(--line, #dfe3ea); background: var(--card, #fff); color: inherit; font: inherit; font-size: .9rem; }
+.launch-row.is-stacked { flex-direction: column; align-items: stretch; }
+.launch-row.is-stacked .dept-pick select { flex: 1 1 320px; }
+.ap-pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ap-pick .dept-pick { flex: 1 1 420px; justify-content: flex-end; }
+.dp-tick { width: 40px; text-align: center; }
+.dp-tick input { width: 17px; height: 17px; cursor: pointer; }
+.dp-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line, #e3e7ee); }

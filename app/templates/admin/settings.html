@@ -147,6 +147,12 @@
         <p class="small muted">Every department's programmes in one list, with Delete for good.</p></div>
       <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.all_programmes') }}">View all programmes</a>
     </div>
+    <div class="launch-row is-stacked">
+      <div><strong>A department's programmes</strong>
+        <p class="small muted">Choose a department: its programmes open on a page of their own, where you tick
+          the ones to delete.</p></div>
+      {% include "admin/_dept_picker.html" %}
+    </div>
     <div class="launch-row is-danger-zone">
       <div><strong>Delete all department data</strong>
         <p class="small muted">Deletes every department's filled forms, uploaded files, comments, query tickets and

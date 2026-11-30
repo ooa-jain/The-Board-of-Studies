@@ -5773,6 +5773,14 @@ html[data-theme="dark"] .launch-row.is-danger-zone strong {
 html[data-theme="dark"] .ap-q {
   border: 1px solid #2e3542;
 }
+html[data-theme="dark"] .dept-pick select {
+  border: 1px solid #2e3542;
+  background: #121519;
+  color: inherit;
+}
+html[data-theme="dark"] .dp-foot {
+  border-top: 1px solid #2e3542;
+}
 
 /* ---- erp.css ---- */
 html[data-theme="dark"] body.erp {

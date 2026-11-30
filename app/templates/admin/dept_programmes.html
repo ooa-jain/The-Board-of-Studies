@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Programmes · {{ dept.dept_name or dept.dept_code }}{% endblock %}
+{% block header %}
+<div class="page-head">
+  <div class="wrap">
+    <div>
+      <div class="crumbs"><a href="{{ url_for('admin.dashboard') }}">Home</a> <span>›</span>
+        <a href="{{ url_for('admin.app_settings') }}">Settings</a> <span>›</span>
+        <a href="{{ url_for('admin.all_programmes') }}">All programmes</a> <span>›</span> {{ dept.dept_code }}</div>
+      <h1>{{ dept.dept_name or dept.dept_code }}</h1>
+      <p>{{ dept.dept_code }}{% if dept.campus %} · {{ dept.campus }}{% endif %}{% if dept.school %} · {{ dept.school }}{% endif %}
+        — every programme under this department, for {{ year|ay }}. Tick the ones to remove and press Delete selected.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+{% include "admin/_tabs.html" %}
+<div class="card">
+  <div class="card-head ap-head">
+    <h3>{{ rows|length }} programme{{ '' if rows|length == 1 else 's' }}</h3>
+    {% set picked = dept.dept_code %}{% set pick_id = 'top' %}
+    {% include "admin/_dept_picker.html" %}
+  </div>
+  <form method="post" action="{{ url_for('admin.programmes_delete_selected', dept_code=dept.dept_code) }}" id="dp-form">
+    <input type="hidden" name="confirm">
+    <div class="table-wrap">
+      <table class="data ap-table">
+        <thead><tr>
+          {% if can_delete and rows %}<th class="dp-tick"><input type="checkbox" id="dp-all" aria-label="Tick every programme"></th>{% endif %}
+          <th>Code</th><th>Programme</th><th>Level</th><th>This year</th><th>Filled</th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+        <tr>
+          {% if can_delete %}<td class="dp-tick"><input type="checkbox" name="code" value="{{ r.code }}" aria-label="Tick {{ r.code }}"></td>{% endif %}
+          <td class="mono">{{ r.code }}</td>
+          <td>{{ r.name }}</td>
+          <td>{{ r.degree }}</td>
+          <td>{% if r.run is none %}<span class="muted">Not chosen yet</span>{% elif r.run %}Run{% else %}<span class="muted">Not run</span>{% endif %}</td>
+          <td>{% if r.filled %}Yes{% else %}<span class="muted">No</span>{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="muted">This department has no programmes.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if can_delete and rows %}
+    <div class="dp-foot">
+      <span class="small muted" id="dp-count">None ticked</span>
+      <button class="btn btn-sm btn-danger" type="submit" id="dp-go" disabled>Delete selected</button>
+    </div>
+    {% endif %}
+  </form>
+</div>
+<script>
+  (function () {
+    var form = document.getElementById("dp-form"), all = document.getElementById("dp-all");
+    if (!form || !all) return;
+    var boxes = form.querySelectorAll('input[name="code"]'), go = document.getElementById("dp-go"),
+        count = document.getElementById("dp-count");
+    function ticked() { return Array.prototype.filter.call(boxes, function (b) { return b.checked; }); }
+    function sync() {
+      var n = ticked().length;
+      go.disabled = !n;
+      count.textContent = n ? n + " ticked" : "None ticked";
+      all.checked = n === boxes.length; all.indeterminate = n > 0 && n < boxes.length;
+    }
+    all.addEventListener("change", function () { boxes.forEach(function (b) { b.checked = all.checked; }); sync(); });
+    boxes.forEach(function (b) { b.addEventListener("change", sync); });
+    form.addEventListener("submit", function (e) {
+      var codes = ticked().map(function (b) { return b.value; });
+      var t = prompt("This deletes " + codes.length + " programme(s) for good — " + codes.join(", ") +
+                     " — with everything filled and uploaded for them.\nType DELETE to confirm.");
+      if (t === null) { e.preventDefault(); return; }
+      form.confirm.value = t;
+    });
+    sync();
+  })();
+</script>
+{% endblock %}

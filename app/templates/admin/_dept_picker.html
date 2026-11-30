@@ -1,0 +1,12 @@
+{# Choose a department, then Open: its programmes on a page of their own.
+   Needs `choices` (code and name of each department). #}
+<form class="dept-pick" method="get" action="{{ url_for('admin.programmes_open') }}">
+  <label class="sr-only" for="dept-pick-{{ pick_id|default('a') }}">Department</label>
+  <select id="dept-pick-{{ pick_id|default('a') }}" name="dept" required>
+    <option value="">Choose a department…</option>
+    {% for d in choices %}
+    <option value="{{ d.dept_code }}" {% if picked == d.dept_code %}selected{% endif %}>{{ d.dept_name or d.dept_code }} · {{ d.dept_code }}{% if d.campus %} · {{ d.campus }}{% endif %}</option>
+    {% endfor %}
+  </select>
+  <button class="btn btn-sm" type="submit">Open its programmes</button>
+</form>

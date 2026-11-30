@@ -15,6 +15,12 @@
 
 {% block content %}
 {% include "admin/_tabs.html" %}
+<div class="card ap-pick-card">
+  <div class="card-body ap-pick">
+    <span><strong>One department at a time:</strong> <span class="small muted">choose it to tick and delete several of its programmes.</span></span>
+    {% set pick_id = 'top' %}{% include "admin/_dept_picker.html" %}
+  </div>
+</div>
 <div class="card">
   <div class="card-head ap-head">
     <h3>{{ rows|length }} programme{{ '' if rows|length == 1 else 's' }}</h3>
@@ -28,7 +34,7 @@
       <tbody>
       {% for r in rows %}
       <tr data-find="{{ (r.dept_code ~ ' ' ~ r.dept_name ~ ' ' ~ r.code ~ ' ' ~ r.name ~ ' ' ~ r.campus ~ ' ' ~ r.school)|lower }}">
-        <td><a href="{{ url_for('admin.department_page', dept_code=r.dept_code) }}">{{ r.dept_name or r.dept_code }}</a>
+        <td><a href="{{ url_for('admin.dept_programmes', dept_code=r.dept_code) }}">{{ r.dept_name or r.dept_code }}</a>
           <div class="small muted">{{ r.dept_code }}{% if r.campus %} · {{ r.campus }}{% endif %}</div></td>
         <td class="mono">{{ r.code }}</td>
         <td>{{ r.name }}</td>

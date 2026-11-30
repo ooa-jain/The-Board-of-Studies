@@ -104,3 +104,31 @@ def test_favicon_everywhere(client):
     r = client.get("/favicon.ico")
     assert r.status_code == 200 and r.data[:4] == b"\x00\x00\x01\x00"
     assert "favicon.ico" in client.get("/workflow").get_data(as_text=True)
+
+
+def test_pick_a_department_then_tick_and_delete_its_programmes(app, client):
+    u, p = make_department(app)
+    from app.db import get_db
+    with app.app_context():
+        code = get_db().users.find_one({"username": u})["dept_code"]
+    year = _offer(app, code)
+    _admin(app, client)
+    settings = client.get("/admin/settings").get_data(as_text=True)
+    assert 'action="/admin/programmes/open"' in settings and f'value="{code}"' in settings
+    r = client.get(f"/admin/programmes/open?dept={code}")
+    assert r.status_code == 302 and r.headers["Location"].endswith(f"/admin/programmes/{code}")
+    page = client.get(f"/admin/programmes/{code}").get_data(as_text=True)
+    assert 'name="code" value="BCA1"' in page and 'name="code" value="KEEP1"' in page and "Delete selected" in page
+    # nothing ticked, or the word not typed: nothing goes
+    client.post(f"/admin/programmes/{code}/delete-selected", data={"confirm": "DELETE"})
+    client.post(f"/admin/programmes/{code}/delete-selected", data={"code": ["BCA1"], "confirm": "no"})
+    with app.app_context():
+        assert "BCA1" in get_db().submissions.find_one({"dept_code": code})["programmes"]
+    client.post(f"/admin/programmes/{code}/delete-selected", data={"code": ["BCA1", "KEEP1"], "confirm": "delete"})
+    with app.app_context():
+        db = get_db()
+        sub = db.submissions.find_one({"dept_code": code, "academic_year": year})
+        assert not sub.get("programmes") and sub["stages"]["dept_info"]["data"]["programmes_offered"] == []
+        assert db.departments.find_one({"dept_code": code})["programmes_master"] == []
+        assert db.files.count_documents({"dept_code": code}) == 0
+    assert "This department has no programmes." in client.get(f"/admin/programmes/{code}").get_data(as_text=True)
