@@ -106,6 +106,16 @@
         <textarea name="banner" rows="2"
                   placeholder="Shown at the top of every page, the sign-in page too — e.g. “The portal closes at 6 pm today.” Empty: no banner.">{{ settings.banner }}</textarea>
       </div>
+      {% if is_full_admin() %}
+      <div class="field">
+        <label for="clarity_id">Microsoft Clarity project ID</label>
+        <input type="text" id="clarity_id" name="clarity_id" value="{{ settings.clarity_id or '' }}"
+               placeholder="e.g. k3x9q2abcd" autocomplete="off" spellcheck="false" pattern="[a-z0-9]{6,20}">
+        <span class="help">Shows where departments get stuck: heatmaps and replays of the sign-in page and the
+          department pages (not the Office's pages). What is typed into boxes is hidden. From
+          clarity.microsoft.com › your project › Settings › Overview. Empty: Clarity is off.</span>
+      </div>
+      {% endif %}
       <label class="check mb-2">
         <input type="checkbox" name="submissions_open" {{ 'checked' if settings.submissions_open }}>
         <span>Submissions are open</span>

@@ -1480,6 +1480,13 @@ def app_settings():
                   "submissions_open": request.form.get("submissions_open") == "on",
                   "banner": (request.form.get("banner") or "").strip(),
                   "updated_at": now()}
+        if "clarity_id" in request.form:
+            cid = (request.form.get("clarity_id") or "").strip()
+            if cid and not re.fullmatch(r"[a-z0-9]{6,20}", cid):
+                flash("The Microsoft Clarity project ID is letters and numbers only, as Clarity shows it "
+                      "(e.g. k3x9q2abcd). Nothing was saved.", "error")
+                return redirect(url_for("admin.app_settings"))
+            fields["clarity_id"] = cid
         # the batches: the current one, and the earlier ones whose syllabi
         # departments keep — "2024-2025", one per line (or comma-separated)
         if "current_batch" in request.form:

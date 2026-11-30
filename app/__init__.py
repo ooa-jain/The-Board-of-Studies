@@ -16,9 +16,11 @@ def create_app(config_object=Config):
     app = Flask(__name__, static_folder="static", template_folder="templates")
     app.config.from_object(config_object)
     # nginx passes the scheme and host on; links written into downloads
-    # (Excel, Word) must be the site's https address, not 127.0.0.1
+    # (Excel, Word) must be the site's https address, not 127.0.0.1. It also
+    # passes the visitor's address (behind Cloudflare, the real one: see
+    # deploy/cloudflare-realip.sh), so the audit log's sign-ins show who
     from werkzeug.middleware.proxy_fix import ProxyFix
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     logging.basicConfig(
         level=logging.DEBUG if app.config["DEBUG"] else logging.INFO,
