@@ -5662,24 +5662,6 @@ html[data-theme="dark"] .intro-go {
   background: #f59e0b;
   color: #a6c1f2;
 }
-html[data-theme="dark"] .login-intro {
-  border: 1px solid #2e3646;
-  background: #101925;
-  color: #ced8e6;
-}
-html[data-theme="dark"] .login-intro:hover {
-  border-color: #2c5488;
-  background: #121c2b;
-}
-html[data-theme="dark"] .login-intro-play {
-  background: #2962ae;
-}
-html[data-theme="dark"] .login-intro-play svg {
-  fill: #ffffff;
-}
-html[data-theme="dark"] .login-intro small {
-  color: #9ea6b6;
-}
 html[data-theme="dark"] .intro-dialog {
   border: 0;
   background: #2854ae;

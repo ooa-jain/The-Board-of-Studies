@@ -60,5 +60,6 @@ def test_intro_film_first_then_terms_and_skip(app, client):
 def test_sign_in_page_offers_the_intro(client):
     page = client.get("/").get_data(as_text=True)
     # the sign-in page plays the narrated walkthrough, in English only
-    assert 'id="intro-open"' in page and "Watch the intro" in page and "video/walkthrough-intro.mp4" in page
+    assert "data-intro-open" in page and "Watch intro" in page and "video/walkthrough-intro.mp4" in page
+    assert 'id="intro-open"' not in page and "narrated walkthrough" not in page
     assert 'class="intro-langs"' not in page
