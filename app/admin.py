@@ -2678,13 +2678,20 @@ def _dept_choices():
 @bp.route("/programmes")
 @admin_required
 def all_programmes():
-    """Every department's programmes, in one table."""
-    from .access import is_full
+    """Every department, with how many programmes it has; one click opens
+    its programmes on a page of their own, to tick and delete."""
     year = _year()
-    depts = list(get_db().departments.find({**scope_q()}, _DEPT_FIELDS).sort("dept_code", 1))
-    return render_template("admin/programmes.html", rows=_programme_rows(depts, year), year=year,
-                           can_delete=is_full(current_user()), q=request.args.get("q", ""),
-                           choices=_dept_choices())
+    depts = list(get_db().departments.find({**scope_q()}, _DEPT_FIELDS).sort([("dept_name", 1), ("campus", 1)]))
+    rows = _programme_rows(depts, year)
+    count, filled = {}, {}
+    for r in rows:
+        count[r["dept_code"]] = count.get(r["dept_code"], 0) + 1
+        filled[r["dept_code"]] = filled.get(r["dept_code"], 0) + (1 if r["filled"] else 0)
+    listing = [{"dept_code": d["dept_code"], "dept_name": d.get("dept_name", ""), "campus": d.get("campus", ""),
+                "school": d.get("school", ""), "count": count.get(d["dept_code"], 0),
+                "filled": filled.get(d["dept_code"], 0)} for d in depts]
+    return render_template("admin/programmes.html", depts=listing, total=len(rows), year=year,
+                           q=request.args.get("q", ""))
 
 
 @bp.route("/programmes/open")
@@ -2762,7 +2769,7 @@ def programme_delete(dept_code, programme_code):
     _full_admin_only()
     dept = get_db().departments.find_one({"dept_code": dept_code}) or abort(404)
     code = programme_code.strip().upper()
-    back = redirect(url_for("admin.all_programmes", q=request.form.get("q") or None))
+    back = redirect(url_for("admin.dept_programmes", dept_code=dept_code))
     if (request.form.get("confirm") or "").strip().upper() != code:
         flash(f"Type the programme code {code} to confirm. Nothing was deleted.", "error")
         return back
@@ -2795,8 +2802,10 @@ def programmes_delete_selected(dept_code):
 @bp.post("/settings/delete-all-data")
 @admin_required
 def delete_all_data():
-    """Empty every department's record — forms, uploads, comments, queries,
-    notices — keeping the departments, their logins and programme lists."""
+    """Start every department afresh: delete what each has entered and
+    uploaded — forms, files, comments, queries, notices — and its login, then
+    issue every active department a new login (its name and campus, and a
+    seven-digit password). The departments and their programme lists stay."""
     import shutil
     _full_admin_only()
     db = get_db()
@@ -2806,15 +2815,26 @@ def delete_all_data():
     from .drive_store import trash_later
     trash_later([r.get("drive_id") for r in db.files.find({}, {"drive_id": 1})])
     counts = {col: db[col].delete_many({}).deleted_count
-              for col in ("submissions", "files", "comments", "notifications", "versions", "queries")}
+              for col in ("submissions", "files", "comments", "notifications", "versions", "queries", "people")}
     root = current_app.config["UPLOAD_ROOT"]
     for child in (root.iterdir() if root.is_dir() else []):
         if child.is_dir():
             shutil.rmtree(child, ignore_errors=True)
+    # the old logins go, and with them who has signed in and agreed the terms
+    counts["logins"] = db.users.delete_many({"role": "department"}).deleted_count
+    db.departments.update_many({}, {"$unset": {
+        "username": "", "initial_password": "", "credentials_generated_at": "", "credentials_generated_by": "",
+        "first_login_at": "", "terms": "", "intro": ""}})
+    made = 0
+    for dept in list(db.departments.find({"active": True})):
+        issue_department_login(db, dept, actor=_actor())
+        made += 1
+    counts["new_logins"] = made
     audit(_actor(), "data.deleted_all", detail=counts)
-    flash(f"All department data is deleted: {counts['submissions']} record(s), {counts['files']} file(s), "
-          f"{counts['queries']} query ticket(s). Departments, logins and programme lists are kept.", "success")
-    return redirect(url_for("admin.app_settings"))
+    flash(f"All department data is deleted ({counts['submissions']} record(s), {counts['files']} file(s), "
+          f"{counts['logins']} old login(s)). {made} department(s) have a new login, listed below — "
+          "print this sheet and give each department its slip.", "success")
+    return redirect(url_for("admin.credential_sheet"))
 
 
 @bp.post("/settings/remove-demo")

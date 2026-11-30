@@ -5781,6 +5781,9 @@ html[data-theme="dark"] .dept-pick select {
 html[data-theme="dark"] .dp-foot {
   border-top: 1px solid #2e3542;
 }
+html[data-theme="dark"] .ap-row:hover td {
+  background: rgba(46, 117, 182, 0.06);
+}
 
 /* ---- erp.css ---- */
 html[data-theme="dark"] body.erp {

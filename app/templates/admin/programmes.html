@@ -6,8 +6,8 @@
     <div>
       <div class="crumbs"><a href="{{ url_for('admin.dashboard') }}">Home</a> <span>›</span> Settings <span>›</span> All programmes</div>
       <h1>All programmes</h1>
-      <p>Every department's programmes in one list, for {{ year|ay }}. Delete removes a programme for good —
-        from the department's list and with everything filled and uploaded for it.</p>
+      <p>Every department and how many programmes it has, for {{ year|ay }}. Click a department to see its
+        programmes on a page of their own, tick the ones to remove and delete them.</p>
     </div>
   </div>
 </div>
@@ -15,44 +15,28 @@
 
 {% block content %}
 {% include "admin/_tabs.html" %}
-<div class="card ap-pick-card">
-  <div class="card-body ap-pick">
-    <span><strong>One department at a time:</strong> <span class="small muted">choose it to tick and delete several of its programmes.</span></span>
-    {% set pick_id = 'top' %}{% include "admin/_dept_picker.html" %}
-  </div>
-</div>
 <div class="card">
   <div class="card-head ap-head">
-    <h3>{{ rows|length }} programme{{ '' if rows|length == 1 else 's' }}</h3>
-    <input type="search" id="ap-q" class="ap-q" placeholder="Search a department, a code or a name"
-           value="{{ q }}" aria-label="Search the programmes">
+    <h3>{{ depts|length }} department{{ '' if depts|length == 1 else 's' }} · {{ total }} programme{{ '' if total == 1 else 's' }}</h3>
+    <input type="search" id="ap-q" class="ap-q" placeholder="Search a department, a campus or a school"
+           value="{{ q }}" aria-label="Search the departments">
   </div>
   <div class="table-wrap">
     <table class="data ap-table">
-      <thead><tr><th>Department</th><th>Code</th><th>Programme</th><th>Level</th><th>This year</th><th>Filled</th>
-        {% if can_delete %}<th><span class="sr-only">Delete</span></th>{% endif %}</tr></thead>
+      <thead><tr><th>Department</th><th>Campus</th><th>School</th><th class="num">Programmes</th><th class="num">Filled</th><th></th></tr></thead>
       <tbody>
-      {% for r in rows %}
-      <tr data-find="{{ (r.dept_code ~ ' ' ~ r.dept_name ~ ' ' ~ r.code ~ ' ' ~ r.name ~ ' ' ~ r.campus ~ ' ' ~ r.school)|lower }}">
-        <td><a href="{{ url_for('admin.dept_programmes', dept_code=r.dept_code) }}">{{ r.dept_name or r.dept_code }}</a>
-          <div class="small muted">{{ r.dept_code }}{% if r.campus %} · {{ r.campus }}{% endif %}</div></td>
-        <td class="mono">{{ r.code }}</td>
-        <td>{{ r.name }}</td>
-        <td>{{ r.degree }}</td>
-        <td>{% if r.run is none %}<span class="muted">Not chosen yet</span>{% elif r.run %}Run{% else %}<span class="muted">Not run</span>{% endif %}</td>
-        <td>{% if r.filled %}Yes{% else %}<span class="muted">No</span>{% endif %}</td>
-        {% if can_delete %}
-        <td class="ap-del">
-          <form method="post" action="{{ url_for('admin.programme_delete', dept_code=r.dept_code, programme_code=r.code) }}"
-                onsubmit="var t = prompt('This deletes {{ r.code }} from {{ (r.dept_name or r.dept_code)|e }} for good, with everything filled for it.\nType {{ r.code }} to confirm.'); if (t === null) return false; this.confirm.value = t; this.q.value = document.getElementById('ap-q').value; return true;">
-            <input type="hidden" name="confirm"><input type="hidden" name="q">
-            <button class="btn btn-ghost btn-sm is-danger" type="submit">Delete</button>
-          </form>
-        </td>
-        {% endif %}
+      {% for d in depts %}
+      {% set url = url_for('admin.dept_programmes', dept_code=d.dept_code) %}
+      <tr class="ap-row" data-href="{{ url }}" data-find="{{ (d.dept_code ~ ' ' ~ d.dept_name ~ ' ' ~ d.campus ~ ' ' ~ d.school)|lower }}">
+        <td><a href="{{ url }}">{{ d.dept_name or d.dept_code }}</a><div class="small muted">{{ d.dept_code }}</div></td>
+        <td>{{ d.campus }}</td>
+        <td class="small">{{ d.school }}</td>
+        <td class="num">{{ d.count }}</td>
+        <td class="num">{% if d.filled %}{{ d.filled }}{% else %}<span class="muted">0</span>{% endif %}</td>
+        <td class="ap-del"><a class="btn btn-ghost btn-sm" href="{{ url }}">Open programmes ›</a></td>
       </tr>
       {% else %}
-      <tr><td colspan="7" class="muted">No programmes yet.</td></tr>
+      <tr><td colspan="6" class="muted">No departments yet.</td></tr>
       {% endfor %}
       </tbody>
     </table>
@@ -72,6 +56,10 @@
       none.hidden = shown > 0 || !rows.length;
     }
     q.addEventListener("input", run);
+    // the whole row opens the department
+    rows.forEach(function (r) {
+      r.addEventListener("click", function (e) { if (!e.target.closest("a, button")) location.href = r.dataset.href; });
+    });
     run();
   })();
 </script>

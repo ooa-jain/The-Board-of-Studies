@@ -38,7 +38,10 @@ def test_all_programmes_lists_and_deletes_for_good(app, client):
     year = _offer(app, code)
     _admin(app, client)
     page = client.get("/admin/programmes").get_data(as_text=True)
-    assert "All programmes" in page and "BCA1" in page and "KEEP1" in page and "Delete" in page
+    # a list of departments, each opening its own programmes
+    assert "All programmes" in page and f'href="/admin/programmes/{code}"' in page and "BCA1" not in page
+    dpage = client.get(f"/admin/programmes/{code}").get_data(as_text=True)
+    assert "BCA1" in dpage and "KEEP1" in dpage
     assert 'href="/admin/programmes"' in client.get("/admin/settings").get_data(as_text=True)
     # the wrong code deletes nothing
     client.post(f"/admin/programmes/{code}/BCA1/delete", data={"confirm": "nope"})
@@ -52,29 +55,42 @@ def test_all_programmes_lists_and_deletes_for_good(app, client):
         assert [r["programme_code"] for r in sub["stages"]["dept_info"]["data"]["programmes_offered"]] == ["KEEP1"]
         assert [r["programme_code"] for r in db.departments.find_one({"dept_code": code})["programmes_master"]] == ["KEEP1"]
         assert db.files.count_documents({"dept_code": code}) == 0
-    assert '<td class="mono">BCA1</td>' not in client.get("/admin/programmes").get_data(as_text=True)
+    assert '<td class="mono">BCA1</td>' not in client.get(f"/admin/programmes/{code}").get_data(as_text=True)
 
 
-def test_delete_all_data_keeps_departments_and_logins(app, client):
+def test_delete_all_data_resets_logins_with_name_campus_and_7_digits(app, client):
+    import re
     u, p = make_department(app)
     from app.db import get_db
     with app.app_context():
         code = get_db().users.find_one({"username": u})["dept_code"]
     _offer(app, code)
+    # the department is signed in elsewhere when the Office resets everything
+    other = app.test_client()
+    login(other, u, p)
+    assert other.get("/department/").status_code == 200
     _admin(app, client)
     client.post("/admin/settings/delete-all-data", data={"confirm": "delete"})
     with app.app_context():
         assert get_db().submissions.count_documents({}) > 0
-    client.post("/admin/settings/delete-all-data", data={"confirm": "DELETE ALL"})
+    r = client.post("/admin/settings/delete-all-data", data={"confirm": "DELETE ALL"})
+    assert r.headers["Location"].endswith("/admin/credentials/sheet")
     with app.app_context():
         db = get_db()
         assert db.submissions.count_documents({}) == 0 and db.files.count_documents({}) == 0
-        assert db.departments.find_one({"dept_code": code}) and db.users.find_one({"username": u})
-        assert [r["programme_code"] for r in db.departments.find_one({"dept_code": code})["programmes_master"]]
-    # the department can still sign in
+        assert not db.users.find_one({"username": u})                       # the old login is gone
+        dept = db.departments.find_one({"dept_code": code})
+        assert [r["programme_code"] for r in dept["programmes_master"]]      # the programme list stays
+        assert dept["username"] == "commerce.jainglobal", dept["username"]
+        assert re.fullmatch(r"\d{7}", dept["initial_password"]), dept["initial_password"]
+        new_u, new_p = dept["username"], dept["initial_password"]
+    # the old session is signed out at its next click; the new login works
+    assert other.get("/department/").status_code == 302
     client.get("/logout")
-    login(client, u, p)
-    assert client.get("/department/").status_code == 200
+    assert login(client, u, p).status_code != 302 or "/department" not in login(client, u, p).headers.get("Location", "")
+    client.get("/logout")
+    r = login(client, new_u, new_p)
+    assert r.status_code == 302
 
 
 def test_remove_demo_data_hides_the_demo_tools(app, client):
@@ -132,3 +148,15 @@ def test_pick_a_department_then_tick_and_delete_its_programmes(app, client):
         assert db.departments.find_one({"dept_code": code})["programmes_master"] == []
         assert db.files.count_documents({"dept_code": code}) == 0
     assert "This department has no programmes." in client.get(f"/admin/programmes/{code}").get_data(as_text=True)
+
+
+def test_same_name_same_campus_gets_the_school_added(app):
+    from app.db import department_username, get_db, issue_department_login
+    make_department(app, "MGT-A", "Department of Management", "School of Commerce")
+    make_department(app, "MGT-B", "Department of Management", "School of Business")
+    with app.app_context():
+        db = get_db()
+        db.users.delete_many({"dept_code": {"$in": ["MGT-A", "MGT-B"]}})
+        a, _ = issue_department_login(db, db.departments.find_one({"dept_code": "MGT-A"}))
+        b, _ = issue_department_login(db, db.departments.find_one({"dept_code": "MGT-B"}))
+    assert a == "management.jainglobal" and b == "management.jainglobal.sb", (a, b)

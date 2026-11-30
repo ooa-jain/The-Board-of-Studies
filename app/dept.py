@@ -120,6 +120,13 @@ def _ask_who():
     u = session.get("user") or {}
     if u.get("role") != "department":
         return None
+    # the login was removed or switched off (Settings › Delete all department
+    # data, or the department turned off): signed out at the next click
+    if not get_db().users.find_one({"username": u.get("username"), "role": "department", "active": True},
+                                   {"_id": 1}):
+        session.pop("user", None)
+        flash("This login is no longer valid. Sign in with the login issued to your department.", "error")
+        return redirect(url_for("public.landing"))
     p = u.get("person")
     if not p:
         # this browser has said who it is before: no need to ask again

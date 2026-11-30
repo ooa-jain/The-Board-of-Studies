@@ -126,34 +126,56 @@ def _initials(text: str, keep: int = 4, drop=frozenset()) -> str:
     return "".join(w[0] for w in words)[:keep].lower()
 
 
-def department_username(db, dept) -> str:
-    """department + school + a number, e.g. ``cse.scse.4713``.
+def _letters(text: str, drop=frozenset()) -> str:
+    """The words of a name run together, small letters and digits only,
+    without the little words: "Computer Science and Engineering" gives
+    "computerscienceengineering"."""
+    words = ["".join(ch for ch in w if ch.isalnum()) for w in (text or "").lower().split()]
+    return "".join(w for w in words if w and w not in _GRAMMAR and w not in drop)
 
-    The department and the school say whose login it is at a glance; the
-    number keeps the same department at a second campus from colliding with
-    the first. Nothing about a person appears in it. The number is drawn
-    again if it is already taken.
+
+def department_username(db, dept) -> str:
+    """The department's name and its campus, e.g. ``commerce.jainglobal`` or
+    ``artdesign.kochi``.
+
+    It says whose login it is at a glance, and the campus keeps one
+    department at two campuses apart. Nothing about a person appears in it.
+    If another department already has the name, its school's initials are
+    added, then a number.
     """
-    # "Department" is dropped from the first half because every department
-    # carries it; "School" is kept in the second, where it tells the two
-    # halves apart — cse.scse, not cse.cse.
-    stem = (f"{_initials(dept.get('dept_name', ''), drop={'department'})}"
-            f".{_initials(dept.get('school', ''))}")
-    for _ in range(40):
-        candidate = f"{stem}.{secrets.randbelow(9000) + 1000}"
+    name = (dept.get("dept_name") or "").strip()
+    for lead in ("department of ", "dept. of ", "dept of "):
+        if name.lower().startswith(lead):
+            name = name[len(lead):]
+    first = _letters(name, drop={"department"})[:32] or slugify_username(dept["dept_code"]).replace(".", "")
+    campus = _letters(dept.get("campus") or "", drop={"campus"})[:16]
+    stem = f"{first}.{campus}" if campus else first
+
+    def free(candidate):
         clash = db.users.find_one({"username": candidate})
-        if not clash or clash.get("dept_code") == dept.get("dept_code"):
-            return candidate
-    # 40 collisions on a 4-digit number means something is very wrong; fall
-    # back to the code, which is unique by construction.
+        return not clash or clash.get("dept_code") == dept.get("dept_code")
+
+    if free(stem):
+        return stem
+    school = _initials(dept.get("school", ""))
+    if school != "dept" and free(f"{stem}.{school}"):
+        return f"{stem}.{school}"
+    for n in range(2, 100):
+        if free(f"{stem}{n}"):
+            return f"{stem}{n}"
     return slugify_username(dept["dept_code"])
+
+
+def generate_pin(length: int = 7) -> str:
+    """A department's password: seven digits, easy to read out and type."""
+    return "".join(secrets.choice(string.digits) for _ in range(length))
 
 
 def issue_department_login(db, dept, actor="system", reset=False):
     """Create or reset one department's login and return (username, password).
 
-    Both halves are generated: the username from the department and its
-    school plus a number, the password freshly drawn. Single, bulk, seed and
+    Both halves are generated: the username from the department's name and
+    its campus, the password seven digits freshly drawn. Single, bulk, seed and
     import all call this, so a login issued one way is identical to one
     issued another, and nobody has to key one in by hand.
 
@@ -164,7 +186,7 @@ def issue_department_login(db, dept, actor="system", reset=False):
     dept_code = dept["dept_code"]
     username = dept.get("username") or department_username(db, dept)
 
-    password = generate_password()
+    password = generate_pin()
     db.users.update_one(
         {"username": username},
         {"$set": {"username": username,

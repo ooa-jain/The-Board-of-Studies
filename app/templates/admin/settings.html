@@ -144,7 +144,7 @@
     </div>
     <div class="launch-row">
       <div><strong>All programmes</strong>
-        <p class="small muted">Every department's programmes in one list, with Delete for good.</p></div>
+        <p class="small muted">Every department in one list: click one to see its programmes, tick and delete them.</p></div>
       <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.all_programmes') }}">View all programmes</a>
     </div>
     <div class="launch-row is-stacked">
@@ -156,9 +156,11 @@
     <div class="launch-row is-danger-zone">
       <div><strong>Delete all department data</strong>
         <p class="small muted">Deletes every department's filled forms, uploaded files, comments, query tickets and
-          notices, for every year. The departments, their logins and programme lists stay. This cannot be undone.</p></div>
+          notices, for every year, and every department login. Each active department then gets a new login — its
+          name and campus (e.g. <span class="mono">commerce.jainglobal</span>) and a 7-digit password — ready on the
+          credential sheet. The departments and their programme lists stay. This cannot be undone.</p></div>
       <form method="post" action="{{ url_for('admin.delete_all_data') }}"
-            onsubmit="var t = prompt('This deletes ALL department data for good.\nType DELETE ALL to confirm.'); if (t === null) return false; this.confirm.value = t; return true;">
+            onsubmit="var t = prompt('This deletes ALL department data and every department login for good, then makes new logins.\nType DELETE ALL to confirm.'); if (t === null) return false; this.confirm.value = t; return true;">
         <input type="hidden" name="confirm">
         <button class="btn btn-sm btn-danger" type="submit">Delete all department data</button>
       </form>
