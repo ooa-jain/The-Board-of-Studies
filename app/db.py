@@ -137,22 +137,35 @@ def _letters(text: str, drop=frozenset()) -> str:
     return "".join(w for w in words if w and w not in _GRAMMAR and w not in drop)
 
 
-def department_username(db, dept) -> str:
-    """The department's name and its campus, e.g. ``commerce.jainglobal`` or
-    ``artdesign.kochi``.
+def _short(text: str, keep: int, drop=frozenset()) -> str:
+    """A short form of a name: the initials when it has several words
+    (Computer Science and Engineering → cse), else its first letters
+    (Management → manag, Lalbagh → lalb)."""
+    words = [w for w in "".join(ch if ch.isalnum() else " " for ch in (text or "").lower()).split()
+             if w not in _GRAMMAR and w not in drop]
+    if not words:
+        return ""
+    if len(words) == 1:
+        return words[0][:keep]
+    return "".join(w[0] for w in words)[:keep]
 
-    It says whose login it is at a glance, and the campus keeps one
-    department at two campuses apart. Nothing about a person appears in it.
-    If another department already has the name, its school's initials are
-    added, then a number.
+
+def department_username(db, dept) -> str:
+    """Department, campus and city, short: ``manag.lalb.bang``,
+    ``cse.jain.bang``, ``comme.koch.koch``.
+
+    The department is its initials (or its first five letters when it is one
+    word), then the first four letters of the campus and of the city. Nothing
+    about a person appears in it. If another department already has the
+    name, its school's initials are added, then a number.
     """
     name = (dept.get("dept_name") or "").strip()
-    for lead in ("department of ", "dept. of ", "dept of "):
-        if name.lower().startswith(lead):
-            name = name[len(lead):]
-    first = _letters(name, drop={"department"})[:32] or slugify_username(dept["dept_code"]).replace(".", "")
-    campus = _letters(dept.get("campus") or "", drop={"campus"})[:16]
-    stem = f"{first}.{campus}" if campus else first
+    first = _short(name, 5, drop={"department"}) or slugify_username(dept["dept_code"]).replace(".", "")
+    campus = "".join(ch for ch in " ".join(w for w in (dept.get("campus") or "").lower().split()
+                                           if w not in ("the", "campus")) if ch.isalnum())[:4]
+    place = dept.get("place") or ("Kochi" if "kochi" in (dept.get("campus") or "").lower() else "Bangalore")
+    city = "".join(ch for ch in place.lower() if ch.isalpha())[:4]
+    stem = ".".join(x for x in (first, campus, city) if x)
 
     def free(candidate):
         clash = db.users.find_one({"username": candidate})
@@ -169,16 +182,25 @@ def department_username(db, dept) -> str:
     return slugify_username(dept["dept_code"])
 
 
-def generate_pin(length: int = 7) -> str:
-    """A department's password: seven digits, easy to read out and type."""
-    return "".join(secrets.choice(string.digits) for _ in range(length))
+_DEPT_PW = "abcdefghjkmnpqrstuvwxyz23456789"      # no look-alikes: 0/o, 1/l/i
+
+
+def generate_pin(length: int = 10) -> str:
+    """A department's password: ten small letters and digits, easy to read
+    out (no 0/o or 1/l/i). Only its hash is stored; the clear one is shown
+    on the credential sheet until the department first signs in."""
+    while True:
+        pw = "".join(secrets.choice(_DEPT_PW) for _ in range(length))
+        if any(c.isdigit() for c in pw) and any(c.isalpha() for c in pw):
+            return pw
 
 
 def issue_department_login(db, dept, actor="system", reset=False):
     """Create or reset one department's login and return (username, password).
 
-    Both halves are generated: the username from the department's name and
-    its campus, the password seven digits freshly drawn. Single, bulk, seed and
+    Both halves are generated: the username from the department, its campus
+    and city (manag.lalb.bang), the password ten letters and digits freshly
+    drawn (stored only as a hash). Single, bulk, seed and
     import all call this, so a login issued one way is identical to one
     issued another, and nobody has to key one in by hand.
 

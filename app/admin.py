@@ -680,6 +680,46 @@ def departments_clear():
     return redirect(url_for("admin.departments"))
 
 
+def _master_list():
+    """The department master as seed.py holds it (from the Office of
+    Academic Affairs workbook): (faculty, school, name, place, campus, code)."""
+    import importlib.util
+    from pathlib import Path
+    path = Path(current_app.root_path).parent / "seed.py"
+    spec = importlib.util.spec_from_file_location("bos_seed_master", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.SEED_DEPARTMENTS
+
+
+@bp.post("/departments/restore")
+@admin_required
+def departments_restore():
+    """Put back every department of the master list that is missing, and
+    issue a login to every department that has none — the undo for Remove
+    every department. Departments that are there are left as they are."""
+    from .access import is_full
+    if not is_full(current_user()):
+        abort(403)
+    db = get_db()
+    added = 0
+    for faculty, school, name, place, campus, code in _master_list():
+        if db.departments.find_one({"dept_code": code}, {"_id": 1}):
+            continue
+        db.departments.insert_one({"dept_code": code, "faculty": faculty, "school": school, "dept_name": name,
+                                   "place": place, "campus": campus, "active": True,
+                                   "created_at": now(), "updated_at": now()})
+        added += 1
+    made = 0
+    for dept in list(db.departments.find({"active": True, "username": {"$exists": False}}).sort("dept_code", 1)):
+        issue_department_login(db, dept, actor=_actor())
+        made += 1
+    audit(_actor(), "departments.restored", detail={"added": added, "logins": made})
+    flash(f"Restored {added} department(s) from the master list and issued {made} new login(s), listed below — "
+          "print this sheet and give each department its slip.", "success")
+    return redirect(url_for("admin.credential_sheet"))
+
+
 @bp.route("/credentials/bulk", methods=["POST"])
 @admin_required
 def bulk_credentials():
@@ -2806,7 +2846,7 @@ def delete_all_data():
     """Start every department afresh: delete what each has entered and
     uploaded — forms, files, comments, queries, notices — and its login, then
     issue every active department a new login (its name and campus, and a
-    seven-digit password). The departments and their programme lists stay."""
+    ten-character password). The departments and their programme lists stay."""
     import shutil
     _full_admin_only()
     db = get_db()

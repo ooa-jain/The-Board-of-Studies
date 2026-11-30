@@ -8,8 +8,8 @@
       <div class="crumbs"><a href="{{ url_for('admin.dashboard') }}">Home</a> <span>›</span> Departments</div>
       <h1>Department master</h1>
       <p>Logins are issued in one go, not one department at a time. The username is the
-         department, its school and a number; the password is generated alongside it and
-         shown once, until that department signs in.</p>
+         department, its campus and city (e.g. cse.jain.bang); the 10-character password is
+         generated alongside it and shown on the credential sheet until that department signs in.</p>
     </div>
     {% if can('departments', 'edit') %}
     <div class="spacer flex flex-wrap">
@@ -27,6 +27,17 @@
 
 {% block content %}
 {% set may_edit = can('departments', 'edit') %}
+{% if is_full_admin() and not total %}
+<div class="card restore-card">
+  <div class="card-body restore-body">
+    <div><strong>There are no departments.</strong>
+      <p class="small muted">Restore every department from the master list (the Office of Academic Affairs workbook)
+        and issue each a new login. Its programmes come back with it.</p></div>
+    <form method="post" action="{{ url_for('admin.departments_restore') }}">
+      <button class="btn" type="submit">Restore every department</button></form>
+  </div>
+</div>
+{% endif %}
 {% if may_edit and not demo_hidden %}
 <div class="demo-strip">
   <span class="demo-badge" aria-hidden="true">DEMO</span>
@@ -223,10 +234,13 @@
       other copy inside the portal.
     </p>
     <p class="small muted">
-      It is recoverable: <span class="mono">python seed.py --logins</span> rebuilds the
-      whole master from the Office of Academic Affairs workbook and issues fresh logins. What
-      does not come back is the submitted work.
+      It is recoverable: <strong>Restore every department</strong> (below, and at the top of this page when
+      it is empty) puts the whole master back from the Office of Academic Affairs workbook and issues fresh
+      logins. What does not come back is the submitted work.
     </p>
+    <form method="post" action="{{ url_for('admin.departments_restore') }}" class="mb-2">
+      <button class="btn btn-sm" type="submit">Restore every department</button>
+    </form>
     <form method="post" action="{{ url_for('admin.departments_clear') }}" class="flex flex-wrap">
       <label class="sr-only" for="confirm-clear">Type REMOVE ALL to confirm</label>
       <input id="confirm-clear" type="text" name="confirm" autocomplete="off"

@@ -58,7 +58,7 @@ def test_all_programmes_lists_and_deletes_for_good(app, client):
     assert '<td class="mono">BCA1</td>' not in client.get(f"/admin/programmes/{code}").get_data(as_text=True)
 
 
-def test_delete_all_data_resets_logins_with_name_campus_and_7_digits(app, client):
+def test_delete_all_data_resets_logins_with_short_name_campus_city(app, client):
     import re
     u, p = make_department(app)
     from app.db import get_db
@@ -81,8 +81,8 @@ def test_delete_all_data_resets_logins_with_name_campus_and_7_digits(app, client
         assert not db.users.find_one({"username": u})                       # the old login is gone
         dept = db.departments.find_one({"dept_code": code})
         assert [r["programme_code"] for r in dept["programmes_master"]]      # the programme list stays
-        assert dept["username"] == "commerce.jainglobal", dept["username"]
-        assert re.fullmatch(r"\d{7}", dept["initial_password"]), dept["initial_password"]
+        assert dept["username"] == "comme.jain.bang", dept["username"]
+        assert re.fullmatch(r"[a-z0-9]{10}", dept["initial_password"]), dept["initial_password"]
         new_u, new_p = dept["username"], dept["initial_password"]
     # the old session is signed out at its next click; the new login works
     assert other.get("/department/").status_code == 302
@@ -159,4 +159,33 @@ def test_same_name_same_campus_gets_the_school_added(app):
         db.users.delete_many({"dept_code": {"$in": ["MGT-A", "MGT-B"]}})
         a, _ = issue_department_login(db, db.departments.find_one({"dept_code": "MGT-A"}))
         b, _ = issue_department_login(db, db.departments.find_one({"dept_code": "MGT-B"}))
-    assert a == "management.jainglobal" and b == "management.jainglobal.sb", (a, b)
+    assert a == "manag.jain.bang" and b == "manag.jain.bang.sb", (a, b)
+
+
+
+def test_restore_every_department_after_removing_them(app, client):
+    import re
+    from app.db import get_db
+    _admin(app, client)
+    client.post("/admin/departments/clear", data={"confirm": "REMOVE ALL"})
+    with app.app_context():
+        assert get_db().departments.count_documents({}) == 0
+    page = client.get("/admin/departments").get_data(as_text=True)
+    assert "There are no departments." in page and 'action="/admin/departments/restore"' in page
+    r = client.post("/admin/departments/restore")
+    assert r.headers["Location"].endswith("/admin/credentials/sheet")
+    with app.app_context():
+        db = get_db()
+        n = db.departments.count_documents({})
+        assert n > 50
+        cse = db.departments.find_one({"dept_code": "CSE-JGC"})
+        assert cse["username"] == "cse.jain.bang" and re.fullmatch(r"[a-z0-9]{10}", cse["initial_password"])
+        assert db.departments.find_one({"dept_code": "CSE-KCH"})["username"] == "cse.koch.koch"
+        assert db.users.count_documents({"role": "department"}) == n
+        names = [d["username"] for d in db.departments.find({})]
+        assert len(names) == len(set(names))
+    # a second press adds nothing and keeps the logins
+    client.post("/admin/departments/restore")
+    with app.app_context():
+        assert get_db().departments.count_documents({}) == n
+        assert get_db().departments.find_one({"dept_code": "CSE-JGC"})["username"] == "cse.jain.bang"

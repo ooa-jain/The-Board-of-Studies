@@ -5478,3 +5478,7 @@ body.is-intro { margin: 0; background: #060c1a; color: #fff; }
 .ap-row { cursor: pointer; }
 .ap-row:hover td { background: var(--hover, rgba(46, 117, 182, .06)); }
 .ap-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+/* Departments: nothing there — put the master back */
+.restore-card { border: 2px solid var(--blue, #2e75b6); }
+.restore-body { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.restore-body p { margin: 2px 0 0; }

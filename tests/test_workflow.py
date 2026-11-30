@@ -147,7 +147,7 @@ def test_credentials_are_generated_and_shown_once(app, client):
     r = client.post("/admin/departments/BBA/credentials",
                     headers={"Accept": "application/json"})
     payload = r.get_json()
-    assert payload["ok"] and payload["username"] and len(payload["password"]) == 7 and payload["password"].isdigit()
+    assert payload["ok"] and payload["username"] and re.fullmatch(r"[a-z0-9]{10}", payload["password"])
 
     # visible on the slip before first sign-in
     slip = client.get("/admin/departments/BBA/slip")
@@ -167,7 +167,7 @@ def test_credentials_are_generated_and_shown_once(app, client):
 
 def test_login_is_department_name_and_campus(app, client):
     """No person's details are involved: the department's name and its campus
-    decide the login; the password is seven digits."""
+    decide the login; the password is ten letters and digits."""
     import re
 
     make_department(app, "BBA-JYN", "Department of Business Administration")
@@ -175,8 +175,8 @@ def test_login_is_department_name_and_campus(app, client):
     r = client.post("/admin/departments/BBA-JYN/credentials",
                     headers={"Accept": "application/json"})
     username = r.get_json()["username"]
-    assert username == "businessadministration.jainglobal", username
-    assert re.fullmatch(r"\d{7}", r.get_json()["password"])
+    assert username == "ba.jain.bang", username
+    assert re.fullmatch(r"[a-z0-9]{10}", r.get_json()["password"])
 
 
 def test_two_campuses_of_one_department_get_different_logins(app, client):
@@ -192,7 +192,7 @@ def test_two_campuses_of_one_department_get_different_logins(app, client):
         names = [d["username"] for d in get_db().departments.find(
             {"dept_code": {"$in": ["CSE-JGC", "CSE-KCH"]}})]
     assert len(names) == 2 and names[0] != names[1], names
-    assert sorted(names) == ["computerscienceengineering.jainglobal", "computerscienceengineering.kochi"], names
+    assert sorted(names) == ["cse.jain.bang", "cse.koch.koch"], names
 
 
 def test_bulk_and_single_issue_the_same_shape_of_login(app, client):
@@ -213,9 +213,9 @@ def test_bulk_and_single_issue_the_same_shape_of_login(app, client):
 
     assert eco["username"] == single["username"]
     for d in (eco, psy):
-        assert re.fullmatch(r"[a-z]+\.[a-z]+", d["username"]), d["username"]
+        assert re.fullmatch(r"[a-z0-9]+\.[a-z0-9]+\.[a-z]+", d["username"]), d["username"]
     # both routes leave the password in the clear for the slip, and a user row
-    assert re.fullmatch(r"\d{7}", psy["initial_password"])
+    assert re.fullmatch(r"[a-z0-9]{10}", psy["initial_password"])
     with app.app_context():
         assert get_db().users.find_one({"username": psy["username"],
                                         "role": "department"})

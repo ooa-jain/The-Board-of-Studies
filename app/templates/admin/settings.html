@@ -157,7 +157,7 @@
       <div><strong>Delete all department data</strong>
         <p class="small muted">Deletes every department's filled forms, uploaded files, comments, query tickets and
           notices, for every year, and every department login. Each active department then gets a new login — its
-          name and campus (e.g. <span class="mono">commerce.jainglobal</span>) and a 7-digit password — ready on the
+          department, campus and city (e.g. <span class="mono">cse.jain.bang</span>) and a 10-character password — ready on the
           credential sheet. The departments and their programme lists stay. This cannot be undone.</p></div>
       <form method="post" action="{{ url_for('admin.delete_all_data') }}"
             onsubmit="var t = prompt('This deletes ALL department data and every department login for good, then makes new logins.\nType DELETE ALL to confirm.'); if (t === null) return false; this.confirm.value = t; return true;">
