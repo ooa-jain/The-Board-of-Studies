@@ -749,6 +749,77 @@ def credential_sheet():
                            login_url=url_for("auth.login", _external=True), year=_year())
 
 
+def _short_dept(name):
+    return re.sub(r"^\s*department of\s+", "", name or "", flags=re.I)
+
+
+@bp.route("/credentials/sheet.xlsx")
+@admin_required
+def credential_sheet_xlsx():
+    """The credential sheet as Excel, laid out like the Office's username
+    sheet: All Departments, Bangalore and Kochi; Department, School, Campus,
+    City, Username, Password (passwords not yet used)."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+    from .access import place_of
+    from .exporter import defuse
+    db = get_db()
+    depts = list(db.departments.find({"username": {"$exists": True}, **scope_q()})
+                 .sort([("campus", 1), ("dept_name", 1)]))
+    wb = Workbook()
+    tabs = [("All Departments", depts, True),
+            ("Bangalore", [d for d in depts if place_of(d) != "Kochi"], False),
+            ("Kochi", [d for d in depts if place_of(d) == "Kochi"], False)]
+    for i, (title, rows, with_city) in enumerate(tabs):
+        ws = wb.active if i == 0 else wb.create_sheet()
+        ws.title = title
+        head = ["Department", "School", "Campus"] + (["City"] if with_city else []) + ["Username", "Password"]
+        ws.append(head)
+        for d in rows:
+            city = "Kochi" if place_of(d) == "Kochi" else "Bangalore"
+            ws.append([_short_dept(d.get("dept_name")), d.get("school", ""), d.get("campus", "")]
+                      + ([city] if with_city else [])
+                      + [d.get("username", ""), d.get("initial_password") or "(already used)"])
+        for c in ws[1]:
+            c.font = Font(bold=True, color="FFFFFF")
+            c.fill = PatternFill("solid", fgColor="1F2A44")
+        ws.freeze_panes = "A2"
+        for col, width in zip("ABCDEF", (40, 46, 26, 12, 22, 16) if with_city else (40, 46, 26, 22, 16)):
+            ws.column_dimensions[col].width = width
+    buf = io.BytesIO()
+    defuse(wb).save(buf)
+    buf.seek(0)
+    audit(_actor(), "credentials.downloaded", detail={"count": len(depts)})
+    return send_file(buf, as_attachment=True, download_name=f"Department-logins-{_year()}.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@bp.post("/credentials/reissue-all")
+@admin_required
+def credentials_reissue_all():
+    """Every department gets a new login named as the Office's username sheet
+    has it, and a new password; the old logins stop working. What the
+    departments have filled is kept."""
+    from .access import is_full
+    if not is_full(current_user()):
+        abort(403)
+    if (request.form.get("confirm") or "").strip().upper() != "NEW LOGINS":
+        flash("Type NEW LOGINS to confirm. Nothing was changed.", "error")
+        return redirect(url_for("admin.credential_sheet"))
+    db = get_db()
+    old = db.users.delete_many({"role": "department"}).deleted_count
+    db.departments.update_many({}, {"$unset": {"username": "", "initial_password": "", "first_login_at": "",
+                                               "credentials_generated_at": "", "credentials_generated_by": ""}})
+    made = 0
+    for dept in list(db.departments.find({"active": True}).sort("dept_code", 1)):
+        issue_department_login(db, dept, actor=_actor())
+        made += 1
+    audit(_actor(), "credentials.reissued_all", detail={"old": old, "new": made})
+    flash(f"{made} department(s) have a new login; the {old} old one(s) no longer work. "
+          "Print this sheet or download it as Excel.", "success")
+    return redirect(url_for("admin.credential_sheet"))
+
+
 # ---------------------------------------------------------------------------
 # Excel import
 # ---------------------------------------------------------------------------

@@ -150,32 +150,49 @@ def _short(text: str, keep: int, drop=frozenset()) -> str:
     return "".join(w[0] for w in words)[:keep]
 
 
+_SHEET_NAMES = None
+
+
+def sheet_usernames() -> dict:
+    """The Office's username sheet: department code → username
+    (app/data/usernames.json, made by tools/import_usernames.py)."""
+    global _SHEET_NAMES
+    if _SHEET_NAMES is None:
+        import json
+        from pathlib import Path
+        try:
+            _SHEET_NAMES = json.loads((Path(__file__).parent / "data" / "usernames.json").read_text("utf-8"))
+        except (OSError, ValueError):
+            _SHEET_NAMES = {}
+    return _SHEET_NAMES
+
+
 def department_username(db, dept) -> str:
-    """Department, campus and city, short: ``manag.lalb.bang``,
-    ``cse.jain.bang``, ``comme.koch.koch``.
-
-    The department is its initials (or its first five letters when it is one
-    word), then the first four letters of the campus and of the city. Nothing
-    about a person appears in it. If another department already has the
-    name, its school's initials are added, then a number.
+    """The department's login, as the Office's username sheet names it:
+    city, school and department — ``BNG_sos_bag``, ``KOC_scse_cse``; where
+    the sheet gives one name to two campuses, the campus is added
+    (``BNG_cmsbs_ms_jyn``). A department the sheet does not list gets the
+    same pattern by rule. Nothing about a person appears in it; if the name
+    is taken, the campus and then a number are added.
     """
-    name = (dept.get("dept_name") or "").strip()
-    first = _short(name, 5, drop={"department"}) or slugify_username(dept["dept_code"]).replace(".", "")
-    campus = "".join(ch for ch in " ".join(w for w in (dept.get("campus") or "").lower().split()
-                                           if w not in ("the", "campus")) if ch.isalnum())[:4]
-    place = dept.get("place") or ("Kochi" if "kochi" in (dept.get("campus") or "").lower() else "Bangalore")
-    city = "".join(ch for ch in place.lower() if ch.isalpha())[:4]
-    stem = ".".join(x for x in (first, campus, city) if x)
-
     def free(candidate):
         clash = db.users.find_one({"username": candidate})
         return not clash or clash.get("dept_code") == dept.get("dept_code")
 
+    listed = sheet_usernames().get(dept.get("dept_code"))
+    if listed and free(listed):
+        return listed
+    place = dept.get("place") or ("Kochi" if "kochi" in (dept.get("campus") or "").lower() else "Bangalore")
+    city = "KOC" if place.lower().startswith("koch") else "BNG"
+    school = _short(dept.get("school") or "", 6) or "dept"
+    first = _short(dept.get("dept_name") or "", 5, drop={"department"}) or \
+        slugify_username(dept["dept_code"]).replace(".", "")
+    stem = listed or f"{city}_{school}_{first}"
     if free(stem):
         return stem
-    school = _initials(dept.get("school", ""))
-    if school != "dept" and free(f"{stem}.{school}"):
-        return f"{stem}.{school}"
+    tail = (dept.get("dept_code") or "").rsplit("-", 1)[-1].lower()
+    if tail and free(f"{stem}_{tail}"):
+        return f"{stem}_{tail}"
     for n in range(2, 100):
         if free(f"{stem}{n}"):
             return f"{stem}{n}"
@@ -198,8 +215,8 @@ def generate_pin(length: int = 10) -> str:
 def issue_department_login(db, dept, actor="system", reset=False):
     """Create or reset one department's login and return (username, password).
 
-    Both halves are generated: the username from the department, its campus
-    and city (manag.lalb.bang), the password ten letters and digits freshly
+    Both halves are generated: the username as the Office's username sheet
+    names it (BNG_sos_bag), the password ten letters and digits freshly
     drawn (stored only as a hash). Single, bulk, seed and
     import all call this, so a login issued one way is identical to one
     issued another, and nobody has to key one in by hand.

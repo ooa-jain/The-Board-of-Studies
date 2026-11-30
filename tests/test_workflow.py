@@ -165,9 +165,9 @@ def test_credentials_are_generated_and_shown_once(app, client):
     assert payload["password"] not in listing
 
 
-def test_login_is_department_name_and_campus(app, client):
-    """No person's details are involved: the department's name and its campus
-    decide the login; the password is ten letters and digits."""
+def test_login_is_city_school_and_department(app, client):
+    """No person's details are involved: the city, the school and the
+    department decide the login; the password is ten letters and digits."""
     import re
 
     make_department(app, "BBA-JYN", "Department of Business Administration")
@@ -175,7 +175,7 @@ def test_login_is_department_name_and_campus(app, client):
     r = client.post("/admin/departments/BBA-JYN/credentials",
                     headers={"Accept": "application/json"})
     username = r.get_json()["username"]
-    assert username == "ba.jain.bang", username
+    assert username == "BNG_sc_ba", username
     assert re.fullmatch(r"[a-z0-9]{10}", r.get_json()["password"])
 
 
@@ -192,7 +192,7 @@ def test_two_campuses_of_one_department_get_different_logins(app, client):
         names = [d["username"] for d in get_db().departments.find(
             {"dept_code": {"$in": ["CSE-JGC", "CSE-KCH"]}})]
     assert len(names) == 2 and names[0] != names[1], names
-    assert sorted(names) == ["cse.jain.bang", "cse.koch.koch"], names
+    assert sorted(names) == ["BNG_scse_cse_jgc", "KOC_scse_cse"], names
 
 
 def test_bulk_and_single_issue_the_same_shape_of_login(app, client):
@@ -213,7 +213,7 @@ def test_bulk_and_single_issue_the_same_shape_of_login(app, client):
 
     assert eco["username"] == single["username"]
     for d in (eco, psy):
-        assert re.fullmatch(r"[a-z0-9]+\.[a-z0-9]+\.[a-z]+", d["username"]), d["username"]
+        assert re.fullmatch(r"(BNG|KOC)_[a-z0-9]+_[a-z0-9]+", d["username"]), d["username"]
     # both routes leave the password in the clear for the slip, and a user row
     assert re.fullmatch(r"[a-z0-9]{10}", psy["initial_password"])
     with app.app_context():

@@ -60,6 +60,7 @@ ENDPOINTS = {
     "demo_department_remove": ("departments", "delete"),
     "wipe_department": ("departments", "delete"),
     "departments_restore": ("departments", "delete"),
+    "credential_sheet_xlsx": ("departments", "edit"), "credentials_reissue_all": ("departments", "delete"),
     "all_programmes": ("departments", "view"), "programmes_open": ("departments", "view"),
     "dept_programmes": ("departments", "view"),
     "department_delete": ("departments", "delete"), "export_department_both": ("overview", "view"),

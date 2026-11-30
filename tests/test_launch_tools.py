@@ -81,7 +81,7 @@ def test_delete_all_data_resets_logins_with_short_name_campus_city(app, client):
         assert not db.users.find_one({"username": u})                       # the old login is gone
         dept = db.departments.find_one({"dept_code": code})
         assert [r["programme_code"] for r in dept["programmes_master"]]      # the programme list stays
-        assert dept["username"] == "comme.jain.bang", dept["username"]
+        assert dept["username"] == "BNG_sc_comme", dept["username"]
         assert re.fullmatch(r"[a-z0-9]{10}", dept["initial_password"]), dept["initial_password"]
         new_u, new_p = dept["username"], dept["initial_password"]
     # the old session is signed out at its next click; the new login works
@@ -159,7 +159,7 @@ def test_same_name_same_campus_gets_the_school_added(app):
         db.users.delete_many({"dept_code": {"$in": ["MGT-A", "MGT-B"]}})
         a, _ = issue_department_login(db, db.departments.find_one({"dept_code": "MGT-A"}))
         b, _ = issue_department_login(db, db.departments.find_one({"dept_code": "MGT-B"}))
-    assert a == "manag.jain.bang" and b == "manag.jain.bang.sb", (a, b)
+    assert a == "BNG_sc_manag" and b == "BNG_sb_manag", (a, b)
 
 
 
@@ -179,8 +179,10 @@ def test_restore_every_department_after_removing_them(app, client):
         n = db.departments.count_documents({})
         assert n > 50
         cse = db.departments.find_one({"dept_code": "CSE-JGC"})
-        assert cse["username"] == "cse.jain.bang" and re.fullmatch(r"[a-z0-9]{10}", cse["initial_password"])
-        assert db.departments.find_one({"dept_code": "CSE-KCH"})["username"] == "cse.koch.koch"
+        assert cse["username"] == "BNG_scse_cse_jgc" and re.fullmatch(r"[a-z0-9]{10}", cse["initial_password"])
+        assert db.departments.find_one({"dept_code": "CSE-KCH"})["username"] == "KOC_scse_cse"
+        assert db.departments.find_one({"dept_code": "BG-JCR"})["username"] == "BNG_sos_bag"
+        assert db.departments.find_one({"dept_code": "MS-LBG"})["username"] == "BNG_cmsbs_ms_lbg"
         assert db.users.count_documents({"role": "department"}) == n
         names = [d["username"] for d in db.departments.find({})]
         assert len(names) == len(set(names))
@@ -188,4 +190,76 @@ def test_restore_every_department_after_removing_them(app, client):
     client.post("/admin/departments/restore")
     with app.app_context():
         assert get_db().departments.count_documents({}) == n
-        assert get_db().departments.find_one({"dept_code": "CSE-JGC"})["username"] == "cse.jain.bang"
+        assert get_db().departments.find_one({"dept_code": "CSE-JGC"})["username"] == "BNG_scse_cse_jgc"
+
+
+
+def test_usernames_follow_the_offices_sheet():
+    import json
+    from pathlib import Path
+    names = json.loads((Path(__file__).parent.parent / "app" / "data" / "usernames.json").read_text())
+    assert len(names) == 54 and len(set(names.values())) == 54
+    assert names["BG-JCR"] == "BNG_sos_bag" and names["CSE-KCH"] == "KOC_scse_cse"
+    # the sheet's repeats carry the campus
+    assert {names["MS-CBS-JYN"], names["MS-LBG"], names["MS-CBS-SHR"]} == \
+        {"BNG_cmsbs_ms_jyn", "BNG_cmsbs_ms_lbg", "BNG_cmsbs_ms_shr"}
+
+
+def test_signing_in_ignores_capitals(app, client):
+    from app.db import get_db, hash_password, now
+    with app.app_context():
+        get_db().departments.insert_one({"dept_code": "BG-JCR", "dept_name": "Department of Biotechnology and Genetics",
+                                         "campus": "JC Road Campus", "active": True, "created_at": now()})
+        get_db().users.insert_one({"username": "BNG_sos_bag", "password": hash_password("k7m2x9p4qa"),
+                                   "role": "department", "dept_code": "BG-JCR", "active": True})
+    for typed in ("BNG_sos_bag", "bng_sos_bag", "Bng_Sos_Bag"):
+        client.get("/logout")
+        r = login(client, typed, "k7m2x9p4qa")
+        assert r.status_code == 302 and "/department" in r.headers["Location"], typed
+
+
+def test_credentials_excel_and_new_logins_for_everyone(app, client):
+    import io
+    from openpyxl import load_workbook
+    from app.db import get_db
+    _admin(app, client)
+    client.post("/admin/departments/clear", data={"confirm": "REMOVE ALL"})
+    client.post("/admin/departments/restore")
+    r = client.get("/admin/credentials/sheet.xlsx")
+    assert r.status_code == 200
+    wb = load_workbook(io.BytesIO(r.data))
+    assert wb.sheetnames == ["All Departments", "Bangalore", "Kochi"]
+    head = [c.value for c in wb["All Departments"][1]]
+    assert head == ["Department", "School", "Campus", "City", "Username", "Password"]
+    users = {row[4] for row in wb["All Departments"].iter_rows(min_row=2, values_only=True)}
+    assert "BNG_sos_bag" in users and "KOC_scse_cse" in users
+    kochi = {row[3] for row in wb["Kochi"].iter_rows(min_row=2, values_only=True)}
+    assert "KOC_scse_cse" in kochi and not any(u.startswith("BNG_") for u in kochi)
+    assert "Download Excel" in client.get("/admin/credentials/sheet").get_data(as_text=True)
+    with app.app_context():
+        before = get_db().departments.find_one({"dept_code": "CSE-JGC"})["initial_password"]
+    client.post("/admin/credentials/reissue-all", data={"confirm": "no"})
+    with app.app_context():
+        assert get_db().departments.find_one({"dept_code": "CSE-JGC"})["initial_password"] == before
+    client.post("/admin/credentials/reissue-all", data={"confirm": "NEW LOGINS"})
+    with app.app_context():
+        d = get_db().departments.find_one({"dept_code": "CSE-JGC"})
+        assert d["username"] == "BNG_scse_cse_jgc" and d["initial_password"] != before
+        assert get_db().users.count_documents({"role": "department"}) == get_db().departments.count_documents({"active": True})
+
+
+def test_the_programme_list_was_added():
+    import json
+    from collections import Counter
+    from pathlib import Path
+    rows = json.loads((Path(__file__).parent.parent / "app" / "data" / "programmes.json").read_text())
+    have = {(r["department"], r["programme_name"]) for r in rows}
+    assert ("Department of Economics",
+            "Bachelor of Arts (Honours / Honours with Research) in Economics and Public Policy") in have
+    assert ("Department of Art and Design", "Bachelor of Design") in have
+    codes = {r["programme_code"]: r for r in rows}
+    assert codes["MDHUCD"]["department"] in ("Department of Design", "Department of Art and Design")
+    assert any(r["department"] == "CeRSee" for r in rows)
+    # one code per programme within a department
+    per = Counter((r["department"], r["programme_code"]) for r in rows)
+    assert not [k for k, n in per.items() if n > 1 and k[1] != "BSHPSY"]

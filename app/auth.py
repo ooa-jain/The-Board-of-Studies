@@ -119,7 +119,8 @@ def login():
     if request.method == "GET":
         return redirect(_signin_url(nxt))
 
-    username = (request.form.get("username") or "").strip().lower()
+    typed = (request.form.get("username") or "").strip()
+    username = typed.lower()
     password = request.form.get("password") or ""
     db = get_db()
     from . import throttle
@@ -130,7 +131,13 @@ def login():
         resp = redirect(_signin_url(nxt))
         resp.status_code = 303
         return resp
-    user = db.users.find_one({"username": username, "active": True})
+    # as typed, else in small letters, else any mix of capitals
+    # (BNG_sos_bag, bng_sos_bag and Bng_Sos_Bag are the same login)
+    import re as _re
+    user = (db.users.find_one({"username": typed, "active": True})
+            or db.users.find_one({"username": username, "active": True})
+            or (db.users.find_one({"username": {"$regex": "^" + _re.escape(typed) + "$", "$options": "i"},
+                                   "active": True}) if typed else None))
 
     if not user or not check_password(password, user["password"]):
         throttle.failed("login", username, address)
