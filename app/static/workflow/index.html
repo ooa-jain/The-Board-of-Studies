@@ -30,6 +30,8 @@
   header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   h1 { margin: 0; font-size: clamp(1.25rem, 2.4vw, 1.8rem); color: var(--navy); }
   .sub { margin: 2px 0 0; color: var(--muted); font-size: .95rem; }
+  .head-links { display: flex; gap: 8px; flex-wrap: wrap; }
+  a.theme { text-decoration: none; }
   .theme { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px;
     padding: 6px 12px; cursor: pointer; font: inherit; font-size: .85rem; }
 
@@ -185,7 +187,8 @@
       <h1>How a submission moves through the BoS Portal</h1>
       <p class="sub">Board of Studies · Academic Year 2027–28 · one department, start to finish</p>
     </div>
-    <button class="theme" id="theme" type="button">Dark mode</button>
+    <span class="head-links"><a class="theme" href="/">← Back to sign in</a>
+    <button class="theme" id="theme" type="button">Dark mode</button></span>
   </header>
 
   <section class="stage" id="stage" aria-label="The flow">

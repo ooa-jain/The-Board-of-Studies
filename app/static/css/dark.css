@@ -7658,6 +7658,21 @@ html[data-theme="dark"] .login-note a {
 html[data-theme="dark"] .login-note a:hover {
   text-decoration: underline;
 }
+html[data-theme="dark"] .login-top a,
+html[data-theme="dark"] .login-top button {
+  border: 0;
+  background: transparent;
+  color: #acc7ec;
+  text-decoration: none;
+}
+html[data-theme="dark"] .login-top a:hover,
+html[data-theme="dark"] .login-top button:hover {
+  background: #161d29;
+}
+html[data-theme="dark"] .login-top a:focus-visible,
+html[data-theme="dark"] .login-top button:focus-visible {
+  outline: 3px solid #2563eb;
+}
 html[data-theme="dark"] .login-foot {
   color: #a2aab9;
 }

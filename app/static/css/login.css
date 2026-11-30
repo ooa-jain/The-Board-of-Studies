@@ -56,6 +56,13 @@ body.is-login { margin: 0; min-height: 100vh; background: #ffffff; color: #17202
 .login-note { margin: 16px 0 0; font-size: .82rem; color: #6b7588; line-height: 1.5; }
 .login-note a { color: #2563eb; text-decoration: none; font-weight: 500; }
 .login-note a:hover { text-decoration: underline; }
+/* the links along the top: open without signing in */
+.login-main { position: relative; }
+.login-top { position: absolute; top: 20px; right: 110px; display: flex; flex-wrap: wrap; gap: 4px; }
+.login-top a, .login-top button { padding: 7px 12px; border: 0; border-radius: 8px; background: transparent; color: #0f2440;
+  font: inherit; font-size: .86rem; font-weight: 600; text-decoration: none; cursor: pointer; }
+.login-top a:hover, .login-top button:hover { background: #eef1f6; }
+.login-top a:focus-visible, .login-top button:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
 .login-foot { margin-top: 40px; font-size: .78rem; color: #8a93a3; text-align: center; }
 
 /* the light / dark switch: just the switch, no white box behind it */
@@ -70,6 +77,7 @@ html body.is-login .theme-float { position: absolute; top: 18px; right: 20px; pa
   .login-steps { display: none; }
   .login-film { display: none; }               /* the picture alone on a phone: no video to download */
   .login-main { padding: 32px 20px 40px; justify-content: flex-start; }
+  .login-top { position: static; justify-content: center; margin: -12px 0 20px; }
 }
 
 @media (prefers-reduced-motion: reduce) { .login-film { display: none; } }

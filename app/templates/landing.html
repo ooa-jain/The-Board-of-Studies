@@ -29,6 +29,12 @@
   </section>
 
   <section class="login-main">
+    <nav class="login-top" aria-label="Before you sign in">
+      {% if intro %}<button type="button" data-intro-open>Watch intro</button>{% endif %}
+      <a href="{{ url_for('public.workflow') }}" target="_blank" rel="noopener">Workflow</a>
+      <a href="{{ url_for('static', filename='help/manual.pdf') }}" target="_blank" rel="noopener">User Guidelines</a>
+      <a href="{{ url_for('public.help_public') }}">Help</a>
+    </nav>
     <div class="login-box" id="signin">
       <h2>Sign in</h2>
       <p class="login-sub">Use the login issued to your department.</p>
@@ -61,9 +67,9 @@
       <p class="login-note">No login, or it stopped working? Write to the Office of Academic Affairs ·
         <a href="{{ url_for('public.help_public') }}">Help — video and user manual</a></p>
       {% if intro %}
-      <button type="button" class="login-intro" id="intro-open">
+      <button type="button" class="login-intro" id="intro-open" data-intro-open>
         <span class="login-intro-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
-        <span><strong>Watch the intro</strong><small>What the BoS Academic Portal does · English, हिन्दी, ಕನ್ನಡ, தமிழ், മലയാളം</small></span>
+        <span><strong>Watch the intro</strong><small>How the BoS Academic Portal works — a narrated walkthrough</small></span>
       </button>
       {% endif %}
     </div>
@@ -86,11 +92,13 @@
 <script>
   // Watch the intro: the film in a pop-up; Skip (or Esc, or the end) closes it
   (function () {
-    var open = document.getElementById("intro-open"), dlg = document.getElementById("intro-dialog");
-    if (!open || !dlg) return;
+    var dlg = document.getElementById("intro-dialog");
+    if (!dlg) return;
     var box = dlg.querySelector(".intro-player"), v = dlg.querySelector(".intro-video");
     var shut = function () { v.pause(); if (dlg.open) dlg.close(); };
-    open.addEventListener("click", function () { dlg.showModal(); if (box.start) box.start(); });
+    document.querySelectorAll("[data-intro-open]").forEach(function (b) {
+      b.addEventListener("click", function () { dlg.showModal(); if (box.start) box.start(); });
+    });
     document.getElementById("intro-close").addEventListener("click", shut);
     dlg.addEventListener("close", function () { v.pause(); });
     dlg.addEventListener("click", function (e) { if (e.target === dlg) shut(); });

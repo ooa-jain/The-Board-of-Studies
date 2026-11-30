@@ -78,7 +78,7 @@ def landing():
     # the counting.
     stats = {"departments": db.departments.count_documents({"active": True})}
     # the sign-in page is a page of its own: no top bar, no footer
-    return render_template("landing.html", stats=stats, next_url=nxt, intro=intro_media(),
+    return render_template("landing.html", stats=stats, next_url=nxt, intro=login_intro() or intro_media(),
                            resume=_resume_for(session.get("user")), hide_chrome=True)
 
 
@@ -110,6 +110,27 @@ def intro_media():
         l["on"] = l is first
     return {"src": first["src"], "langs": langs,
             "poster": url_for("static", filename="video/intro.jpg", v=ver("intro.jpg"))}
+
+
+def login_intro():
+    """The sign-in page's intro: the narrated walkthrough of the portal, in
+    English only. None when the file is not there."""
+    from pathlib import Path
+    folder = Path(current_app.static_folder) / "video"
+    film, still = folder / "walkthrough-intro.mp4", folder / "walkthrough-intro.jpg"
+    if not film.is_file():
+        return None
+    src = url_for("static", filename="video/walkthrough-intro.mp4", v=int(film.stat().st_mtime))
+    poster = url_for("static", filename="video/walkthrough-intro.jpg",
+                     v=int(still.stat().st_mtime) if still.is_file() else 0)
+    return {"src": src, "poster": poster, "langs": [{"code": "en", "label": "English", "src": src, "on": True}]}
+
+
+@bp.route("/workflow")
+def workflow():
+    """How a submission moves through the portal: an animation anyone can
+    open, without signing in."""
+    return send_from_directory(current_app.static_folder + "/workflow", "index.html", max_age=0)
 
 
 def _resume_for(user):

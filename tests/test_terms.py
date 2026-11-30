@@ -59,10 +59,6 @@ def test_intro_film_first_then_terms_and_skip(app, client):
 
 def test_sign_in_page_offers_the_intro(client):
     page = client.get("/").get_data(as_text=True)
-    assert 'id="intro-open"' in page and "Watch the intro" in page and "video/intro.mp4" in page
-    # five voices, English first and chosen
-    for f in ("intro-hi.mp4", "intro-kn.mp4", "intro-ta.mp4", "intro-ml.mp4"):
-        assert "video/" + f in page
-    row = page[page.index('class="intro-langs"'):]
-    assert row.index("English") < row.index("हिन्दी") < row.index("ಕನ್ನಡ") < row.index("தமிழ்") < row.index("മലയാളം")
-    assert 'class="intro-lang is-on"' in page and page.count('aria-pressed="true"') == 1
+    # the sign-in page plays the narrated walkthrough, in English only
+    assert 'id="intro-open"' in page and "Watch the intro" in page and "video/walkthrough-intro.mp4" in page
+    assert 'class="intro-langs"' not in page
