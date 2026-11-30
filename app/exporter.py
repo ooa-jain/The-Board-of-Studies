@@ -17,6 +17,20 @@ from .db import get_db, to_ist
 from .schema import STAGES, contact_hours
 from .workflow import compute_status, programmes_of, progress
 
+
+def defuse(wb):
+    """Nothing a department typed runs as a formula. openpyxl turns any text
+    that starts with "=" into a formula — "=HYPERLINK(...)" would become a live
+    link, "=cmd|..." worse — so every such cell is written as plain text: it
+    shows exactly what was typed, and nothing runs when the sheet is opened.
+    The exports write no formulas of their own."""
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for c in row:
+                if c.data_type == "f" or (isinstance(c.value, str) and c.value[:1] == "="):
+                    c.data_type = "s"
+    return wb
+
 NAVY = "0F2A4A"
 HEAD = "DCE6F1"      # column heads: a quiet blue-grey
 LIGHT = "F3F6FA"
@@ -257,7 +271,7 @@ def department_excel(dept_code: str, year: str, links=None) -> io.BytesIO:
     _revision_sheet(wb, rep)
 
     buf = io.BytesIO()
-    wb.save(buf)
+    defuse(wb).save(buf)
     buf.seek(0)
     return buf
 
@@ -627,7 +641,7 @@ def institution_excel(year: str, dept_codes=None, title=None) -> io.BytesIO:
     _autosize(cs)
 
     buf = io.BytesIO()
-    wb.save(buf)
+    defuse(wb).save(buf)
     buf.seek(0)
     return buf
 
@@ -808,6 +822,6 @@ def flow_mapping_excel(data: dict, per_programme: list, year: str) -> io.BytesIO
     ps.freeze_panes = "A2"
     _autosize(ps, max_width=50)
     buf = io.BytesIO()
-    wb.save(buf)
+    defuse(wb).save(buf)
     buf.seek(0)
     return buf

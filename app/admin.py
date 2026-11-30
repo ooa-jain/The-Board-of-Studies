@@ -12,7 +12,7 @@ from flask import (Blueprint, abort, current_app, flash, jsonify, redirect,
 from . import ugc_rules as U
 from .access import (allows, current_place, current_scope, current_user, guard_admin_request, may_see,
                      scope_q, view_scope)
-from .auth import admin_required
+from .auth import admin_required, safe_next
 from .db import audit, forget_cached, get_db, issue_department_login, now, rules_doc, to_ist
 from .db import settings as _dsettings
 from .exporter import (department_excel, institution_excel, submission_word)
@@ -381,7 +381,7 @@ def set_place():
     else:
         session.pop("place", None)
     nxt = request.args.get("next") or ""
-    if not nxt.startswith("/") or nxt.startswith("//"):
+    if not safe_next(nxt):
         nxt = url_for("admin.dashboard")
     return redirect(nxt)
 
@@ -2286,7 +2286,8 @@ def sheets_excel():
             STAGE_BY_KEY.get(c["stage"], {}).get("title", c["stage"]), c.get("programme_code", ""),
             c["text"], c.get("by", ""), c.get("status", ""), c.get("reply", "")] for c in data["comments"]])
     buf = io.BytesIO()
-    wb.save(buf)
+    from .exporter import defuse
+    defuse(wb).save(buf)
     buf.seek(0)
     audit(_actor(), "export.sheets")
     return send_file(buf, as_attachment=True, download_name=f"BoS-Analysis-{_year()}.xlsx",

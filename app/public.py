@@ -78,9 +78,8 @@ def landing():
         return redirect(home_url())
     db = get_db()
     # somewhere behind a login sent us here; the form carries it back
-    nxt = request.args.get("next")
-    if not (nxt or "").startswith("/"):
-        nxt = None
+    from .auth import safe_next
+    nxt = safe_next(request.args.get("next"))
     # Only what the page actually prints. The per-school breakdown used to be
     # listed here and cost one count query per school; it is gone, and so is
     # the counting.
@@ -188,10 +187,11 @@ def help_media():
 def set_language():
     """The language picked in the profile menu: kept in this browser for a
     year, then back to the page it was picked on."""
+    from .auth import safe_next
     from .i18n import CODES, COOKIE
     code = request.form.get("lang", "en")
     nxt = request.form.get("next") or "/"
-    if not nxt.startswith("/") or nxt.startswith("//"):
+    if not safe_next(nxt):
         nxt = "/"
     resp = redirect(nxt)
     if code in CODES:

@@ -11,7 +11,7 @@ from flask import (Blueprint, abort, current_app, flash, jsonify, redirect,
 from werkzeug.utils import secure_filename
 
 from . import ugc_rules as U
-from .auth import acting, department_required, page_user
+from .auth import acting, department_required, page_user, safe_next
 from .db import audit, get_db, now, rules_doc, settings, to_ist
 from .db import settings as app_settings_doc
 from .schema import BLOOM_VERB_LEVEL, STAGE_BY_KEY, STAGE_KEYS, course_category
@@ -190,7 +190,7 @@ def _ask_terms(u):
 def intro():
     """The first sign-in: the BoS intro film, full screen, with Skip."""
     nxt = request.args.get("next") or ""
-    if not nxt.startswith("/") or nxt.startswith("//"):
+    if not safe_next(nxt):
         nxt = url_for("dept.dashboard")
     from .public import intro_media
     intro = intro_media()
@@ -204,7 +204,7 @@ def intro():
 def intro_seen():
     """Watched or skipped: not shown again on this login."""
     nxt = request.form.get("next") or ""
-    if not nxt.startswith("/") or nxt.startswith("//"):
+    if not safe_next(nxt):
         nxt = url_for("dept.dashboard")
     me = _me()
     if not acting():
@@ -228,7 +228,7 @@ def terms():
     dept = _dept()
     me = _me()
     nxt = request.values.get("next") or ""
-    if not nxt.startswith("/") or nxt.startswith("//"):
+    if not safe_next(nxt):
         nxt = url_for("dept.dashboard")
     error = None
     if request.method == "POST":
@@ -255,7 +255,7 @@ def who():
     dept = _dept()
     me = _me()
     nxt = request.values.get("next") or ""
-    if not nxt.startswith("/") or nxt.startswith("//"):
+    if not safe_next(nxt):
         nxt = url_for("dept.dashboard")
     error = None
     if request.method == "POST":

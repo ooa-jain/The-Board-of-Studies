@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from flask import Flask, g, render_template, session
+from flask import Flask, abort, g, render_template, request, session
 
 from config import Config
 
@@ -62,6 +62,41 @@ def create_app(config_object=Config):
     @app.before_request
     def _load_user():
         g.user = session.get("user")
+
+    # A change (a form sent, a save) must come from this site's own pages:
+    # one sent from another site — a forged form, a hidden frame — is refused.
+    # Browsers say where a request comes from (Origin, else Referer); a call
+    # with neither (the Drive script, a test) is let through as before.
+    @app.before_request
+    def _same_site_only():
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            return None
+        from urllib.parse import urlsplit
+        origin = request.headers.get("Origin")
+        if not origin or origin == "null":
+            origin = request.headers.get("Referer")
+        if not origin:
+            return None
+        if (urlsplit(origin).netloc or "").lower() != (request.host or "").lower():
+            app.logger.warning("Refused a %s to %s from %s", request.method, request.path, origin)
+            abort(403)
+        return None
+
+    # what browsers are told not to allow: being shown inside another site,
+    # guessing a file's type, sending the full address to other sites, and
+    # the camera, microphone and location
+    @app.after_request
+    def _security_headers(resp):
+        h = resp.headers
+        h.setdefault("X-Frame-Options", "SAMEORIGIN")
+        h.setdefault("X-Content-Type-Options", "nosniff")
+        h.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
+        h.setdefault("Content-Security-Policy",
+                     "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'")
+        if request.is_secure:
+            h.setdefault("Strict-Transport-Security", "max-age=31536000")
+        return resp
 
     @app.template_filter("ist")
     def _ist(value):

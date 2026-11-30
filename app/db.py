@@ -72,6 +72,9 @@ def _ensure_indexes():
         d[col].create_index([("dept_code", ASCENDING), ("academic_year", ASCENDING)])
         d[col].create_index([("at", ASCENDING)])
     d.queries.create_index([("academic_year", ASCENDING), ("status", ASCENDING)])
+    # wrong passwords, kept 15 minutes (app/throttle.py)
+    d.throttle.create_index([("key", ASCENDING), ("at", ASCENDING)])
+    d.throttle.create_index([("at", ASCENDING)], expireAfterSeconds=15 * 60)
 
 
 # ---------------------------------------------------------------------------

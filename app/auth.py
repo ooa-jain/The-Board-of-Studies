@@ -14,6 +14,17 @@ from .db import audit, check_password, get_db, hash_password, now
 bp = Blueprint("auth", __name__)
 
 
+def safe_next(nxt):
+    """A page of this site to go to after signing in, or None: one leading
+    slash and a path — never //elsewhere, /\\elsewhere or a full address."""
+    nxt = (nxt or "").strip()
+    if not nxt.startswith("/") or nxt.startswith("//") or "\\" in nxt:
+        return None
+    if any(ord(ch) < 32 for ch in nxt):
+        return None
+    return nxt
+
+
 # ---------------------------------------------------------------------------
 # decorators
 # ---------------------------------------------------------------------------
@@ -87,7 +98,8 @@ def page_user():
 def _signin_url(nxt=None):
     """The one place the sign-in form lives: the home page."""
     base = url_for("public.landing")
-    if nxt and nxt.startswith("/"):
+    nxt = safe_next(nxt)
+    if nxt:
         return f"{base}?next={quote(nxt, safe='/')}#signin"
     return base + "#signin"
 
@@ -103,16 +115,25 @@ def login():
     if session.get("user"):
         return _home_for(session["user"])
 
-    nxt = request.form.get("next") or request.args.get("next")
+    nxt = safe_next(request.form.get("next") or request.args.get("next"))
     if request.method == "GET":
         return redirect(_signin_url(nxt))
 
     username = (request.form.get("username") or "").strip().lower()
     password = request.form.get("password") or ""
     db = get_db()
+    from . import throttle
+    address = request.remote_addr or ""
+    if throttle.blocked("login", username, address):
+        audit(username or "unknown", "login.locked", address)
+        flash("Too many attempts. Please wait 15 minutes and try again.", "error")
+        resp = redirect(_signin_url(nxt))
+        resp.status_code = 303
+        return resp
     user = db.users.find_one({"username": username, "active": True})
 
     if not user or not check_password(password, user["password"]):
+        throttle.failed("login", username, address)
         audit(username or "unknown", "login.failed", request.remote_addr or "")
         # the form lives on the home page, so the message has to go back there
         flash("That username and password do not match any account.", "error")
@@ -136,9 +157,10 @@ def login():
         db.departments.update_one(
             {"dept_code": user["dept_code"], "first_login_at": {"$exists": False}},
             {"$set": {"first_login_at": now()}, "$unset": {"initial_password": ""}})
+    throttle.cleared("login", username, address)
     audit(user["username"], "login.ok", request.remote_addr or "")
 
-    if nxt and nxt.startswith("/"):
+    if nxt:
         return redirect(nxt)
     return _home_for(payload)
 
@@ -169,8 +191,13 @@ def change_password():
         confirm = request.form.get("confirm") or ""
         db = get_db()
         user = db.users.find_one({"username": session["user"]["username"]})
+        from . import throttle
+        address = request.remote_addr or ""
 
-        if not check_password(current, user["password"]):
+        if throttle.blocked("password", user["username"], address):
+            error = "Too many attempts. Please wait 15 minutes and try again."
+        elif not check_password(current, user["password"]):
+            throttle.failed("password", user["username"], address)
             error = "Your current password is not correct."
         elif len(new) < 10:
             error = "The new password must be at least 10 characters long."

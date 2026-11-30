@@ -82,6 +82,9 @@ def _cell(c):
 
 def check_docx(path: Path, tpl: dict) -> dict | None:
     import docx
+    from .keyword_match import zip_ok
+    if not zip_ok(path):
+        return None
     doc = docx.Document(str(path))
     for table in doc.tables:
         rows = table.rows

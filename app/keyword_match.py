@@ -225,6 +225,23 @@ def why_unread(path: Path) -> str:
     return "kind" if ext not in READABLE else "unreadable"
 
 
+ZIP_MAX_TOTAL = 100 * 1024 * 1024     # what a .docx/.xlsx may expand to
+ZIP_MAX_MEMBER = 50 * 1024 * 1024
+CSV_MAX = 2 * 1024 * 1024
+
+
+def zip_ok(path: Path) -> bool:
+    """A .docx or .xlsx is a zip: one that would expand to more than a real
+    document ever does (a "zip bomb") is not opened at all."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            infos = z.infolist()
+    except Exception:
+        return False
+    return (len(infos) <= 5000 and all(i.file_size <= ZIP_MAX_MEMBER for i in infos)
+            and sum(i.file_size for i in infos) <= ZIP_MAX_TOTAL)
+
+
 def read_text(path: Path, limit: int = 60000) -> str | None:
     """The file's text, or None for a file whose text cannot be read here
     (an image, a zip, an old .doc, a scan with no text layer — why_unread says)."""
@@ -246,6 +263,8 @@ def read_text(path: Path, limit: int = 60000) -> str | None:
                 finally:
                     doc.close()
             text = "\n".join(out)
+        elif ext in (".docx", ".xlsx") and not zip_ok(path):
+            return None
         elif ext == ".docx":
             with zipfile.ZipFile(path) as z:
                 xml = z.read("word/document.xml").decode("utf-8", "replace")
@@ -261,7 +280,8 @@ def read_text(path: Path, limit: int = 60000) -> str | None:
             wb.close()
             text = " ".join(cells)
         elif ext == ".csv":
-            text = path.read_text(errors="replace")
+            with open(path, "rb") as fh:
+                text = fh.read(CSV_MAX).decode("utf-8", "replace")
         else:
             return None
     except Exception:
