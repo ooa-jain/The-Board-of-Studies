@@ -5761,6 +5761,18 @@ html[data-theme="dark"] .pd-edit:focus-visible {
   background: #20252e;
   color: #acc7ec;
 }
+html[data-theme="dark"] .launch-row {
+  border-top: 1px solid #2e3542;
+}
+html[data-theme="dark"] .launch-row:first-child {
+  border-top: 0;
+}
+html[data-theme="dark"] .launch-row.is-danger-zone strong {
+  color: #e28e83;
+}
+html[data-theme="dark"] .ap-q {
+  border: 1px solid #2e3542;
+}
 
 /* ---- erp.css ---- */
 html[data-theme="dark"] body.erp {

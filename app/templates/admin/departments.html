@@ -27,7 +27,7 @@
 
 {% block content %}
 {% set may_edit = can('departments', 'edit') %}
-{% if may_edit %}
+{% if may_edit and not demo_hidden %}
 <div class="demo-strip">
   <span class="demo-badge" aria-hidden="true">DEMO</span>
   <div>

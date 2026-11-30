@@ -1,0 +1,106 @@
+"""Launch tools: every programme in one list (with Delete for good), deleting
+all department data, removing the demo data, and the favicon."""
+
+from test_workflow import login, make_department
+
+
+def _admin(app, client):
+    client.get("/logout")
+    login(client, app.config["ADMIN_USERNAME"], app.config["ADMIN_PASSWORD"])
+
+
+def _offer(app, code, prog="BCA1"):
+    from app.db import get_db
+    from app.workflow import get_or_create_submission
+    with app.app_context():
+        db = get_db()
+        db.departments.update_one({"dept_code": code}, {"$set": {"programmes_master": [
+            {"programme_code": prog, "programme_name": "BCA One", "degree": "UG"},
+            {"programme_code": "KEEP1", "programme_name": "Keep me", "degree": "UG"}]}})
+        year = db.settings.find_one({"_id": "app"}).get("academic_year") or app.config["ACADEMIC_YEAR"]
+        sub = get_or_create_submission(code, year)
+        db.submissions.update_one({"_id": sub["_id"]}, {"$set": {
+            "stages.dept_info.data": {"programmes_offered": [
+                {"programme_code": prog, "programme_name": "BCA One", "decision": "keep"},
+                {"programme_code": "KEEP1", "programme_name": "Keep me", "decision": "keep"}]},
+            f"programmes.{prog}.prog_curriculum": {"data": {"doc": [{"stored": "abcdef012345-plan.pdf", "name": "plan.pdf"}], "x": "y"}},
+            "programmes.KEEP1.prog_curriculum": {"data": {"x": "z"}}}})
+        db.files.insert_one({"dept_code": code, "academic_year": year, "stage": "prog_curriculum",
+                             "stored_name": "abcdef012345-plan.pdf", "original_name": "plan.pdf"})
+        return year
+
+
+def test_all_programmes_lists_and_deletes_for_good(app, client):
+    u, p = make_department(app)
+    from app.db import get_db
+    with app.app_context():
+        code = get_db().users.find_one({"username": u})["dept_code"]
+    year = _offer(app, code)
+    _admin(app, client)
+    page = client.get("/admin/programmes").get_data(as_text=True)
+    assert "All programmes" in page and "BCA1" in page and "KEEP1" in page and "Delete" in page
+    assert 'href="/admin/programmes"' in client.get("/admin/settings").get_data(as_text=True)
+    # the wrong code deletes nothing
+    client.post(f"/admin/programmes/{code}/BCA1/delete", data={"confirm": "nope"})
+    with app.app_context():
+        assert "BCA1" in get_db().submissions.find_one({"dept_code": code})["programmes"]
+    client.post(f"/admin/programmes/{code}/BCA1/delete", data={"confirm": "bca1"})
+    with app.app_context():
+        db = get_db()
+        sub = db.submissions.find_one({"dept_code": code, "academic_year": year})
+        assert "BCA1" not in sub["programmes"] and "KEEP1" in sub["programmes"]
+        assert [r["programme_code"] for r in sub["stages"]["dept_info"]["data"]["programmes_offered"]] == ["KEEP1"]
+        assert [r["programme_code"] for r in db.departments.find_one({"dept_code": code})["programmes_master"]] == ["KEEP1"]
+        assert db.files.count_documents({"dept_code": code}) == 0
+    assert '<td class="mono">BCA1</td>' not in client.get("/admin/programmes").get_data(as_text=True)
+
+
+def test_delete_all_data_keeps_departments_and_logins(app, client):
+    u, p = make_department(app)
+    from app.db import get_db
+    with app.app_context():
+        code = get_db().users.find_one({"username": u})["dept_code"]
+    _offer(app, code)
+    _admin(app, client)
+    client.post("/admin/settings/delete-all-data", data={"confirm": "delete"})
+    with app.app_context():
+        assert get_db().submissions.count_documents({}) > 0
+    client.post("/admin/settings/delete-all-data", data={"confirm": "DELETE ALL"})
+    with app.app_context():
+        db = get_db()
+        assert db.submissions.count_documents({}) == 0 and db.files.count_documents({}) == 0
+        assert db.departments.find_one({"dept_code": code}) and db.users.find_one({"username": u})
+        assert [r["programme_code"] for r in db.departments.find_one({"dept_code": code})["programmes_master"]]
+    # the department can still sign in
+    client.get("/logout")
+    login(client, u, p)
+    assert client.get("/department/").status_code == 200
+
+
+def test_remove_demo_data_hides_the_demo_tools(app, client):
+    from app.db import get_db
+    _admin(app, client)
+    client.post("/admin/demo-department")
+    with app.app_context():
+        assert get_db().departments.find_one({"dept_code": "DEMO"})
+    assert "Make it again" in client.get("/admin/departments").get_data(as_text=True)
+    client.post("/admin/settings/remove-demo")
+    with app.app_context():
+        db = get_db()
+        assert not db.departments.find_one({"dept_code": "DEMO"})
+        assert not db.users.find_one({"dept_code": "DEMO"})
+    page = client.get("/admin/departments").get_data(as_text=True)
+    assert "Make the demo department" not in page and "Make it again" not in page
+    assert "Demo data" not in client.get("/admin/analysis").get_data(as_text=True)
+    client.post("/admin/demo-department")              # hidden: makes nothing
+    with app.app_context():
+        assert not get_db().departments.find_one({"dept_code": "DEMO"})
+    assert "Show demo tools again" in client.get("/admin/settings").get_data(as_text=True)
+    client.post("/admin/settings/remove-demo", data={"show": "1"})
+    assert "Make the demo department" in client.get("/admin/departments").get_data(as_text=True)
+
+
+def test_favicon_everywhere(client):
+    r = client.get("/favicon.ico")
+    assert r.status_code == 200 and r.data[:4] == b"\x00\x00\x01\x00"
+    assert "favicon.ico" in client.get("/workflow").get_data(as_text=True)

@@ -14,6 +14,7 @@ from .access import (allows, current_place, current_scope, current_user, guard_a
                      scope_q, view_scope)
 from .auth import admin_required
 from .db import audit, forget_cached, get_db, issue_department_login, now, rules_doc, to_ist
+from .db import settings as _dsettings
 from .exporter import (department_excel, institution_excel, submission_word)
 from .importer import parse_workbook
 from .packs import available_packs, load_pack
@@ -442,7 +443,8 @@ def analysis():
 
     # Demonstration mode. Everything it needs lives in app/demo.py; delete that
     # module and this branch and the page is live-only.
-    if request.args.get("demo") == "1":
+    from .db import settings as _settings
+    if request.args.get("demo") == "1" and not _settings().get("demo_hidden"):
         from .demo import demo_analysis
         rows, totals, stages = demo_analysis()
         return render_template("admin/analysis.html", rows=rows, totals=totals,
@@ -519,6 +521,7 @@ def departments():
     campuses = [c for c in current_app.config["CAMPUSES"] if not place or c in in_place]
     return render_template("admin/departments.html", departments=depts,
                            demo=db.departments.find_one({"dept_code": "DEMO"}),
+                           demo_hidden=bool(_dsettings().get("demo_hidden")),
                            packs=available_packs(),
                            schools=sorted(x for x in db.departments.distinct("school") if x),
                            campuses=campuses,
@@ -2105,6 +2108,10 @@ def keywords_add():
 @admin_required
 def demo_department():
     from . import demo_dept
+    from .db import settings as _ds
+    if _ds().get("demo_hidden"):
+        flash("The demo tools are hidden (Settings › Launch tools).", "info")
+        return redirect(url_for("admin.departments"))
     try:
         user, pw = demo_dept.create(_year(), current_app.config["UPLOAD_ROOT"], actor=_actor())
     except Exception as e:                       # say why, rather than a bare 500
@@ -2609,3 +2616,155 @@ def department_master_restore(dept_code, programme_code):
     _master_change(dept, change, ("restored", code))
     flash(f"{code} is back on {dept.get('dept_name')}'s programmes.", "success")
     return redirect(url_for("admin.department_form", dept_code=dept_code) + "#programmes")
+
+
+# ---------------------------------------------------------------------------
+# launch tools: every programme in one list, clearing all department data,
+# and removing the demo data. The deletions are for the full admin only and
+# ask for a word to be typed.
+# ---------------------------------------------------------------------------
+
+def _full_admin_only():
+    from .access import is_full
+    if not is_full(current_user()):
+        abort(403)
+
+
+@bp.route("/programmes")
+@admin_required
+def all_programmes():
+    """Every department's programmes, in one table: its list, whether it is
+    run this year, and whether anything has been filled for it."""
+    db = get_db()
+    from .workflow import master_programmes, offered_programmes
+    year = _year()
+    subs = {s["dept_code"]: s for s in db.submissions.find({"academic_year": year},
+                                                           {"dept_code": 1, "stages.dept_info": 1, "programmes": 1})}
+    rows = []
+    for dept in db.departments.find({**scope_q()}, {"dept_code": 1, "dept_name": 1, "campus": 1, "school": 1,
+                                                   "programmes_master": 1, "programmes": 1}).sort("dept_code", 1):
+        sub = subs.get(dept["dept_code"]) or {}
+        offered = offered_programmes(sub) if sub else None
+        run = {_row_code(r) for r in offered} if offered is not None else None
+        filled = {str(c).upper() for c, parts in (sub.get("programmes") or {}).items()
+                  if any((p or {}).get("data") for p in (parts or {}).values() if isinstance(p, dict))}
+        seen = set()
+        listed = list(master_programmes(dept)) + [r for r in (offered or [])]
+        for r in listed:
+            code = _row_code(r)
+            if not code or code in seen:
+                continue
+            seen.add(code)
+            rows.append({"dept_code": dept["dept_code"], "dept_name": dept.get("dept_name", ""),
+                         "campus": dept.get("campus", ""), "school": dept.get("school", ""),
+                         "code": code, "name": r.get("programme_name", ""), "degree": r.get("degree", ""),
+                         "run": None if run is None else code in run, "filled": code in filled})
+    from .access import is_full
+    return render_template("admin/programmes.html", rows=rows, year=year,
+                           can_delete=is_full(current_user()), q=request.args.get("q", ""))
+
+
+@bp.post("/programmes/<dept_code>/<programme_code>/delete")
+@admin_required
+def programme_delete(dept_code, programme_code):
+    """Remove one programme for good: from the department's list, from every
+    year's Programmes offered, and everything filled and uploaded for it."""
+    _full_admin_only()
+    db = get_db()
+    dept = db.departments.find_one({"dept_code": dept_code}) or abort(404)
+    code = programme_code.strip().upper()
+    back = redirect(url_for("admin.all_programmes", q=request.form.get("q") or None))
+    if (request.form.get("confirm") or "").strip().upper() != code:
+        flash(f"Type the programme code {code} to confirm. Nothing was deleted.", "error")
+        return back
+    from .workflow import master_programmes
+    master = [r for r in master_programmes(dept) if _row_code(r) != code]
+    db.departments.update_one({"_id": dept["_id"]}, {"$set": {"programmes_master": master, "updated_at": now()}})
+    stored, records = [], 0
+    for sub in db.submissions.find({"dept_code": dept_code}):
+        sets, unsets = {}, {}
+        data = ((sub.get("stages") or {}).get("dept_info") or {}).get("data")
+        if isinstance(data, dict) and isinstance(data.get("programmes_offered"), list):
+            kept = [r for r in data["programmes_offered"] if not (isinstance(r, dict) and _row_code(r) == code)]
+            if len(kept) != len(data["programmes_offered"]):
+                sets["stages.dept_info.data.programmes_offered"] = kept
+        for key, parts in (sub.get("programmes") or {}).items():
+            if str(key).upper() == code:
+                _stored_names(parts, stored)
+                unsets[f"programmes.{key}"] = ""
+        if sets or unsets:
+            records += 1
+            upd = {"$set": {**sets, "updated_at": now()}}
+            if unsets:
+                upd["$unset"] = unsets
+            db.submissions.update_one({"_id": sub["_id"]}, upd)
+    files = 0
+    if stored:
+        from .drive_store import trash_later
+        found = list(db.files.find({"dept_code": dept_code, "stored_name": {"$in": sorted(stored)}}))
+        trash_later([f.get("drive_id") for f in found])
+        root = current_app.config["UPLOAD_ROOT"]
+        for f in found:
+            p = root / str(f.get("academic_year", "")) / dept_code / str(f.get("stage", "")) / f["stored_name"]
+            try:
+                p.unlink()
+            except OSError:
+                pass
+        files = db.files.delete_many({"_id": {"$in": [f["_id"] for f in found]}}).deleted_count
+    audit(_actor(), "programme.deleted", dept_code, {"programme": code, "records": records, "files": files})
+    flash(f"{code} is deleted from {dept.get('dept_name')} for good, with everything filled for it "
+          f"({files} file(s)).", "success")
+    return back
+
+
+@bp.post("/settings/delete-all-data")
+@admin_required
+def delete_all_data():
+    """Empty every department's record — forms, uploads, comments, queries,
+    notices — keeping the departments, their logins and programme lists."""
+    import shutil
+    _full_admin_only()
+    db = get_db()
+    if (request.form.get("confirm") or "").strip().upper() != "DELETE ALL":
+        flash("Type DELETE ALL to confirm. Nothing was deleted.", "error")
+        return redirect(url_for("admin.app_settings"))
+    from .drive_store import trash_later
+    trash_later([r.get("drive_id") for r in db.files.find({}, {"drive_id": 1})])
+    counts = {col: db[col].delete_many({}).deleted_count
+              for col in ("submissions", "files", "comments", "notifications", "versions", "queries")}
+    root = current_app.config["UPLOAD_ROOT"]
+    for child in (root.iterdir() if root.is_dir() else []):
+        if child.is_dir():
+            shutil.rmtree(child, ignore_errors=True)
+    audit(_actor(), "data.deleted_all", detail=counts)
+    flash(f"All department data is deleted: {counts['submissions']} record(s), {counts['files']} file(s), "
+          f"{counts['queries']} query ticket(s). Departments, logins and programme lists are kept.", "success")
+    return redirect(url_for("admin.app_settings"))
+
+
+@bp.post("/settings/remove-demo")
+@admin_required
+def remove_demo_data():
+    """Remove the demo department and hide the demo tools, for going live."""
+    _full_admin_only()
+    from . import demo_dept
+    db = get_db()
+    had = bool(db.departments.find_one({"dept_code": demo_dept.CODE}))
+    demo_dept.remove()
+    import shutil
+    root = current_app.config["UPLOAD_ROOT"]
+    for year_dir in (root.iterdir() if root.is_dir() else []):
+        folder = year_dir / demo_dept.CODE
+        if folder.is_dir():
+            shutil.rmtree(folder, ignore_errors=True)
+    for col in ("comments", "versions", "queries"):
+        db[col].delete_many({"dept_code": demo_dept.CODE})
+    hide = request.form.get("show") != "1"
+    db.settings.update_one({"_id": "app"}, {"$set": {"demo_hidden": hide}}, upsert=True)
+    forget_cached()
+    audit(_actor(), "demo.removed" if hide else "demo.shown", demo_dept.CODE)
+    if hide:
+        flash(("The demo department is removed and " if had else "") + "the demo tools are hidden.", "success")
+    else:
+        flash("The demo tools are shown again.", "success")
+    return redirect(url_for("admin.app_settings"))

@@ -65,6 +65,13 @@ def _ensure_indexes():
     d.submissions.create_index([("dept_code", ASCENDING), ("academic_year", ASCENDING)], unique=True)
     d.audit.create_index([("at", ASCENDING)])
     d.files.create_index([("dept_code", ASCENDING), ("stage", ASCENDING)])
+    # for many departments at once: what each page looks up by department and year, or by date
+    d.files.create_index([("dept_code", ASCENDING), ("academic_year", ASCENDING)])
+    d.submissions.create_index([("academic_year", ASCENDING)])
+    for col in ("notifications", "comments", "versions", "queries"):
+        d[col].create_index([("dept_code", ASCENDING), ("academic_year", ASCENDING)])
+        d[col].create_index([("at", ASCENDING)])
+    d.queries.create_index([("academic_year", ASCENDING), ("status", ASCENDING)])
 
 
 # ---------------------------------------------------------------------------

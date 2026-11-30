@@ -11,8 +11,10 @@ WorkingDirectory=/var/www/jain-bos-portal
 Environment="PATH=/var/www/jain-bos-portal/venv/bin"
 EnvironmentFile=/var/www/jain-bos-portal/.env
 ExecStart=/var/www/jain-bos-portal/venv/bin/gunicorn \
-    --workers 3 \
+    --workers 4 \
     --worker-class gevent \
+    --worker-connections 1000 \
+    --max-requests 5000 --max-requests-jitter 500 \
     --bind 127.0.0.1:8102 \
     --timeout 120 \
     --access-logfile /var/log/jain-bos-portal/access.log \

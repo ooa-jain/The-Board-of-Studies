@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}All programmes{% endblock %}
+{% block header %}
+<div class="page-head">
+  <div class="wrap">
+    <div>
+      <div class="crumbs"><a href="{{ url_for('admin.dashboard') }}">Home</a> <span>›</span> Settings <span>›</span> All programmes</div>
+      <h1>All programmes</h1>
+      <p>Every department's programmes in one list, for {{ year|ay }}. Delete removes a programme for good —
+        from the department's list and with everything filled and uploaded for it.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+{% include "admin/_tabs.html" %}
+<div class="card">
+  <div class="card-head ap-head">
+    <h3>{{ rows|length }} programme{{ '' if rows|length == 1 else 's' }}</h3>
+    <input type="search" id="ap-q" class="ap-q" placeholder="Search a department, a code or a name"
+           value="{{ q }}" aria-label="Search the programmes">
+  </div>
+  <div class="table-wrap">
+    <table class="data ap-table">
+      <thead><tr><th>Department</th><th>Code</th><th>Programme</th><th>Level</th><th>This year</th><th>Filled</th>
+        {% if can_delete %}<th><span class="sr-only">Delete</span></th>{% endif %}</tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr data-find="{{ (r.dept_code ~ ' ' ~ r.dept_name ~ ' ' ~ r.code ~ ' ' ~ r.name ~ ' ' ~ r.campus ~ ' ' ~ r.school)|lower }}">
+        <td><a href="{{ url_for('admin.department_page', dept_code=r.dept_code) }}">{{ r.dept_name or r.dept_code }}</a>
+          <div class="small muted">{{ r.dept_code }}{% if r.campus %} · {{ r.campus }}{% endif %}</div></td>
+        <td class="mono">{{ r.code }}</td>
+        <td>{{ r.name }}</td>
+        <td>{{ r.degree }}</td>
+        <td>{% if r.run is none %}<span class="muted">Not chosen yet</span>{% elif r.run %}Run{% else %}<span class="muted">Not run</span>{% endif %}</td>
+        <td>{% if r.filled %}Yes{% else %}<span class="muted">No</span>{% endif %}</td>
+        {% if can_delete %}
+        <td class="ap-del">
+          <form method="post" action="{{ url_for('admin.programme_delete', dept_code=r.dept_code, programme_code=r.code) }}"
+                onsubmit="var t = prompt('This deletes {{ r.code }} from {{ (r.dept_name or r.dept_code)|e }} for good, with everything filled for it.\nType {{ r.code }} to confirm.'); if (t === null) return false; this.confirm.value = t; this.q.value = document.getElementById('ap-q').value; return true;">
+            <input type="hidden" name="confirm"><input type="hidden" name="q">
+            <button class="btn btn-ghost btn-sm is-danger" type="submit">Delete</button>
+          </form>
+        </td>
+        {% endif %}
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="muted">No programmes yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted ap-none" id="ap-none" hidden>Nothing matches that search.</p>
+</div>
+<script>
+  (function () {
+    var q = document.getElementById("ap-q"), rows = document.querySelectorAll(".ap-table tbody tr[data-find]");
+    var none = document.getElementById("ap-none");
+    function run() {
+      var words = q.value.toLowerCase().split(/\s+/).filter(Boolean), shown = 0;
+      rows.forEach(function (r) {
+        var hit = words.every(function (w) { return r.dataset.find.indexOf(w) > -1; });
+        r.hidden = !hit; if (hit) shown++;
+      });
+      none.hidden = shown > 0 || !rows.length;
+    }
+    q.addEventListener("input", run);
+    run();
+  })();
+</script>
+{% endblock %}

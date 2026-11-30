@@ -59,6 +59,14 @@ def service_worker():
     return resp
 
 
+@bp.route("/favicon.ico")
+def favicon():
+    """The roundel for pages that are not the portal's own (a PDF, the video),
+    which browsers ask for at the site's root."""
+    return send_from_directory(current_app.static_folder + "/img", "favicon.ico",
+                               mimetype="image/vnd.microsoft.icon", max_age=30 * 24 * 3600)
+
+
 @bp.route("/")
 def landing():
     # a signed-in department's home is its submission page

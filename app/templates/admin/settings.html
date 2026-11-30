@@ -104,7 +104,7 @@
       <div class="field">
         <label>Banner message</label>
         <textarea name="banner" rows="2"
-                  placeholder="Shown at the top of every page, e.g. a submission deadline">{{ settings.banner }}</textarea>
+                  placeholder="Shown at the top of every page, the sign-in page too — e.g. “The portal closes at 6 pm today.” Empty: no banner.">{{ settings.banner }}</textarea>
       </div>
       <label class="check mb-2">
         <input type="checkbox" name="submissions_open" {{ 'checked' if settings.submissions_open }}>
@@ -116,6 +116,40 @@
     </form>
   </div>
 </div>
+{% if is_full_admin() %}
+<div class="card launch-card" style="max-width:720px">
+  <div class="card-head"><h3>Launch tools</h3></div>
+  <div class="card-body">
+    <div class="launch-row">
+      <div><strong>Demo data</strong>
+        <p class="small muted">{% if settings.demo_hidden %}The demo department is removed and the demo tools are hidden.
+          {% else %}Removes the Department of Demonstration Studies (its login, forms and files) and hides
+          “Make the demo department” and the Analysis demo tab.{% endif %}</p></div>
+      <form method="post" action="{{ url_for('admin.remove_demo_data') }}"
+            {% if not settings.demo_hidden %}onsubmit="return confirm('Remove the demo department and hide the demo tools?')"{% endif %}>
+        {% if settings.demo_hidden %}<input type="hidden" name="show" value="1">
+        <button class="btn btn-ghost btn-sm" type="submit">Show demo tools again</button>
+        {% else %}<button class="btn btn-sm" type="submit">Remove demo data</button>{% endif %}
+      </form>
+    </div>
+    <div class="launch-row">
+      <div><strong>All programmes</strong>
+        <p class="small muted">Every department's programmes in one list, with Delete for good.</p></div>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.all_programmes') }}">View all programmes</a>
+    </div>
+    <div class="launch-row is-danger-zone">
+      <div><strong>Delete all department data</strong>
+        <p class="small muted">Deletes every department's filled forms, uploaded files, comments, query tickets and
+          notices, for every year. The departments, their logins and programme lists stay. This cannot be undone.</p></div>
+      <form method="post" action="{{ url_for('admin.delete_all_data') }}"
+            onsubmit="var t = prompt('This deletes ALL department data for good.\nType DELETE ALL to confirm.'); if (t === null) return false; this.confirm.value = t; return true;">
+        <input type="hidden" name="confirm">
+        <button class="btn btn-sm btn-danger" type="submit">Delete all department data</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
 {% if batches.current and can('settings', 'edit') %}
 <form id="next-batch-form" method="post" action="{{ url_for('admin.next_batch') }}"
       onsubmit="return confirm('Start Batch of {{ (batches.current[:4]|int) + 1 }}–{{ (batches.current[:4]|int) + 2 }}? Batch of {{ batches.current }} becomes an earlier batch, with every programme\'s syllabus moved to it as it is.')">

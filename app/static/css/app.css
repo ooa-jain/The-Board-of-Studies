@@ -5449,3 +5449,18 @@ body.is-intro { margin: 0; background: #060c1a; color: #fff; }
   border: 0; border-radius: 8px; background: transparent; color: var(--ink-faint); cursor: pointer; }
 .pd-edit:hover, .pd-edit:focus-visible { background: var(--ink-100); color: var(--ink-800); }
 .pd-dialog { width: min(520px, 94vw); }
+
+/* Settings › Launch tools, and All programmes */
+.launch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0;
+  border-top: 1px solid var(--line, #e3e7ee); }
+.launch-row:first-child { border-top: 0; padding-top: 0; }
+.launch-row p { margin: 2px 0 0; }
+.launch-row > form, .launch-row > a { flex: none; }
+.launch-row.is-danger-zone strong { color: #b23a2a; }
+.ap-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ap-head h3 { white-space: nowrap; }
+.ap-q { flex: 0 1 360px; min-width: 220px; max-width: 100%; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line, #dfe3ea);
+  font: inherit; }
+.ap-del { text-align: right; white-space: nowrap; }
+.ap-none { padding: 12px 16px; margin: 0; }
+@media (max-width: 640px) { .launch-row { flex-direction: column; align-items: flex-start; } .ap-q { min-width: 0; width: 100%; } }
