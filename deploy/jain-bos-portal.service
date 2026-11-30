@@ -15,7 +15,7 @@ ExecStart=/var/www/jain-bos-portal/venv/bin/gunicorn \
     --worker-class gevent \
     --worker-connections 1000 \
     --max-requests 5000 --max-requests-jitter 500 \
-    --bind 127.0.0.1:8102 \
+    --bind 127.0.0.1:8136 \
     --timeout 120 \
     --access-logfile /var/log/jain-bos-portal/access.log \
     --error-logfile /var/log/jain-bos-portal/error.log \

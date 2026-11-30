@@ -27,5 +27,5 @@ sleep 2
 systemctl --no-pager status $SERVICE | head -12
 
 echo "→ health"
-curl -fsS -o /dev/null -w "  HTTP %{http_code}\n" http://127.0.0.1:8102/ || echo "  portal not responding"
+curl -fsS -o /dev/null -w "  HTTP %{http_code}\n" http://127.0.0.1:8136/ || echo "  portal not responding"
 echo "done"

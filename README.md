@@ -101,7 +101,7 @@ sudo nginx -t && sudo systemctl reload nginx
 sudo certbot --nginx -d bos.juooa.cloud
 ```
 
-Port **8102**. Updates: `sudo bash deploy/deploy.sh`.
+Port **8136**. Updates: `sudo bash deploy/deploy.sh`.
 
 ## First run
 

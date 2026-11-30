@@ -11,7 +11,7 @@ year, stage by stage, and submits it. The Office (admin) watches progress,
 reviews, comments, sends back, downloads Excel / Word / ZIP reports, and can
 now edit any department's record itself.
 
-- Live: `https://the-board-of-studies.juooa.cloud` (nginx → gunicorn on 127.0.0.1:8102)
+- Live: `https://the-board-of-studies.juooa.cloud` (nginx → gunicorn on 127.0.0.1:8136)
 - Server folder: `/var/www/jain-bos-portal`, service `jain-bos-portal` (systemd)
 - Repository: `ooa-jain/The-Board-of-Studies`
 - **The server runs the branch `claude/confident-johnson-z6jdy2`.** `main` is
