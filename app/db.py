@@ -167,6 +167,23 @@ def sheet_usernames() -> dict:
     return _SHEET_NAMES
 
 
+def _city(dept) -> str:
+    """BNG or KOC: the city the department is in now (its place, else its campus)."""
+    place = (dept.get("place") or "").lower()
+    if not place:
+        place = "kochi" if "kochi" in (dept.get("campus") or "").lower() else "bangalore"
+    return "KOC" if place.startswith("koch") else "BNG"
+
+
+def sheet_name_for(dept) -> str | None:
+    """The sheet's username for the department, with the city it is in now:
+    a department moved from Kochi to Bangalore (CeRSee) reads BNG_…, not KOC_…."""
+    listed = sheet_usernames().get(dept.get("dept_code"))
+    if listed and listed[:4] in ("BNG_", "KOC_"):
+        listed = _city(dept) + listed[3:]
+    return listed
+
+
 def department_username(db, dept) -> str:
     """The department's login, as the Office's username sheet names it:
     city, school and department — ``BNG_sos_bag``, ``KOC_scse_cse``; where
@@ -179,11 +196,10 @@ def department_username(db, dept) -> str:
         clash = db.users.find_one({"username": candidate})
         return not clash or clash.get("dept_code") == dept.get("dept_code")
 
-    listed = sheet_usernames().get(dept.get("dept_code"))
+    listed = sheet_name_for(dept)
     if listed and free(listed):
         return listed
-    place = dept.get("place") or ("Kochi" if "kochi" in (dept.get("campus") or "").lower() else "Bangalore")
-    city = "KOC" if place.lower().startswith("koch") else "BNG"
+    city = _city(dept)
     school = _short(dept.get("school") or "", 6) or "dept"
     first = _short(dept.get("dept_name") or "", 5, drop={"department"}) or \
         slugify_username(dept["dept_code"]).replace(".", "")
@@ -254,6 +270,12 @@ def issue_department_login(db, dept, actor="system", reset=False):
 # bootstrap
 # ---------------------------------------------------------------------------
 
+def sync_usernames(d=None):
+    """Bring every department's login name in line with the sheet and its
+    city now (after a department's campus is changed, say)."""
+    _rename_to_sheet(d if d is not None else get_db())
+
+
 def _rename_to_sheet(d):
     """Departments whose login is not yet named as the Office's username
     sheet has it (BNG_sos_bag …) take that name; the password is kept, so
@@ -262,10 +284,11 @@ def _rename_to_sheet(d):
     campus to another) go through a temporary name first, so no two logins
     ever share one."""
     todo = []
-    for code, wanted in sheet_usernames().items():
-        dept = d.departments.find_one({"dept_code": code}, {"username": 1})
+    for code in sheet_usernames():
+        dept = d.departments.find_one({"dept_code": code}, {"dept_code": 1, "username": 1, "place": 1, "campus": 1})
         old = (dept or {}).get("username")
-        if old and old != wanted:
+        wanted = sheet_name_for(dept or {})
+        if old and wanted and old != wanted:
             todo.append((code, old, wanted))
     if not todo:
         return

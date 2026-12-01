@@ -587,7 +587,14 @@ def department_form(dept_code=None):
         if dept:
             db.departments.update_one({"_id": dept["_id"]}, {"$set": payload})
             audit(_actor(), "department.updated", code)
-            flash(f"{payload['dept_name']} has been updated.", "success")
+            # moved city (Kochi ↔ Bangalore)? its login name follows: KOC_… ↔ BNG_…
+            from .db import sync_usernames
+            before = dept.get("username")
+            sync_usernames(db)
+            after = (db.departments.find_one({"_id": dept["_id"]}, {"username": 1}) or {}).get("username")
+            flash(f"{payload['dept_name']} has been updated."
+                  + (f" Its login is now {after} (was {before}); the password is unchanged." if before and after != before else ""),
+                  "success")
         else:
             payload["created_at"] = now()
             db.departments.insert_one(payload)

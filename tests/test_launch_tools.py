@@ -296,3 +296,22 @@ def test_the_programme_list_was_added():
     # one code per programme within a department
     per = Counter((r["department"], r["programme_code"]) for r in rows)
     assert not [k for k, n in per.items() if n > 1 and k[1] != "BSHPSY"]
+
+
+
+def test_a_department_moved_to_bangalore_gets_a_bng_login(app, client):
+    """CeRSee is in the sheet as KOC_sdmca_cerse; moved to JP Nagar, Bangalore,
+    its login is BNG_sdmca_cerse, password unchanged."""
+    from app.db import get_db, hash_password, now, sync_usernames
+    with app.app_context():
+        db = get_db()
+        db.departments.insert_one({"dept_code": "CERS-KCH", "dept_name": "CeRSee", "campus": "JP Nagar Campus",
+                                   "place": "Bangalore", "active": True, "username": "KOC_sdmca_cerse",
+                                   "initial_password": "k7m2x9p4qa", "created_at": now()})
+        db.users.insert_one({"username": "KOC_sdmca_cerse", "password": hash_password("k7m2x9p4qa"),
+                             "role": "department", "dept_code": "CERS-KCH", "active": True})
+        sync_usernames(db)
+        assert db.departments.find_one({"dept_code": "CERS-KCH"})["username"] == "BNG_sdmca_cerse"
+        assert db.users.find_one({"username": "BNG_sdmca_cerse"})["dept_code"] == "CERS-KCH"
+    r = login(client, "BNG_sdmca_cerse", "k7m2x9p4qa")
+    assert r.status_code == 302 and "/department" in r.headers["Location"]
