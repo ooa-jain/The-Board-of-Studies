@@ -128,13 +128,21 @@ def test_logins_take_the_sheets_names_at_start_and_keep_their_password(app, clie
                                    "active": True, "created_at": now()})
         db.users.insert_one({"username": "demo.dept", "password": hash_password("x"), "role": "department",
                              "dept_code": "DEMO", "active": True})
+        # CSE-JYN holds the name CSE-JGC is to take: both move, no clash
+        db.departments.insert_one({"dept_code": "CSE-JYN", "dept_name": "Department of Computer Science and Engineering",
+                                   "campus": "Jayanagar Campus", "active": True, "username": "BNG_scse_cse",
+                                   "created_at": now()})
+        db.users.insert_one({"username": "BNG_scse_cse", "password": hash_password("x"),
+                             "role": "department", "dept_code": "CSE-JYN", "active": True})
         _rename_to_sheet(db)
         _rename_to_sheet(db)                                  # twice: nothing more happens
+        assert db.departments.find_one({"dept_code": "CSE-JYN"})["username"] == "BNG_scse_cse2"
+        assert db.users.find_one({"username": "BNG_scse_cse2"})["dept_code"] == "CSE-JYN"
         _remove_demo(db)
-        assert db.departments.find_one({"dept_code": "CSE-JGC"})["username"] == "BNG_scse_cse_jgc"
+        assert db.departments.find_one({"dept_code": "CSE-JGC"})["username"] == "BNG_scse_cse"
         assert not db.users.find_one({"username": "cse.jain.bang"})
         assert not db.departments.find_one({"dept_code": "DEMO"}) and not db.users.find_one({"username": "demo.dept"})
-    r = login(client, "BNG_scse_cse_jgc", "k7m2x9p4qa")
+    r = login(client, "BNG_scse_cse", "k7m2x9p4qa")
     assert r.status_code == 302 and "/department" in r.headers["Location"]
 
 
@@ -201,10 +209,10 @@ def test_restore_every_department_after_removing_them(app, client):
         n = db.departments.count_documents({})
         assert n > 50
         cse = db.departments.find_one({"dept_code": "CSE-JGC"})
-        assert cse["username"] == "BNG_scse_cse_jgc" and re.fullmatch(r"[a-z0-9]{10}", cse["initial_password"])
+        assert cse["username"] == "BNG_scse_cse" and re.fullmatch(r"[a-z0-9]{10}", cse["initial_password"])
         assert db.departments.find_one({"dept_code": "CSE-KCH"})["username"] == "KOC_scse_cse"
         assert db.departments.find_one({"dept_code": "BG-JCR"})["username"] == "BNG_sos_bag"
-        assert db.departments.find_one({"dept_code": "MS-LBG"})["username"] == "BNG_cmsbs_ms_lbg"
+        assert db.departments.find_one({"dept_code": "MS-LBG"})["username"] == "BNG_cmsbs_ms2"
         assert db.users.count_documents({"role": "department"}) == n
         names = [d["username"] for d in db.departments.find({})]
         assert len(names) == len(set(names))
@@ -212,7 +220,7 @@ def test_restore_every_department_after_removing_them(app, client):
     client.post("/admin/departments/restore")
     with app.app_context():
         assert get_db().departments.count_documents({}) == n
-        assert get_db().departments.find_one({"dept_code": "CSE-JGC"})["username"] == "BNG_scse_cse_jgc"
+        assert get_db().departments.find_one({"dept_code": "CSE-JGC"})["username"] == "BNG_scse_cse"
 
 
 
@@ -222,9 +230,12 @@ def test_usernames_follow_the_offices_sheet():
     names = json.loads((Path(__file__).parent.parent / "app" / "data" / "usernames.json").read_text())
     assert len(names) == 54 and len(set(names.values())) == 54
     assert names["BG-JCR"] == "BNG_sos_bag" and names["CSE-KCH"] == "KOC_scse_cse"
-    # the sheet's repeats carry the campus
-    assert {names["MS-CBS-JYN"], names["MS-LBG"], names["MS-CBS-SHR"]} == \
-        {"BNG_cmsbs_ms_jyn", "BNG_cmsbs_ms_lbg", "BNG_cmsbs_ms_shr"}
+    # three parts always; the sheet's repeats get a number, in the sheet's order
+    assert all(u.count("_") == 2 for u in names.values())
+    assert [names[c] for c in ("MS-CBS-JYN", "MS-LBG", "MS-CBS-SHR")] == \
+        ["BNG_cmsbs_ms", "BNG_cmsbs_ms2", "BNG_cmsbs_ms3"]
+    assert [names["CB-JCR"], names["CB-JGC"]] == ["BNG_sos_cb", "BNG_sos_cb2"]
+    assert [names["PAS-JCR"], names["PAS-KCH"]] == ["BNG_sos_psy", "KOC_sos_psy"]
 
 
 def test_signing_in_ignores_capitals(app, client):
@@ -266,7 +277,7 @@ def test_credentials_excel_and_new_logins_for_everyone(app, client):
     client.post("/admin/credentials/reissue-all", data={"confirm": "NEW LOGINS"})
     with app.app_context():
         d = get_db().departments.find_one({"dept_code": "CSE-JGC"})
-        assert d["username"] == "BNG_scse_cse_jgc" and d["initial_password"] != before
+        assert d["username"] == "BNG_scse_cse" and d["initial_password"] != before
         assert get_db().users.count_documents({"role": "department"}) == get_db().departments.count_documents({"active": True})
 
 

@@ -210,7 +210,7 @@ def test_two_campuses_of_one_department_get_different_logins(app, client):
         names = [d["username"] for d in get_db().departments.find(
             {"dept_code": {"$in": ["CSE-JGC", "CSE-KCH"]}})]
     assert len(names) == 2 and names[0] != names[1], names
-    assert sorted(names) == ["BNG_scse_cse_jgc", "KOC_scse_cse"], names
+    assert sorted(names) == ["BNG_scse_cse", "KOC_scse_cse"], names
 
 
 def test_bulk_and_single_issue_the_same_shape_of_login(app, client):

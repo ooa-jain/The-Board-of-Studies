@@ -3,10 +3,12 @@
     python3 tools/import_usernames.py Bangalore_Kochi_Department_Usernames.xlsx
 
 The sheet ("All Departments": Department, School, Campus, City, Username)
-names each department's login, e.g. BNG_sos_bag. A username the sheet gives
-to more than one campus gets that campus added — BNG_cmsbs_ms_jyn — taken
-from the department's code in seed.py (MS-CBS-JYN → jyn), so every login is
-different. The result maps each department code to its username.
+names each department's login, e.g. BNG_sos_bag — always three parts. A
+username the sheet gives to more than one campus stays as it is for the
+first campus in the sheet, and the others get a number on the last part
+(BNG_cmsbs_ms, BNG_cmsbs_ms2, BNG_cmsbs_ms3), so every login is different.
+CORRECTIONS holds the Office's later changes to the sheet. The result maps
+each department code to its username.
 """
 
 import importlib.util
@@ -20,6 +22,10 @@ from openpyxl import load_workbook
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+
+
+# the Office's corrections to the sheet: its username → the one to use
+CORRECTIONS = {"BNG_sos_pas": "BNG_sos_psy", "KOC_sos_pas": "KOC_sos_psy"}
 
 
 def norm(s):
@@ -37,19 +43,22 @@ def main(path):
     spec.loader.exec_module(seed)
     wb = load_workbook(path, read_only=True, data_only=True)
     rows = [r for r in wb["All Departments"].iter_rows(min_row=2, values_only=True) if r and r[0]]
-    repeats = Counter(str(r[4]).strip() for r in rows)
-    out, missing = {}, []
+    picked, missing = {}, []                    # code → index of its row in the sheet
     for faculty, school, name, place, campus, code in seed.SEED_DEPARTMENTS:
-        hit = [r for r in rows if norm(r[0]) == norm(name) and campus_key(r[2]) == campus_key(campus)]
+        hit = [i for i, r in enumerate(rows)
+               if norm(r[0]) == norm(name) and campus_key(r[2]) == campus_key(campus)]
         if len(hit) > 1:   # two schools, one name and campus: the school decides
-            hit = [r for r in hit if campus_key(r[1]) == campus_key(school)] or hit[:1]
-        if not hit:
+            hit = [i for i in hit if campus_key(rows[i][1]) == campus_key(school)] or hit[:1]
+        if hit:
+            picked[code] = hit[0]
+        else:
             missing.append(code)
-            continue
-        user = str(hit[0][4]).strip()
-        if repeats[user] > 1:
-            user = f"{user}_{code.rsplit('-', 1)[-1].lower()}"
-        out[code] = user
+    out, seen = {}, Counter()
+    for code, i in sorted(picked.items(), key=lambda kv: kv[1]):      # in the sheet's order
+        user = str(rows[i][4]).strip()
+        user = CORRECTIONS.get(user, user)
+        seen[user] += 1
+        out[code] = user if seen[user] == 1 else f"{user}{seen[user]}"
     if len(set(out.values())) != len(out):
         dupes = [u for u, n in Counter(out.values()).items() if n > 1]
         sys.exit(f"still repeated: {dupes}")

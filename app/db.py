@@ -170,10 +170,10 @@ def sheet_usernames() -> dict:
 def department_username(db, dept) -> str:
     """The department's login, as the Office's username sheet names it:
     city, school and department — ``BNG_sos_bag``, ``KOC_scse_cse``; where
-    the sheet gives one name to two campuses, the campus is added
-    (``BNG_cmsbs_ms_jyn``). A department the sheet does not list gets the
+    the sheet gives one name to two campuses, the second gets a number
+    (``BNG_cmsbs_ms2``). A department the sheet does not list gets the
     same pattern by rule. Nothing about a person appears in it; if the name
-    is taken, the campus and then a number are added.
+    is taken, a number is added (three parts always).
     """
     def free(candidate):
         clash = db.users.find_one({"username": candidate})
@@ -190,10 +190,7 @@ def department_username(db, dept) -> str:
     stem = listed or f"{city}_{school}_{first}"
     if free(stem):
         return stem
-    tail = (dept.get("dept_code") or "").rsplit("-", 1)[-1].lower()
-    if tail and free(f"{stem}_{tail}"):
-        return f"{stem}_{tail}"
-    for n in range(2, 100):
+    for n in range(2, 100):                 # always three parts: a number, never the campus
         if free(f"{stem}{n}"):
             return f"{stem}{n}"
     return slugify_username(dept["dept_code"])
@@ -261,17 +258,28 @@ def _rename_to_sheet(d):
     """Departments whose login is not yet named as the Office's username
     sheet has it (BNG_sos_bag …) take that name; the password is kept, so
     nothing else changes for them. Runs at every start and does nothing once
-    all match."""
+    all match. Names that move between departments (BNG_sos_cb from one
+    campus to another) go through a temporary name first, so no two logins
+    ever share one."""
+    todo = []
     for code, wanted in sheet_usernames().items():
         dept = d.departments.find_one({"dept_code": code}, {"username": 1})
         old = (dept or {}).get("username")
-        if not old or old == wanted:
-            continue
+        if old and old != wanted:
+            todo.append((code, old, wanted))
+    if not todo:
+        return
+    moving = {code for code, _, _ in todo}
+    for code, old, _ in todo:                       # 1. out of the way
+        tmp = f"~moving~{code}"
+        d.users.update_one({"username": old, "role": "department"}, {"$set": {"username": tmp}})
+        d.departments.update_one({"dept_code": code}, {"$set": {"username": tmp}})
+    for code, old, wanted in todo:                  # 2. into the sheet's name
+        tmp = f"~moving~{code}"
         clash = d.users.find_one({"username": wanted})
-        if clash and clash.get("dept_code") != code:
-            continue
-        if not clash:
-            d.users.update_one({"username": old, "role": "department"}, {"$set": {"username": wanted}})
+        if clash and clash.get("dept_code") not in moving | {code}:
+            wanted = old                            # held by a department outside the sheet: keep the old one
+        d.users.update_one({"username": tmp, "role": "department"}, {"$set": {"username": wanted}})
         d.departments.update_one({"dept_code": code}, {"$set": {"username": wanted}})
 
 
