@@ -158,11 +158,29 @@ def test_credentials_are_generated_and_shown_once(app, client):
     r = login(client, payload["username"], payload["password"])
     assert r.status_code == 302
 
-    # once used, it is no longer shown to the admin
+    # signed in, it is still shown to the Office (and exported) …
     client.get("/logout")
     login(client, app.config["ADMIN_USERNAME"], app.config["ADMIN_PASSWORD"])
     listing = client.get("/admin/departments").get_data(as_text=True)
-    assert payload["password"] not in listing
+    assert payload["password"] in listing and "Export logins (Excel)" in listing
+    import io
+    from openpyxl import load_workbook
+    rows = list(load_workbook(io.BytesIO(client.get("/admin/credentials/sheet.xlsx").data))
+                ["All Departments"].iter_rows(min_row=2, values_only=True))
+    assert [r[4:] for r in rows if r[4] == payload["username"]] == [(payload["username"], payload["password"])]
+
+    # … until the department sets its own password
+    client.get("/logout")
+    login(client, payload["username"], payload["password"])
+    client.post("/change-password", data={"current": payload["password"], "new": "OurOwnPassword9",
+                                          "confirm": "OurOwnPassword9"})
+    client.get("/logout")
+    login(client, app.config["ADMIN_USERNAME"], app.config["ADMIN_PASSWORD"])
+    listing = client.get("/admin/departments").get_data(as_text=True)
+    assert payload["password"] not in listing and "Own password" in listing
+    rows = list(load_workbook(io.BytesIO(client.get("/admin/credentials/sheet.xlsx").data))
+                ["All Departments"].iter_rows(min_row=2, values_only=True))
+    assert [r[5] for r in rows if r[4] == payload["username"]] == ["Changed by the department"]
 
 
 def test_login_is_city_school_and_department(app, client):

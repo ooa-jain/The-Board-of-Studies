@@ -741,9 +741,10 @@ def bulk_credentials():
 @bp.route("/credentials/sheet")
 @admin_required
 def credential_sheet():
-    """Printable sheet of every credential still in the clear."""
+    """Printable sheet of every department's login: the issued password until
+    the department sets its own."""
     db = get_db()
-    depts = list(db.departments.find({"initial_password": {"$exists": True}, **scope_q()})
+    depts = list(db.departments.find({"username": {"$exists": True}, **scope_q()})
                  .sort([("campus", 1), ("dept_name", 1)]))
     return render_template("admin/credential_sheet.html", departments=depts,
                            login_url=url_for("auth.login", _external=True), year=_year())
@@ -756,9 +757,9 @@ def _short_dept(name):
 @bp.route("/credentials/sheet.xlsx")
 @admin_required
 def credential_sheet_xlsx():
-    """The credential sheet as Excel, laid out like the Office's username
+    """Every department's login as Excel, laid out like the Office's username
     sheet: All Departments, Bangalore and Kochi; Department, School, Campus,
-    City, Username, Password (passwords not yet used)."""
+    City, Username, Password (the issued one, until the department sets its own)."""
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
     from .access import place_of
@@ -779,7 +780,9 @@ def credential_sheet_xlsx():
             city = "Kochi" if place_of(d) == "Kochi" else "Bangalore"
             ws.append([_short_dept(d.get("dept_name")), d.get("school", ""), d.get("campus", "")]
                       + ([city] if with_city else [])
-                      + [d.get("username", ""), d.get("initial_password") or "(already used)"])
+                      + [d.get("username", ""), d.get("initial_password")
+                         or ("Changed by the department" if d.get("password_set_by_department_at")
+                             else "Not shown — press New password")])
         for c in ws[1]:
             c.font = Font(bold=True, color="FFFFFF")
             c.fill = PatternFill("solid", fgColor="1F2A44")

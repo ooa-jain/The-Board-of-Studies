@@ -8,12 +8,14 @@
       <div class="crumbs"><a href="{{ url_for('admin.dashboard') }}">Home</a> <span>›</span> Departments</div>
       <h1>Department master</h1>
       <p>Logins are issued in one go, not one department at a time. The username is the
-         department, its campus and city (e.g. cse.jain.bang); the 10-character password is
-         generated alongside it and shown on the credential sheet until that department signs in.</p>
+         city, school and department (e.g. BNG_sos_bag); the 10-character password is generated
+         alongside it and shown here, on the credential sheet and in Export logins until the department
+         sets its own password.</p>
     </div>
     {% if can('departments', 'edit') %}
     <div class="spacer flex flex-wrap">
       <a class="btn btn-ghost" href="{{ url_for('admin.credential_sheet') }}">Credential sheet</a>
+      <a class="btn btn-ghost" href="{{ url_for('admin.credential_sheet_xlsx') }}">Export logins (Excel)</a>
       <form method="post" action="{{ url_for('admin.bulk_credentials') }}" style="display:inline">
         <button class="btn btn-gold" type="submit">Issue every missing login</button>
       </form>
@@ -187,8 +189,11 @@
                         data-copy="{{ d.username }}&#9;{{ d.initial_password }}"
                         data-copy-label="Copied"
                         aria-label="Copy the login for {{ d.dept_name }}">Copy</button>
+              {% if d.first_login_at %}<span class="pill pill-ok">Signed in</span>{% endif %}
               {% elif d.initial_password %}
-                <span class="muted small">Issued, not used yet</span>
+                <span class="muted small">Issued{{ ', signed in' if d.first_login_at else ', not used yet' }}</span>
+              {% elif d.password_set_by_department_at %}
+                <span class="pill pill-ok">Own password</span>
               {% elif d.username %}
                 <span class="pill pill-ok">Signed in</span>
               {% else %}

@@ -159,11 +159,11 @@ def login():
                         {"$set": {"last_login": now()},
                          "$inc": {"login_count": 1}})
     if user["role"] == "department" and user.get("dept_code"):
-        # once the department has signed in, the admin no longer sees the
-        # generated password in the clear
+        # the first sign-in is noted; the issued password stays readable to the
+        # Office (credential sheet, Export logins) until the department sets its own
         db.departments.update_one(
             {"dept_code": user["dept_code"], "first_login_at": {"$exists": False}},
-            {"$set": {"first_login_at": now()}, "$unset": {"initial_password": ""}})
+            {"$set": {"first_login_at": now()}})
     throttle.cleared("login", username, address)
     audit(user["username"], "login.ok", request.remote_addr or "")
 
@@ -221,6 +221,10 @@ def change_password():
             session.modified = True
             audit(user["username"], "password.changed")
             if user.get("role") == "department" and user.get("dept_code"):
+                # its own password now: the Office no longer keeps the issued one
+                db.departments.update_one({"dept_code": user["dept_code"]},
+                                          {"$unset": {"initial_password": ""},
+                                           "$set": {"password_set_by_department_at": now()}})
                 try:
                     from .notify import record
                     dept = db.departments.find_one({"dept_code": user["dept_code"]}) or {"dept_code": user["dept_code"]}
