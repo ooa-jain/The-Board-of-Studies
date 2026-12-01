@@ -93,27 +93,49 @@ def test_delete_all_data_resets_logins_with_short_name_campus_city(app, client):
     assert r.status_code == 302
 
 
-def test_remove_demo_data_hides_the_demo_tools(app, client):
+def test_the_test_login_at_the_top_of_departments(app, client):
+    import re
     from app.db import get_db
     _admin(app, client)
-    client.post("/admin/demo-department")
+    page = client.get("/admin/departments").get_data(as_text=True)
+    assert "Create the test login" in page
+    assert "Make the demo department" not in page and "Load from Drive" not in page
+    client.post("/admin/test-login")
     with app.app_context():
-        assert get_db().departments.find_one({"dept_code": "DEMO"})
-    assert "Make it again" in client.get("/admin/departments").get_data(as_text=True)
-    client.post("/admin/settings/remove-demo")
+        dept = get_db().departments.find_one({"dept_code": "TEST"})
+        assert dept["username"] == "BNG_ooa_test" and re.fullmatch(r"[a-z0-9]{10}", dept["initial_password"])
+        assert dept["programmes_master"]                      # programmes to try every stage on
+        pw = dept["initial_password"]
+    page = client.get("/admin/departments").get_data(as_text=True)
+    assert page.index("Test login") < page.index("filter-bar") and "BNG_ooa_test" in page and pw in page
+    client.get("/logout")
+    r = login(client, "BNG_ooa_test", pw)
+    assert r.status_code == 302 and "/department" in r.headers["Location"]
+    dash = client.get("/department/").get_data(as_text=True)
+    assert "Sync from Drive" not in dash and "Fill everything with sample data" not in dash
+
+
+def test_logins_take_the_sheets_names_at_start_and_keep_their_password(app, client):
+    from app.db import _remove_demo, _rename_to_sheet, get_db, hash_password, now
     with app.app_context():
         db = get_db()
-        assert not db.departments.find_one({"dept_code": "DEMO"})
-        assert not db.users.find_one({"dept_code": "DEMO"})
-    page = client.get("/admin/departments").get_data(as_text=True)
-    assert "Make the demo department" not in page and "Make it again" not in page
-    assert "Demo data" not in client.get("/admin/analysis").get_data(as_text=True)
-    client.post("/admin/demo-department")              # hidden: makes nothing
-    with app.app_context():
-        assert not get_db().departments.find_one({"dept_code": "DEMO"})
-    assert "Show demo tools again" in client.get("/admin/settings").get_data(as_text=True)
-    client.post("/admin/settings/remove-demo", data={"show": "1"})
-    assert "Make the demo department" in client.get("/admin/departments").get_data(as_text=True)
+        db.departments.insert_one({"dept_code": "CSE-JGC", "dept_name": "Department of Computer Science and Engineering",
+                                   "campus": "Jain Global Campus", "active": True, "username": "cse.jain.bang",
+                                   "initial_password": "k7m2x9p4qa", "created_at": now()})
+        db.users.insert_one({"username": "cse.jain.bang", "password": hash_password("k7m2x9p4qa"),
+                             "role": "department", "dept_code": "CSE-JGC", "active": True})
+        db.departments.insert_one({"dept_code": "DEMO", "dept_name": "Department of Demonstration Studies",
+                                   "active": True, "created_at": now()})
+        db.users.insert_one({"username": "demo.dept", "password": hash_password("x"), "role": "department",
+                             "dept_code": "DEMO", "active": True})
+        _rename_to_sheet(db)
+        _rename_to_sheet(db)                                  # twice: nothing more happens
+        _remove_demo(db)
+        assert db.departments.find_one({"dept_code": "CSE-JGC"})["username"] == "BNG_scse_cse_jgc"
+        assert not db.users.find_one({"username": "cse.jain.bang"})
+        assert not db.departments.find_one({"dept_code": "DEMO"}) and not db.users.find_one({"username": "demo.dept"})
+    r = login(client, "BNG_scse_cse_jgc", "k7m2x9p4qa")
+    assert r.status_code == 302 and "/department" in r.headers["Location"]
 
 
 def test_favicon_everywhere(client):

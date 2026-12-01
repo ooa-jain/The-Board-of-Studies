@@ -131,18 +131,6 @@
   <div class="card-head"><h3>Launch tools</h3></div>
   <div class="card-body">
     <div class="launch-row">
-      <div><strong>Demo data</strong>
-        <p class="small muted">{% if settings.demo_hidden %}The demo department is removed and the demo tools are hidden.
-          {% else %}Removes the Department of Demonstration Studies (its login, forms and files) and hides
-          “Make the demo department” and the Analysis demo tab.{% endif %}</p></div>
-      <form method="post" action="{{ url_for('admin.remove_demo_data') }}"
-            {% if not settings.demo_hidden %}onsubmit="return confirm('Remove the demo department and hide the demo tools?')"{% endif %}>
-        {% if settings.demo_hidden %}<input type="hidden" name="show" value="1">
-        <button class="btn btn-ghost btn-sm" type="submit">Show demo tools again</button>
-        {% else %}<button class="btn btn-sm" type="submit">Remove demo data</button>{% endif %}
-      </form>
-    </div>
-    <div class="launch-row">
       <div><strong>All programmes</strong>
         <p class="small muted">Every department in one list: click one to see its programmes, tick and delete them.</p></div>
       <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.all_programmes') }}">View all programmes</a>

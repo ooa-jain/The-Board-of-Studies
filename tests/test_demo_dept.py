@@ -26,7 +26,7 @@ def test_every_demo_stage_and_part_submits_as_filled(app, client):
 
     login(client, user, pw)
     body = client.get("/department/").get_data(as_text=True)
-    assert "Fill everything with sample data" in body
+    assert "Fill everything with sample data" not in body      # the live portal has no demo button
     client.post("/department/demo/fill-all")
     with app.app_context():
         sub = get_db().submissions.find_one({"dept_code": "DEMO"})

@@ -480,8 +480,7 @@ def _dashboard_ctx():
                     if c.get("programme_code") else url_for("dept.stage", stage_key=c["stage"]))
         c["where"] = STAGE_BY_KEY.get(c["stage"], {}).get("title", c["stage"]) + \
             (f" · {c['programme_code']}" if c.get("programme_code") else "")
-    from .autofill import pack_for
-    drive = pack_for(get_db(), dept)
+    drive = None                      # no Drive import on the live portal
     # each programme's steps as a row of dots
     prog_rows, prog_heads = [], []
     for p in programmes_of(sub, dept):
@@ -1087,6 +1086,8 @@ def drive_fill():
     """A department with a Drive data pack: fill every stage from it, and
     whatever the Drive folder did not cover with entries that suit."""
     from .autofill import fill_from_drive, pack_for
+    if not current_app.config.get("TESTING"):
+        abort(404)                    # the live portal does not load Drive samples
     dept = _dept()
     if not pack_for(get_db(), dept):
         abort(404)
@@ -1115,6 +1116,8 @@ def drive_fill():
 def demo_fill_all():
     """The demo department only: every stage filled with sample answers."""
     from . import demo_dept
+    if not current_app.config.get("TESTING"):
+        abort(404)
     dept = _dept()
     if not dept.get("demo"):
         abort(404)

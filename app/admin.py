@@ -17,7 +17,6 @@ from .db import audit, forget_cached, get_db, issue_department_login, now, rules
 from .db import settings as _dsettings
 from .exporter import (department_excel, institution_excel, submission_word)
 from .importer import parse_workbook
-from .packs import available_packs, load_pack
 from .report import AdminLinks, ShareLinks
 from .schema import STAGE_BY_KEY, STAGES
 from .workflow import (compute_status, department_analysis, get_or_create_submission,
@@ -444,7 +443,7 @@ def analysis():
     # Demonstration mode. Everything it needs lives in app/demo.py; delete that
     # module and this branch and the page is live-only.
     from .db import settings as _settings
-    if request.args.get("demo") == "1" and not _settings().get("demo_hidden"):
+    if request.args.get("demo") == "1" and current_app.config.get("TESTING"):
         from .demo import demo_analysis
         rows, totals, stages = demo_analysis()
         return render_template("admin/analysis.html", rows=rows, totals=totals,
@@ -520,9 +519,7 @@ def departments():
         in_place = set(db.departments.distinct("campus", {"dept_code": {"$in": sorted(codes_in_place(place))}}))
     campuses = [c for c in current_app.config["CAMPUSES"] if not place or c in in_place]
     return render_template("admin/departments.html", departments=depts,
-                           demo=db.departments.find_one({"dept_code": "DEMO"}),
-                           demo_hidden=bool(_dsettings().get("demo_hidden")),
-                           packs=available_packs(),
+                           test_dept=db.departments.find_one({"dept_code": TEST_CODE}),
                            schools=sorted(x for x in db.departments.distinct("school") if x),
                            campuses=campuses,
                            places=current_app.config["PLACES"],
@@ -824,6 +821,38 @@ def credentials_reissue_all():
 
 
 # ---------------------------------------------------------------------------
+# the test login: a department for the Office to try the portal with
+# ---------------------------------------------------------------------------
+
+TEST_CODE = "TEST"
+TEST_USERNAME = "BNG_ooa_test"
+
+
+@bp.post("/test-login")
+@admin_required
+def test_login_create():
+    """Make the test department and its login (BNG_ooa_test), with the
+    programmes of Computer Science and IT to try every stage on."""
+    from .workflow import workbook_programmes
+    db = get_db()
+    dept = db.departments.find_one({"dept_code": TEST_CODE})
+    if not dept:
+        programmes = workbook_programmes({"dept_name": "Department of Computer Science and IT",
+                                          "campus": "Jayanagar Campus"})
+        db.departments.insert_one({
+            "dept_code": TEST_CODE, "dept_name": "Test Department", "faculty": "Office of Academic Affairs",
+            "school": "Office of Academic Affairs", "place": "Bangalore", "campus": "Jain Global Campus",
+            "active": True, "test": True, "username": TEST_USERNAME, "programmes_master": programmes,
+            "created_at": now(), "updated_at": now()})
+        dept = db.departments.find_one({"dept_code": TEST_CODE})
+    username, password = issue_department_login(db, dept, actor=_actor())
+    audit(_actor(), "test_login.created", TEST_CODE)
+    flash(f"Test login ready — username {username}, password {password}. Sign in with it in a private window.",
+          "success")
+    return redirect(url_for("admin.departments"))
+
+
+# ---------------------------------------------------------------------------
 # Excel import
 # ---------------------------------------------------------------------------
 
@@ -917,28 +946,6 @@ def import_commit():
 # ---------------------------------------------------------------------------
 # submission monitor
 # ---------------------------------------------------------------------------
-
-@bp.route("/packs/<key>/load", methods=["POST"])
-@admin_required
-def pack_load(key):
-    """Fill a department from its Drive documents, already turned into portal data."""
-    if current_scope() is not None:
-        abort(403)                       # it may add a department: for those who see them all
-    try:
-        report = load_pack(key, _year(), _actor(), replace=request.form.get("replace") == "on")
-    except KeyError:
-        abort(404)
-    dept, s = report["dept"], report["summary"]
-    flash(f"{dept['dept_name']}: {len(report['written'])} programme part(s) filled from the Drive "
-          f"folder — {s['submitted']} submitted, {s['draft']} saved as drafts listing what is "
-          f"still to complete. {len(report['attached'])} file(s) attached"
-          + (f", {len(report['missing'])} not in the pack." if report["missing"] else ".")
-          + (f" {len(report['skipped'])} part(s) left as they were." if report["skipped"] else ""),
-          "success")
-    if report["password"]:
-        return redirect(url_for("admin.credential_slip", dept_code=dept["dept_code"]))
-    return redirect(url_for("admin.submission_detail", dept_code=dept["dept_code"]))
-
 
 @bp.route("/submissions")
 @admin_required
@@ -2231,6 +2238,8 @@ def keywords_add():
 def demo_department():
     from . import demo_dept
     from .db import settings as _ds
+    if not current_app.config.get("TESTING"):
+        abort(404)                    # the live portal has the test login instead
     if _ds().get("demo_hidden"):
         flash("The demo tools are hidden (Settings › Launch tools).", "info")
         return redirect(url_for("admin.departments"))

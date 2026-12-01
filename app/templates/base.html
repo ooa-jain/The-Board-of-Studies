@@ -109,17 +109,6 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l2 2 4-4M5 4h14v16H5z"/></svg>
     <span class="side-text">Review &amp; submit</span></summary>
   <div class="side-dev-body">See every stage at once, fix what is left and submit them together.
-    {% if dept_drive %}
-    <div class="side-dev-drive">
-      <strong>{{ 'Data imported from your Drive folder' if dept_drive.done else 'Import from your Drive folder' }}</strong>
-      <span>Course matrices, syllabi and supporting documents{% if dept_drive.folder %} (<a href="{{ dept_drive.folder }}" target="_blank" rel="noopener">folder</a>){% endif %}.
-        Missing information can be added manually during the relevant stage.</span>
-      <form method="post" action="{{ url_for('dept.drive_fill') }}"
-            {% if dept_drive.done %}onsubmit="return confirm('Re-sync data from Drive? Existing imported data may be updated.')"{% endif %}>
-        <button class="side-dev-btn is-ghost" type="submit">{{ 'Re-sync from Drive' if dept_drive.done else 'Sync from Drive' }}</button>
-      </form>
-    </div>
-    {% endif %}
     <a class="side-dev-btn" href="{{ url_for('dept.dashboard', review=1) }}">Review &amp; submit all stages →</a></div>
 </details>
 {% endif %}

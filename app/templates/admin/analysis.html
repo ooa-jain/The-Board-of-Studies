@@ -8,7 +8,7 @@
 {# The demonstration tab. It shows invented departments so the screen can be
    shown before any real filing has happened. It says so, loudly, and it
    cannot be reached without asking for it. #}
-{% if not (app_settings and app_settings.demo_hidden) %}
+{% if config.TESTING %}
 <nav class="pill-tabs mb-2" aria-label="Which data">
   <a href="{{ url_for('admin.analysis') }}" {% if not demo %}aria-current="true"{% endif %}>Live data</a>
   <a href="{{ url_for('admin.analysis', demo=1) }}" {% if demo %}aria-current="true"{% endif %}>Demo data</a>

@@ -151,16 +151,15 @@ def test_experiential_hours_count_one_credit_per_three():
 
 # ---------------------------------------------------------------- admin
 
-def test_admin_loads_the_pack_from_the_departments_page(app, client):
+def test_the_departments_page_has_no_load_from_drive(app, client):
+    """Loading sample Drive data could overwrite a real department's work, so
+    the Departments page no longer offers it, and the address is gone."""
     make_department(app, "CSI-JYN", "Department of Computer Science and IT",
                     "School of Computer Science & Information Technology")
     _admin(app, client)
-    assert "Load from Drive" in client.get("/admin/departments").get_data(as_text=True)
-    r = client.post("/admin/packs/csit/load")
-    assert r.status_code == 302 and r.headers["Location"].endswith("/admin/submissions/CSI-JYN")
-    assert "Load again" in client.get("/admin/departments").get_data(as_text=True)
-    page = client.get("/admin/submissions/CSI-JYN").get_data(as_text=True)
-    assert "Filled from the department" in page and "TBA-" in page
+    page = client.get("/admin/departments").get_data(as_text=True)
+    assert "Load from Drive" not in page and "Load again" not in page and "pack-strip" not in page
+    assert client.post("/admin/packs/csit/load").status_code in (403, 404, 405)
 
 
 # ---------------------------------------------------------------- add a programme from Curriculum
@@ -249,12 +248,12 @@ def test_attached_files_show_in_the_admins_uploaded_documents(app, client):
     assert r.status_code == 200 and len(r.data) == 3582763
 
 
-def test_the_drive_strip_shows_the_departments_login(app, client):
+def test_a_loaded_departments_login_is_on_the_credential_sheet(app, client):
     report = _load(app)
     _admin(app, client)
-    page = client.get("/admin/departments").get_data(as_text=True)
-    assert report["dept"]["username"] in page
-    assert report["password"] in page and "Load again" in page
+    assert "Load again" not in client.get("/admin/departments").get_data(as_text=True)
+    sheet = client.get("/admin/credentials/sheet").get_data(as_text=True)
+    assert report["dept"]["username"] in sheet and report["password"] in sheet
 
 
 # ---------------------------------------------------------------- the single-sheet report
@@ -444,7 +443,7 @@ def test_signing_in_offers_to_fill_from_drive_and_the_record_submits_and_downloa
     from openpyxl import load_workbook
     code = _signed_in_department(app, client)
     page = client.get("/department/").get_data(as_text=True)
-    assert "Sync from Drive" in page
+    assert "Sync from Drive" not in page          # the live portal does not offer it
 
     r = client.post("/department/drive/fill", follow_redirects=True)
     body = r.get_data(as_text=True)
@@ -453,7 +452,7 @@ def test_signing_in_offers_to_fill_from_drive_and_the_record_submits_and_downloa
     assert 'class="demo-strip drive-strip"' not in body
     from app.db import get_db
     body = client.get("/department/").get_data(as_text=True)
-    assert "Re-sync from Drive" in body and "side-dev-drive" in body
+    assert "Re-sync from Drive" not in body and "side-dev-drive" not in body
     sub = _sub(app, code)
     assert sub["stages"]["pre_bos"]["data"]["pre_bos_files"]["diac_signed"]["stored"]
     assert sub["stages"]["bos_documents"]["data"]["meeting"]["bos_date"]

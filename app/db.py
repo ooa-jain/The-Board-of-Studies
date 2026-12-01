@@ -257,8 +257,43 @@ def issue_department_login(db, dept, actor="system", reset=False):
 # bootstrap
 # ---------------------------------------------------------------------------
 
+def _rename_to_sheet(d):
+    """Departments whose login is not yet named as the Office's username
+    sheet has it (BNG_sos_bag …) take that name; the password is kept, so
+    nothing else changes for them. Runs at every start and does nothing once
+    all match."""
+    for code, wanted in sheet_usernames().items():
+        dept = d.departments.find_one({"dept_code": code}, {"username": 1})
+        old = (dept or {}).get("username")
+        if not old or old == wanted:
+            continue
+        clash = d.users.find_one({"username": wanted})
+        if clash and clash.get("dept_code") != code:
+            continue
+        if not clash:
+            d.users.update_one({"username": old, "role": "department"}, {"$set": {"username": wanted}})
+        d.departments.update_one({"dept_code": code}, {"$set": {"username": wanted}})
+
+
+def _remove_demo(d):
+    """The practice department is gone from the live portal (the Office has
+    the test login instead): its record, login and data are removed."""
+    if not d.departments.find_one({"dept_code": "DEMO"}, {"_id": 1}):
+        return
+    for col in ("submissions", "files", "notifications", "comments", "versions", "queries", "people"):
+        d[col].delete_many({"dept_code": "DEMO"})
+    d.users.delete_many({"dept_code": "DEMO", "role": "department"})
+    d.departments.delete_many({"dept_code": "DEMO"})
+
+
 def _bootstrap(app):
     d = _db
+    if not app.config.get("TESTING"):
+        try:
+            _rename_to_sheet(d)
+            _remove_demo(d)
+        except Exception:                 # never stop the portal from starting
+            app.logger.exception("Could not bring the logins up to date")
     # the first admin — not a team member the Office added later
     if not d.users.find_one({"role": "admin", "team": {"$ne": True}}):
         d.users.insert_one({
