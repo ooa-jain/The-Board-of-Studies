@@ -128,16 +128,18 @@ def test_logins_take_the_sheets_names_at_start_and_keep_their_password(app, clie
                                    "active": True, "created_at": now()})
         db.users.insert_one({"username": "demo.dept", "password": hash_password("x"), "role": "department",
                              "dept_code": "DEMO", "active": True})
-        # CSE-JYN holds the name CSE-JGC is to take: both move, no clash
-        db.departments.insert_one({"dept_code": "CSE-JYN", "dept_name": "Department of Computer Science and Engineering",
-                                   "campus": "Jayanagar Campus", "active": True, "username": "BNG_scse_cse",
-                                   "created_at": now()})
-        db.users.insert_one({"username": "BNG_scse_cse", "password": hash_password("x"),
-                             "role": "department", "dept_code": "CSE-JYN", "active": True})
+        # MS-LBG holds the name MS-CBS-JYN is to take: both move, no clash
+        for code, campus, uname in (("MS-LBG", "Lalbagh Campus", "BNG_cmsbs_ms"),
+                                    ("MS-CBS-JYN", "Jayanagar Campus", "BNG_cmsbs_ms_jyn")):
+            db.departments.insert_one({"dept_code": code, "dept_name": "Department of Management Studies",
+                                       "campus": campus, "place": "Bangalore", "active": True, "username": uname,
+                                       "created_at": now()})
+            db.users.insert_one({"username": uname, "password": hash_password("x"),
+                                 "role": "department", "dept_code": code, "active": True})
         _rename_to_sheet(db)
         _rename_to_sheet(db)                                  # twice: nothing more happens
-        assert db.departments.find_one({"dept_code": "CSE-JYN"})["username"] == "BNG_scse_cse2"
-        assert db.users.find_one({"username": "BNG_scse_cse2"})["dept_code"] == "CSE-JYN"
+        assert db.departments.find_one({"dept_code": "MS-LBG"})["username"] == "BNG_cmsbs_ms2"
+        assert db.users.find_one({"username": "BNG_cmsbs_ms"})["dept_code"] == "MS-CBS-JYN"
         _remove_demo(db)
         assert db.departments.find_one({"dept_code": "CSE-JGC"})["username"] == "BNG_scse_cse"
         assert not db.users.find_one({"username": "cse.jain.bang"})
@@ -228,13 +230,14 @@ def test_usernames_follow_the_offices_sheet():
     import json
     from pathlib import Path
     names = json.loads((Path(__file__).parent.parent / "app" / "data" / "usernames.json").read_text())
-    assert len(names) == 54 and len(set(names.values())) == 54
+    assert len(names) == 51 and len(set(names.values())) == 51
     assert names["BG-JCR"] == "BNG_sos_bag" and names["CSE-KCH"] == "KOC_scse_cse"
     # three parts always; the sheet's repeats get a number, in the sheet's order
     assert all(u.count("_") == 2 for u in names.values())
     assert [names[c] for c in ("MS-CBS-JYN", "MS-LBG", "MS-CBS-SHR")] == \
         ["BNG_cmsbs_ms", "BNG_cmsbs_ms2", "BNG_cmsbs_ms3"]
-    assert [names["CB-JCR"], names["CB-JGC"]] == ["BNG_sos_cb", "BNG_sos_cb2"]
+    assert names["CB-JCR"] == "BNG_sos_cb" and "CB-JGC" not in names
+    assert names["AHS-TSS"] == "BNG_sssr_ahs"
     assert [names["PAS-JCR"], names["PAS-KCH"]] == ["BNG_sos_psy", "KOC_sos_psy"]
 
 
@@ -315,3 +318,27 @@ def test_a_department_moved_to_bangalore_gets_a_bng_login(app, client):
         assert db.users.find_one({"username": "BNG_sdmca_cerse"})["dept_code"] == "CERS-KCH"
     r = login(client, "BNG_sdmca_cerse", "k7m2x9p4qa")
     assert r.status_code == 302 and "/department" in r.headers["Location"]
+
+
+
+def test_repeated_departments_are_one_and_sser_is_named(app, client):
+    from app.db import _apply_master_changes, get_db, now
+    from app.workflow import workbook_programmes
+    with app.app_context():
+        db = get_db()
+        for code, name, campus in (("CSE-JGC", "Department of Computer Science and Engineering", "Jain Global Campus"),
+                                   ("CSE-JYN", "Department of Computer Science and Engineering", "Jayanagar Campus"),
+                                   ("AHS-TSS", "Department of Allied Healthcare and Sciences", "The Sports School")):
+            db.departments.insert_one({"dept_code": code, "dept_name": name, "campus": campus, "place": "Bangalore",
+                                       "active": True, "created_at": now()})
+        db.users.insert_one({"username": "BNG_scse_cse2", "password": "x", "role": "department",
+                             "dept_code": "CSE-JYN", "active": True})
+        _apply_master_changes(db)
+        assert not db.departments.find_one({"dept_code": "CSE-JYN"}) and not db.users.find_one({"dept_code": "CSE-JYN"})
+        assert db.departments.find_one({"dept_code": "AHS-TSS"})["dept_name"] == "SSER"
+        # CSE at Jain Global now has the Jayanagar programme as well
+        cse = db.departments.find_one({"dept_code": "CSE-JGC"})
+        codes = {r["programme_code"] for r in workbook_programmes(cse)}
+        assert "MTCYSE" in codes and "BTCSCS" in codes
+        # SSER keeps the Sports School programmes
+        assert len(workbook_programmes(db.departments.find_one({"dept_code": "AHS-TSS"}))) == 4

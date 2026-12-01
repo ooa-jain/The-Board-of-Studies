@@ -28,9 +28,14 @@ sys.path.insert(0, str(ROOT))
 CORRECTIONS = {"BNG_sos_pas": "BNG_sos_psy", "KOC_sos_pas": "KOC_sos_psy"}
 
 
+# departments the portal now names differently from the sheet
+RENAMED = {"sser": "alliedhealthcareandsciences"}       # The Sports School
+
+
 def norm(s):
     s = re.sub(r"^\s*department of\s+", "", str(s or ""), flags=re.I)
-    return re.sub(r"[^a-z0-9]", "", s.lower().replace("&", "and"))
+    s = re.sub(r"[^a-z0-9]", "", s.lower().replace("&", "and"))
+    return RENAMED.get(s, s)
 
 
 def campus_key(s):

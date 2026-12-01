@@ -317,10 +317,30 @@ def _remove_demo(d):
     d.departments.delete_many({"dept_code": "DEMO"})
 
 
+# Office decisions on the department master, applied to the live portal once:
+# a department listed twice is one department (the repeat goes, the kept one
+# takes its programmes); the Sports School department is SSER.
+MERGED_AWAY = ("CB-JGC", "CSE-JYN", "HSS-LBJ")      # → CB-JCR, CSE-JGC, HSS-JYN
+RENAMED_DEPTS = {"AHS-TSS": ("Department of Allied Healthcare and Sciences", "SSER")}
+
+
+def _apply_master_changes(d):
+    for code in MERGED_AWAY:
+        if not d.departments.find_one({"dept_code": code}, {"_id": 1}):
+            continue
+        for col in ("submissions", "files", "notifications", "comments", "versions", "queries", "people"):
+            d[col].delete_many({"dept_code": code})
+        d.users.delete_many({"dept_code": code, "role": "department"})
+        d.departments.delete_many({"dept_code": code})
+    for code, (old, new) in RENAMED_DEPTS.items():
+        d.departments.update_one({"dept_code": code, "dept_name": old}, {"$set": {"dept_name": new}})
+
+
 def _bootstrap(app):
     d = _db
     if not app.config.get("TESTING"):
         try:
+            _apply_master_changes(d)
             _rename_to_sheet(d)
             _remove_demo(d)
         except Exception:                 # never stop the portal from starting

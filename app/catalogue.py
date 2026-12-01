@@ -71,11 +71,13 @@ def programmes_for(department: dict, departments: list[dict] | None = None) -> l
     if "kochi" in places:
         return [r for r in rows if r.get("kochi")]
 
-    mine = [r for r in rows if places & _places(r.get("location"))]
-    if mine or departments is None:
-        return mine
-
-    siblings = [d for d in departments
-                if _name(d.get("dept_name")) == name
-                and "kochi" not in _places(d.get("campus"))]
-    return rows if len(siblings) == 1 else []
+    if departments is not None:
+        # the only Bengaluru record of its name takes every Bengaluru row of it,
+        # whatever campus the workbook names (CSE at Jain Global has the
+        # Jayanagar programme too, since the two are one department)
+        siblings = [d for d in departments
+                    if _name(d.get("dept_name")) == name
+                    and "kochi" not in _places(d.get("campus"))]
+        if len(siblings) == 1:
+            return rows
+    return [r for r in rows if places & _places(r.get("location"))]
