@@ -135,7 +135,7 @@ def main(src, report_path=None):
                      or norm(s["programme_name"]) == norm(clean)), None)
         if not have and code and code in all_by_code and siblings:
             # the code is already the portal's, under another department: the same programme
-            # (a department with no programmes at all, like CeRSee, takes a copy of it)
+            # (a department with no programmes at all, like CeRSSE, takes a copy of it)
             have = all_by_code[code]
         if not have and source == "Sheet1":
             # a short name ("cyber security"): the department's programmes that carry it

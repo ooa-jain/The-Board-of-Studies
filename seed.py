@@ -229,7 +229,7 @@ SEED_DEPARTMENTS = [
      "Bangalore", "Lalbagh Campus", "JAIN-KCH"),           # moved from Kochi
     ("Faculty of Creativity and Design",
      "School of Design, Media and Creative Arts",
-     "CeRSee",
+     "CeRSSE",
      "Bangalore", "JP Nagar Campus", "CERS-KCH"),          # moved from Kochi
 ]
 

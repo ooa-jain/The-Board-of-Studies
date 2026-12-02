@@ -177,7 +177,7 @@ def _city(dept) -> str:
 
 def sheet_name_for(dept) -> str | None:
     """The sheet's username for the department, with the city it is in now:
-    a department moved from Kochi to Bangalore (CeRSee) reads BNG_…, not KOC_…."""
+    a department moved from Kochi to Bangalore (CeRSSE) reads BNG_…, not KOC_…."""
     listed = sheet_usernames().get(dept.get("dept_code"))
     if listed and listed[:4] in ("BNG_", "KOC_"):
         listed = _city(dept) + listed[3:]
@@ -324,7 +324,8 @@ MERGED_AWAY = ("CB-JGC", "CSE-JYN", "HSS-LBJ",      # → CB-JCR, CSE-JGC, HSS-J
                "MS-CBS-JYN", "MS-SAA-JYN", "MS-SAA-SHR")   # → Management Studies UG / PG
 RENAMED_DEPTS = {"AHS-TSS": ("Department of Allied Healthcare and Sciences", "SSER"),
                  "MS-LBG": ("Department of Management Studies", "Department of Management Studies (UG)"),
-                 "MS-CBS-SHR": ("Department of Management Studies", "Department of Management Studies (PG)")}
+                 "MS-CBS-SHR": ("Department of Management Studies", "Department of Management Studies (PG)"),
+                 "CERS-KCH": ("CeRSee", "CeRSSE")}
 # departments that moved city: (from place, to place, to campus)
 MOVED_DEPTS = {"JAIN-KCH": ("Kochi", "Bangalore", "Lalbagh Campus")}
 

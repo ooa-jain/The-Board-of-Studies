@@ -39,7 +39,8 @@ BY_CODE = {"MS-LBG": "BNG_cms_msug", "MS-CBS-SHR": "BNG_cms_mspg", "MS-KCH": "KO
 
 # departments the portal now names differently from the sheet
 RENAMED = {"sser": "alliedhealthcareandsciences",      # The Sports School
-           "managementstudiesug": "managementstudies", "managementstudiespg": "managementstudies"}
+           "managementstudiesug": "managementstudies", "managementstudiespg": "managementstudies",
+           "cersse": "cersee"}
 
 
 def norm(s):
@@ -62,7 +63,7 @@ def main(path):
     for faculty, school, name, place, campus, code in seed.SEED_DEPARTMENTS:
         hit = [i for i, r in enumerate(rows)
                if norm(r[0]) == norm(name) and campus_key(r[2]) == campus_key(campus)]
-        if not hit:        # a department that moved campus (CeRSee): its name alone, if only one
+        if not hit:        # a department that moved campus (CeRSSE): its name alone, if only one
             same = [i for i, r in enumerate(rows) if norm(r[0]) == norm(name)]
             hit = same if len(same) == 1 else []
         if len(hit) > 1:   # two schools, one name and campus: the school decides

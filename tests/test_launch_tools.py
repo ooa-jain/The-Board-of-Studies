@@ -296,7 +296,7 @@ def test_the_programme_list_was_added():
     assert ("Department of Art and Design", "Bachelor of Design") in have
     codes = {r["programme_code"]: r for r in rows}
     assert codes["MDHUCD"]["department"] in ("Department of Design", "Department of Art and Design")
-    assert any(r["department"] == "CeRSee" for r in rows)
+    assert any(r["department"] == "CeRSSE" for r in rows)
     # one code per programme within a department
     per = Counter((r["department"], r["programme_code"]) for r in rows)
     assert not [k for k, n in per.items() if n > 1 and k[1] != "BSHPSY"]
@@ -304,12 +304,12 @@ def test_the_programme_list_was_added():
 
 
 def test_a_department_moved_to_bangalore_gets_a_bng_login(app, client):
-    """CeRSee once had KOC_sdmca_cerse; moved to JP Nagar, Bangalore,
+    """CeRSSE once had KOC_sdmca_cerse; moved to JP Nagar, Bangalore,
     its login is BNG_shss_cerse, password unchanged."""
     from app.db import get_db, hash_password, now, sync_usernames
     with app.app_context():
         db = get_db()
-        db.departments.insert_one({"dept_code": "CERS-KCH", "dept_name": "CeRSee", "campus": "JP Nagar Campus",
+        db.departments.insert_one({"dept_code": "CERS-KCH", "dept_name": "CeRSSE", "campus": "JP Nagar Campus",
                                    "place": "Bangalore", "active": True, "username": "KOC_sdmca_cerse",
                                    "initial_password": "k7m2x9p4qa", "created_at": now()})
         db.users.insert_one({"username": "KOC_sdmca_cerse", "password": hash_password("k7m2x9p4qa"),
@@ -391,3 +391,15 @@ def test_jainology_moves_to_lalbagh_and_keeps_its_password(app, client):
         assert (d["place"], d["campus"], d["username"]) == ("Bangalore", "Lalbagh Campus", "BNG_sdmca_jain")
     r = login(client, "BNG_sdmca_jain", "k7m2x9p4qa")
     assert r.status_code == 302 and "/department" in r.headers["Location"]
+
+
+def test_cersee_is_renamed_cersse_and_keeps_its_login(app):
+    from app.db import _apply_master_changes, get_db, now
+    with app.app_context():
+        db = get_db()
+        db.departments.insert_one({"dept_code": "CERS-KCH", "dept_name": "CeRSee", "campus": "JP Nagar Campus",
+                                   "place": "Bangalore", "active": True, "username": "BNG_shss_cerse",
+                                   "created_at": now()})
+        _apply_master_changes(db)
+        d = db.departments.find_one({"dept_code": "CERS-KCH"})
+        assert (d["dept_name"], d["username"]) == ("CeRSSE", "BNG_shss_cerse")
