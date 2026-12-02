@@ -320,8 +320,11 @@ def _remove_demo(d):
 # Office decisions on the department master, applied to the live portal once:
 # a department listed twice is one department (the repeat goes, the kept one
 # takes its programmes); the Sports School department is SSER.
-MERGED_AWAY = ("CB-JGC", "CSE-JYN", "HSS-LBJ")      # → CB-JCR, CSE-JGC, HSS-JYN
-RENAMED_DEPTS = {"AHS-TSS": ("Department of Allied Healthcare and Sciences", "SSER")}
+MERGED_AWAY = ("CB-JGC", "CSE-JYN", "HSS-LBJ",      # → CB-JCR, CSE-JGC, HSS-JYN
+               "MS-CBS-JYN", "MS-SAA-JYN", "MS-SAA-SHR")   # → Management Studies UG / PG
+RENAMED_DEPTS = {"AHS-TSS": ("Department of Allied Healthcare and Sciences", "SSER"),
+                 "MS-LBG": ("Department of Management Studies", "Department of Management Studies (UG)"),
+                 "MS-CBS-SHR": ("Department of Management Studies", "Department of Management Studies (PG)")}
 
 
 def _apply_master_changes(d):

@@ -195,28 +195,16 @@ SEED_DEPARTMENTS = [
     # Faculty of Management Studies
     ("Faculty of Management Studies",
      "CMS Business School",
-     "Department of Management Studies",
+     "Department of Management Studies (PG)",
      "Bangalore", "Sheshadri Road Campus", "MS-CBS-SHR"),
     ("Faculty of Management Studies",
      "CMS Business School",
-     "Department of Management Studies",
+     "Department of Management Studies (UG)",
      "Bangalore", "Lalbagh Campus", "MS-LBG"),
     ("Faculty of Management Studies",
      "CMS Business School",
      "Department of Management Studies",
-     "Bangalore", "Jayanagar Campus", "MS-CBS-JYN"),
-    ("Faculty of Management Studies",
-     "CMS Business School",
-     "Department of Management Studies",
      "Kochi", "Kochi Campus", "MS-KCH"),
-    ("Faculty of Management Studies",
-     "School of Aviation and Aerospace Management",
-     "Department of Management Studies",
-     "Bangalore", "Jayanagar Campus", "MS-SAA-JYN"),
-    ("Faculty of Management Studies",
-     "School of Aviation and Aerospace Management",
-     "Department of Management Studies",
-     "Bangalore", "Sheshadri Road Campus", "MS-SAA-SHR"),
 
     # Faculty of Creativity and Design
     ("Faculty of Creativity and Design",
@@ -242,7 +230,7 @@ SEED_DEPARTMENTS = [
     ("Faculty of Creativity and Design",
      "School of Design, Media and Creative Arts",
      "CeRSee",
-     "Kochi", "Kochi Campus", "CERS-KCH"),
+     "Bangalore", "JP Nagar Campus", "CERS-KCH"),          # moved from Kochi
 ]
 
 

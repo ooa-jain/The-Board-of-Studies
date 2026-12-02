@@ -87,10 +87,11 @@ def test_seed_list_is_usable_as_a_department_master(app):
 def test_seed_matches_the_workbook(app):
     """The counts the workbook actually contains, so a bad edit is caught."""
     from seed import SEED_DEPARTMENTS
-    # 54 in the workbook; three listed twice are one department each (CB, CSE, HSS)
-    assert len(SEED_DEPARTMENTS) == 51
-    assert len({d for _, _, d, _, _, _ in SEED_DEPARTMENTS}) == 31        # SSER is named on its own
-    assert len({s for _, s, _, _, _, _ in SEED_DEPARTMENTS}) == 13
+    # 54 in the workbook; three listed twice are one department each (CB, CSE, HSS),
+    # and Bengaluru Management Studies is one UG and one PG department
+    assert len(SEED_DEPARTMENTS) == 48
+    assert len({d for _, _, d, _, _, _ in SEED_DEPARTMENTS}) == 33        # SSER, MS (UG), MS (PG)
+    assert len({s for _, s, _, _, _, _ in SEED_DEPARTMENTS}) == 12        # SAAM's programmes are under MS
     assert len({f for f, _, _, _, _, _ in SEED_DEPARTMENTS}) == 6
     assert {p for _, _, _, p, _, _ in SEED_DEPARTMENTS} == {"Bangalore", "Kochi"}
     # nothing about a person belongs in the department master

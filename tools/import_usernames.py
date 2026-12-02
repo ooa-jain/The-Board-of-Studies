@@ -26,10 +26,13 @@ sys.path.insert(0, str(ROOT))
 
 # the Office's corrections to the sheet: its username → the one to use
 CORRECTIONS = {"BNG_sos_pas": "BNG_sos_psy", "KOC_sos_pas": "KOC_sos_psy"}
+# by department code: Management Studies is one UG (Lalbagh) and one PG (Sheshadri Road) login
+BY_CODE = {"MS-LBG": "BNG_cmsbs_msug", "MS-CBS-SHR": "BNG_cmsbs_mspg"}
 
 
 # departments the portal now names differently from the sheet
-RENAMED = {"sser": "alliedhealthcareandsciences"}       # The Sports School
+RENAMED = {"sser": "alliedhealthcareandsciences",      # The Sports School
+           "managementstudiesug": "managementstudies", "managementstudiespg": "managementstudies"}
 
 
 def norm(s):
@@ -52,6 +55,9 @@ def main(path):
     for faculty, school, name, place, campus, code in seed.SEED_DEPARTMENTS:
         hit = [i for i, r in enumerate(rows)
                if norm(r[0]) == norm(name) and campus_key(r[2]) == campus_key(campus)]
+        if not hit:        # a department that moved campus (CeRSee): its name alone, if only one
+            same = [i for i, r in enumerate(rows) if norm(r[0]) == norm(name)]
+            hit = same if len(same) == 1 else []
         if len(hit) > 1:   # two schools, one name and campus: the school decides
             hit = [i for i in hit if campus_key(rows[i][1]) == campus_key(school)] or hit[:1]
         if hit:
@@ -63,7 +69,7 @@ def main(path):
         user = str(rows[i][4]).strip()
         user = CORRECTIONS.get(user, user)
         seen[user] += 1
-        out[code] = user if seen[user] == 1 else f"{user}{seen[user]}"
+        out[code] = BY_CODE.get(code) or (user if seen[user] == 1 else f"{user}{seen[user]}")
     if len(set(out.values())) != len(out):
         dupes = [u for u, n in Counter(out.values()).items() if n > 1]
         sys.exit(f"still repeated: {dupes}")

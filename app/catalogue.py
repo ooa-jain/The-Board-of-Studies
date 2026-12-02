@@ -44,7 +44,16 @@ def load() -> tuple:
 def _name(s: str) -> str:
     s = (s or "").lower().replace("&", " and ")
     s = re.sub(r"^department of\s+", "", s.strip())
+    s = re.sub(r"\s*\((ug|pg)\)\s*$", "", s)          # Management Studies (UG) is Management Studies
     return " ".join(re.sub(r"[^a-z ]", " ", s).split())
+
+
+def _level(department: dict) -> str | None:
+    """UG or PG when the department is one level of its subject: "Department of
+    Management Studies (UG)" takes every undergraduate programme of
+    Management Studies in Bengaluru, "(PG)" every postgraduate one."""
+    m = re.search(r"\((UG|PG)\)\s*$", (department.get("dept_name") or "").strip(), re.I)
+    return m.group(1).upper() if m else None
 
 
 def _places(s: str) -> set[str]:
@@ -70,6 +79,10 @@ def programmes_for(department: dict, departments: list[dict] | None = None) -> l
 
     if "kochi" in places:
         return [r for r in rows if r.get("kochi")]
+
+    level = _level(department)
+    if level and "kochi" not in places:
+        return [r for r in rows if (r.get("degree") == "UG") == (level == "UG")]
 
     if departments is not None:
         # the only Bengaluru record of its name takes every Bengaluru row of it,
