@@ -3,10 +3,10 @@
     python3 tools/import_usernames.py Bangalore_Kochi_Department_Usernames.xlsx
 
 The sheet ("All Departments": Department, School, Campus, City, Username)
-names each department's login, e.g. BNG_sos_bag — always three parts. A
+names each department's login, e.g. BNG_sos_btg — always three parts. A
 username the sheet gives to more than one campus stays as it is for the
 first campus in the sheet, and the others get a number on the last part
-(BNG_cmsbs_ms, BNG_cmsbs_ms2, BNG_cmsbs_ms3), so every login is different.
+(BNG_cms_ms, BNG_cms_ms2, BNG_cms_ms3), so every login is different.
 CORRECTIONS holds the Office's later changes to the sheet. The result maps
 each department code to its username.
 """
@@ -27,7 +27,14 @@ sys.path.insert(0, str(ROOT))
 # the Office's corrections to the sheet: its username → the one to use
 CORRECTIONS = {"BNG_sos_pas": "BNG_sos_psy", "KOC_sos_pas": "KOC_sos_psy"}
 # by department code: Management Studies is one UG (Lalbagh) and one PG (Sheshadri Road) login
-BY_CODE = {"MS-LBG": "BNG_cmsbs_msug", "MS-CBS-SHR": "BNG_cmsbs_mspg"}
+# and the Office's final mailing list (December 2026), which renamed these logins
+BY_CODE = {"MS-LBG": "BNG_cms_msug", "MS-CBS-SHR": "BNG_cms_mspg", "MS-KCH": "KOC_cms_ms",
+           "AE-JGC": "BNG_fet_ae", "CE-JGC": "BNG_fet_ce", "EEE-JGC": "BNG_fet_eee",
+           "ECE-JGC": "BNG_fet_ece", "FT-JGC": "BNG_fet_ft", "ME-JGC": "BNG_fet_me",
+           "CSE-JGC": "BNG_fet_cse", "ISE-JGC": "BNG_fet_ise",
+           "BG-JCR": "BNG_sos_btg", "BG-KCH": "KOC_sos_btg", "CSI-JYN": "BNG_scsit_csit",
+           "DESI-YLH": "BNG_sdmca_des", "ECON-JYN": "BNG_shss_eco",
+           "CERS-KCH": "BNG_shss_cerse", "JAIN-KCH": "BNG_sdmca_jain"}
 
 
 # departments the portal now names differently from the sheet

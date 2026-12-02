@@ -226,7 +226,7 @@ SEED_DEPARTMENTS = [
     ("Faculty of Creativity and Design",
      "School of Design, Media and Creative Arts",
      "Jainology",
-     "Kochi", "Kochi Campus", "JAIN-KCH"),
+     "Bangalore", "Lalbagh Campus", "JAIN-KCH"),           # moved from Kochi
     ("Faculty of Creativity and Design",
      "School of Design, Media and Creative Arts",
      "CeRSee",

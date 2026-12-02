@@ -186,9 +186,9 @@ def sheet_name_for(dept) -> str | None:
 
 def department_username(db, dept) -> str:
     """The department's login, as the Office's username sheet names it:
-    city, school and department — ``BNG_sos_bag``, ``KOC_scse_cse``; where
+    city, school and department — ``BNG_sos_btg``, ``KOC_scse_cse``; where
     the sheet gives one name to two campuses, the second gets a number
-    (``BNG_cmsbs_ms2``). A department the sheet does not list gets the
+    (``BNG_cms_ms2``). A department the sheet does not list gets the
     same pattern by rule. Nothing about a person appears in it; if the name
     is taken, a number is added (three parts always).
     """
@@ -229,7 +229,7 @@ def issue_department_login(db, dept, actor="system", reset=False):
     """Create or reset one department's login and return (username, password).
 
     Both halves are generated: the username as the Office's username sheet
-    names it (BNG_sos_bag), the password ten letters and digits freshly
+    names it (BNG_sos_btg), the password ten letters and digits freshly
     drawn (stored only as a hash). Single, bulk, seed and
     import all call this, so a login issued one way is identical to one
     issued another, and nobody has to key one in by hand.
@@ -278,7 +278,7 @@ def sync_usernames(d=None):
 
 def _rename_to_sheet(d):
     """Departments whose login is not yet named as the Office's username
-    sheet has it (BNG_sos_bag …) take that name; the password is kept, so
+    sheet has it (BNG_sos_btg …) take that name; the password is kept, so
     nothing else changes for them. Runs at every start and does nothing once
     all match. Names that move between departments (BNG_sos_cb from one
     campus to another) go through a temporary name first, so no two logins
@@ -325,6 +325,8 @@ MERGED_AWAY = ("CB-JGC", "CSE-JYN", "HSS-LBJ",      # → CB-JCR, CSE-JGC, HSS-J
 RENAMED_DEPTS = {"AHS-TSS": ("Department of Allied Healthcare and Sciences", "SSER"),
                  "MS-LBG": ("Department of Management Studies", "Department of Management Studies (UG)"),
                  "MS-CBS-SHR": ("Department of Management Studies", "Department of Management Studies (PG)")}
+# departments that moved city: (from place, to place, to campus)
+MOVED_DEPTS = {"JAIN-KCH": ("Kochi", "Bangalore", "Lalbagh Campus")}
 
 
 def _apply_master_changes(d):
@@ -337,6 +339,8 @@ def _apply_master_changes(d):
         d.departments.delete_many({"dept_code": code})
     for code, (old, new) in RENAMED_DEPTS.items():
         d.departments.update_one({"dept_code": code, "dept_name": old}, {"$set": {"dept_name": new}})
+    for code, (old, place, campus) in MOVED_DEPTS.items():
+        d.departments.update_one({"dept_code": code, "place": old}, {"$set": {"place": place, "campus": campus}})
 
 
 def _bootstrap(app):

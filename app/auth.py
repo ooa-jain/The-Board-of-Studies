@@ -132,7 +132,7 @@ def login():
         resp.status_code = 303
         return resp
     # as typed, else in small letters, else any mix of capitals
-    # (BNG_sos_bag, bng_sos_bag and Bng_Sos_Bag are the same login)
+    # (BNG_sos_btg, bng_sos_btg and Bng_Sos_Btg are the same login)
     import re as _re
     user = (db.users.find_one({"username": typed, "active": True})
             or db.users.find_one({"username": username, "active": True})
