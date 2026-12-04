@@ -24,6 +24,10 @@ class Config:
 
     ACADEMIC_YEAR = os.getenv("ACADEMIC_YEAR", "2027-28")
 
+    # the Semester Readiness portal checks BoS department logins with this key
+    # (app/sso.py); empty = that check is switched off
+    SSO_SHARED_KEY = os.getenv("SSO_SHARED_KEY", "").strip()
+
     UPLOAD_ROOT = Path(os.getenv("UPLOAD_ROOT", BASE_DIR / "uploads"))
     MAX_CONTENT_LENGTH = int(os.getenv("MAX_CONTENT_MB", "32")) * 1024 * 1024
 
