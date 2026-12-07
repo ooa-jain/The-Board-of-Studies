@@ -1062,40 +1062,50 @@ def _tell(dept, event, stage_key=None, programme=None, **kw):
 
 
 def _skill_tags(dept, stage_key, programme):
-    """Course Revision's skill tags, for the test department: on or off, and
-    where Claude Haiku's check is (only when the Office has set its key)."""
-    if stage_key != "prog_revision" or not programme or dept.get("dept_code") not in SKILL_TAGS_FOR:
+    """The Syllabus's skill highlights, for the test department: on or off,
+    and where Claude Haiku's check is (only when the Office has set its key)."""
+    if stage_key != "prog_syllabus" or not programme or dept.get("dept_code") not in SKILL_TAGS_FOR:
         return None
     from . import skills
     return {"ai": url_for("dept.api_skills", programme_code=programme["programme_code"])
             if skills.available() else ""}
 
 
-@bp.post("/api/prog_revision/<programme_code>/skills")
+@bp.post("/api/prog_syllabus/<programme_code>/skills")
 @department_required
 def api_skills(programme_code):
-    """Course Revision (the test department): Claude Haiku marks one revised
-    module's phrases Employability / Entrepreneurship / Skill Development.
-    Body: {"course_title", "text"}; reply: {"ok", "spans": [{"t", "k"} …]}.
-    The page asks on its own as each module is written: 120 in 15 minutes."""
+    """The Syllabus (the test department): Claude Haiku marks a module's
+    phrases, or the course outcomes, Employability / Entrepreneurship / Skill
+    Development, judged against the course title.
+    Body: {"course_title", "text", "module_title"} → {"ok", "spans": [{"t", "k"} …]},
+    or {"course_title", "lines": [CO …]} → {"ok", "tags": [tag or "" …]}.
+    The page asks on its own as each part is written: 120 in 15 minutes."""
     from . import skills, throttle
     dept = _dept()
     if dept.get("dept_code") not in SKILL_TAGS_FOR:
         return jsonify({"ok": False, "error": "Not available for this department."}), 403
-    dept_, sub, programme, bad = _guard("prog_revision", programme_code, light=True)
+    dept_, sub, programme, bad = _guard("prog_syllabus", programme_code, light=True)
     if bad:
         return bad
     body = request.get_json(silent=True) or {}
+    lines = body.get("lines")
+    lines = [str(x or "")[:400] for x in lines[:40]] if isinstance(lines, list) else None
     text = str(body.get("text") or "")[:6000]
-    if len(text.strip()) < 3:
-        return jsonify({"ok": False, "error": "Write the revised module first."}), 400
+    if (lines is None and len(text.strip()) < 3) or (lines is not None and not any(x.strip() for x in lines)):
+        return jsonify({"ok": False, "error": "Write the module or the course outcomes first."}), 400
     if not skills.available():
         return jsonify({"ok": False, "error": "The AI check is unavailable: the Office has not set it up yet."}), 503
     who, address = dept["dept_code"], request.remote_addr or ""
     if throttle.blocked("skills", who, address, limit=SKILL_CHECKS):
         return jsonify({"ok": False, "error": "Too many AI checks just now — try again in a few minutes."}), 429
     throttle.failed("skills", who, address)          # counts each check
-    spans = skills.tag_phrases(body.get("course_title"), text)
+    title = str(body.get("course_title") or "")
+    if lines is not None:
+        tags = skills.tag_lines(title, lines)
+        if tags is None:
+            return jsonify({"ok": False, "error": "The AI check is unavailable just now. Click a colour to set it."}), 503
+        return jsonify({"ok": True, "tags": tags})
+    spans = skills.tag_phrases(title, text, body.get("module_title"))
     if spans is None:
         return jsonify({"ok": False, "error": "The AI check is unavailable just now. Click a phrase to set its colour."}), 503
     return jsonify({"ok": True, "spans": spans})

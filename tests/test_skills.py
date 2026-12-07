@@ -1,6 +1,7 @@
-"""Skill tags on Course Revision modules (the test department): Claude Haiku
-suggests Employability / Entrepreneurship / Skill Development for each
-revised module; the department can change them; the Word revision shows them."""
+"""Skill highlights in the Syllabus (the test department): Claude Haiku marks
+each course outcome and each module phrase Employability / Entrepreneurship /
+Skill Development against the course title; the department can change them;
+the Word syllabus shows them. Course Revision no longer has them."""
 
 from types import SimpleNamespace
 
@@ -77,11 +78,29 @@ def test_tag_phrases_marks_each_phrase(app, monkeypatch):
     app.config["ANTHROPIC_API_KEY"] = "test-key"
     text = "Industry roles, and so on; Start-up finance. Lab practice"
     with app.app_context():
-        spans = skills.tag_phrases("Accounting", text)
+        spans = skills.tag_phrases("Accounting", text, "Module of practice")
     assert "".join(x["t"] for x in spans) == text
     assert [x["k"] for x in spans] == ["employability", "", "entrepreneurship", "skill_development"]
     assert seen["model"] == "claude-haiku-5-5" and seen["output_config"] == {"effort": "low"}
     assert skills.spans_tags(spans) == ["employability", "entrepreneurship", "skill_development"]
+    # judged against the course title, with the module's own title
+    asked = seen["messages"][0]["content"]
+    assert "Course title: Accounting" in asked and "Module: Module of practice" in asked
+    assert "course" in seen["system"].lower() and "title" in seen["system"].lower()
+
+
+def test_tag_lines_gives_each_co_one_colour(app, monkeypatch):
+    from app import skills
+    seen = {}
+    monkeypatch.setattr(skills, "_client", lambda: _fake_client("1:S\n2:E\n3:N", seen))
+    app.config["ANTHROPIC_API_KEY"] = "test-key"
+    cos = ["Apply ledger rules, journals and trial balance", "Prepare for audit roles in industry",
+           "Design a start-up's costing"]
+    with app.app_context():
+        assert skills.tag_lines("Accounting", cos) == ["skill_development", "employability", "entrepreneurship"]
+    assert seen["model"] == "claude-haiku-5-5" and seen["output_config"] == {"effort": "low"}
+    # whole lines: not cut at the commas
+    assert "1. Apply ledger rules, journals and trial balance" in seen["messages"][0]["content"]
 
 
 def test_the_route_marks_one_module(app, client, monkeypatch):
@@ -89,63 +108,86 @@ def test_the_route_marks_one_module(app, client, monkeypatch):
     monkeypatch.setattr(skills, "_client", lambda: _fake_client("1:S\n2:N", {}))
     app.config["ANTHROPIC_API_KEY"] = "test-key"
     login(client, *_revision_dept(app))
-    page = client.get("/department/stage/prog_revision/BCMREG").get_data(as_text=True)
-    assert "/department/api/prog_revision/BCMREG/skills" in page
-    r = client.post("/department/api/prog_revision/BCMREG/skills",
+    page = client.get("/department/stage/prog_syllabus/BCMREG").get_data(as_text=True)
+    assert "/department/api/prog_syllabus/BCMREG/skills" in page
+    r = client.post("/department/api/prog_syllabus/BCMREG/skills",
                     json={"course_title": "Accounting", "text": "Ledger practice, start-up costing"})
     assert r.status_code == 200, r.get_json()
     assert r.get_json()["spans"] == [{"t": "Ledger practice,", "k": "skill_development"},
                                      {"t": " start-up costing", "k": "entrepreneurship"}]
     # nothing written: a clear answer, and no call
-    r = client.post("/department/api/prog_revision/BCMREG/skills", json={"text": " "})
+    r = client.post("/department/api/prog_syllabus/BCMREG/skills", json={"text": " "})
     assert r.status_code == 400
+    # the course outcomes, all together
+    r = client.post("/department/api/prog_syllabus/BCMREG/skills",
+                    json={"course_title": "Accounting", "lines": ["Apply ledger rules", "Plan a venture"]})
+    assert r.status_code == 200 and r.get_json()["tags"] == ["skill_development", "entrepreneurship"]
+    # Course Revision has no skill highlights now
+    page = client.get("/department/stage/prog_revision/BCMREG").get_data(as_text=True)
+    assert "skills: null" in page
+    assert client.post("/department/api/prog_revision/BCMREG/skills", json={"text": "Ledgers"}).status_code in (404, 405)
 
 
 def test_the_route_without_a_key(app, client):
     app.config["ANTHROPIC_API_KEY"] = ""
     login(client, *_revision_dept(app))
-    page = client.get("/department/stage/prog_revision/BCMREG").get_data(as_text=True)
+    page = client.get("/department/stage/prog_syllabus/BCMREG").get_data(as_text=True)
     assert '"ai": ""' in page                    # colours by hand, no AI check
-    r = client.post("/department/api/prog_revision/BCMREG/skills", json={"text": "Ledgers and journals"})
+    r = client.post("/department/api/prog_syllabus/BCMREG/skills", json={"text": "Ledgers and journals"})
     assert r.status_code == 503 and "unavailable" in r.get_json()["error"]
 
 
 def test_other_departments_get_no_skill_tags(app, client):
     app.config["ANTHROPIC_API_KEY"] = "test-key"
     login(client, *_revision_dept(app, "COM"))
-    page = client.get("/department/stage/prog_revision/BCMREG").get_data(as_text=True)
+    page = client.get("/department/stage/prog_syllabus/BCMREG").get_data(as_text=True)
     assert "skills: null" in page
-    r = client.post("/department/api/prog_revision/BCMREG/skills", json={"text": "Ledgers and journals"})
+    r = client.post("/department/api/prog_syllabus/BCMREG/skills", json={"text": "Ledgers and journals"})
     assert r.status_code == 403
 
 
-def test_phrases_are_highlighted_in_the_word_revision(app, client):
+def test_cos_and_phrases_are_highlighted_in_the_word_syllabus(app, client):
     import io
     from docx import Document
     from docx.enum.text import WD_COLOR_INDEX
     from app.db import get_db
-    from app.docgen import revision_docx
+    from app.docgen import revision_docx, syllabus_docx
     login(client, *_revision_dept(app))
     text = "Ledgers and journals, start-up finance. Tally lab"
     spans = [{"t": "Ledgers and journals,", "k": "employability"}, {"t": " start-up finance.", "k": "entrepreneurship"},
              {"t": " Tally lab", "k": "skill_development"}]
-    body = {"courses": [{"course_code": "C1", "course_title": "Accounting", "semester": 1, "modules": [
-        {"previous": "Old", "revised": text, "pct": 40, "pct_manual": True, "skill_spans": spans,
-         "skills_text": text, "skills": ["employability", "entrepreneurship", "skill_development"]},
-        {"previous": "", "revised": "Not marked yet", "pct": 100, "pct_manual": True}]}]}
-    assert client.post("/department/api/prog_revision/BCMREG/save", json=body).get_json()["ok"]
+    cos = [{"text": "Apply ledger rules", "bloom": "3", "skill": "skill_development", "skill_text": "Apply ledger rules"},
+           {"text": "Prepare for audit roles", "bloom": "3", "skill": "employability", "skill_text": "Prepare for audit roles"},
+           {"text": "Edited since it was marked", "bloom": "2", "skill": "entrepreneurship", "skill_text": "Old text"}]
+    course = {"course_code": "C1", "course_title": "Accounting", "semester": 1, "co_table": cos,
+              "outcomes": "\n".join(c["text"] for c in cos), "modules": [
+                  {"title": "Books", "hours": 10, "revised": text, "skill_spans": spans, "skills_text": text,
+                   "skills": ["employability", "entrepreneurship", "skill_development"]},
+                  {"title": "Later", "hours": 5, "revised": "Not marked yet"}]}
+    assert client.post("/department/api/prog_syllabus/BCMREG/save", json={"courses": [course]}).get_json()["ok"]
     with app.app_context():
-        sub = get_db().submissions.find_one({"dept_code": "TEST"})
-        mods = sub["programmes"]["BCMREG"]["prog_revision"]["data"]["courses"][0]["modules"]
-        assert mods[0]["skill_spans"] == spans
-        out = revision_docx(get_db(), "TEST", app.config["ACADEMIC_YEAR"], "BCMREG")
+        out = syllabus_docx(get_db(), "TEST", app.config["ACADEMIC_YEAR"], "BCMREG")
     doc = Document(io.BytesIO(out.getvalue()))
-    runs = [r for t in doc.tables for row in t.rows for c in row.cells for p in c.paragraphs for r in p.runs]
+    runs = [r for p in doc.paragraphs for r in p.runs] + \
+        [r for t in doc.tables for row in t.rows for c in row.cells for p in c.paragraphs for r in p.runs]
     marks = {r.text.strip(): r.font.highlight_color for r in runs if r.font.highlight_color}
     assert marks.get("Ledgers and journals,") == WD_COLOR_INDEX.TURQUOISE
     assert marks.get("start-up finance.") == WD_COLOR_INDEX.YELLOW
     assert marks.get("Tally lab") == WD_COLOR_INDEX.BRIGHT_GREEN
-    assert "Not marked yet" not in marks
-    # the key to the colours, above the course
-    legend = {r.text.strip(): r.font.highlight_color for p in doc.paragraphs for r in p.runs if r.font.highlight_color}
-    assert legend.get("Employability") == WD_COLOR_INDEX.TURQUOISE
+    assert marks.get("Apply ledger rules") == WD_COLOR_INDEX.BRIGHT_GREEN
+    assert marks.get("Prepare for audit roles") == WD_COLOR_INDEX.TURQUOISE
+    assert "Not marked yet" not in marks and "Edited since it was marked" not in marks
+    assert "Ledgers and journals, start-up finance. Tally lab" in "\n".join(p.text for p in doc.paragraphs)
+    # the key to the colours, above the COs
+    assert marks.get("Employability") == WD_COLOR_INDEX.TURQUOISE
+
+    # the Word revision: plain, no highlights
+    rev = {"courses": [{"course_code": "C1", "course_title": "Accounting", "semester": 1, "modules": [
+        {"previous": "Old", "revised": text, "pct": 40, "pct_manual": True, "skill_spans": spans, "skills_text": text}]}]}
+    assert client.post("/department/api/prog_revision/BCMREG/save", json=rev).get_json()["ok"]
+    with app.app_context():
+        out = revision_docx(get_db(), "TEST", app.config["ACADEMIC_YEAR"], "BCMREG")
+    doc = Document(io.BytesIO(out.getvalue()))
+    runs = [r for p in doc.paragraphs for r in p.runs] + \
+        [r for t in doc.tables for row in t.rows for c in row.cells for p in c.paragraphs for r in p.runs]
+    assert not any(r.font.highlight_color for r in runs)

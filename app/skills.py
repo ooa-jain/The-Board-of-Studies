@@ -1,5 +1,5 @@
-"""Skill highlights for Course Revision (the test department): Claude Haiku
-reads a revised module, phrase by phrase, and says which of the three each
+"""Skill highlights in the Syllabus (the test department): Claude Haiku
+reads each module, phrase by phrase, and each course outcome, and says which of the three each
 phrase builds — Employability (blue), Entrepreneurship (yellow), Skill
 Development (green) — as the Office marks a syllabus by hand. One short call
 a module, low effort. No key, or any failure: None; the department can still
@@ -82,21 +82,34 @@ def tag_modules(course_title, modules):
     return parse(text, len(modules))
 
 
+_KINDS = (
+    "E = Employability (job roles, professional and industry practice, what makes a graduate job-ready), "
+    "N = Entrepreneurship (venture, innovation, business models, product or enterprise thinking), "
+    "S = Skill Development (hands-on technical or practical skills, tools, labs, the course's own methods). "
+    "Judge every item against what THIS course, named by its title, teaches: the course's own core content "
+    "is normally S; mark E or N only when the item is really about jobs or industry, or about ventures and "
+    "business. "
+)
 PHRASES_SYSTEM = (
-    "You mark the topics of one module of a university course syllabus. For each numbered phrase, say which "
-    "it develops: E = Employability (job-ready knowledge, professional practice, industry roles), "
-    "N = Entrepreneurship (venture, innovation, business, product, enterprise thinking), S = Skill Development "
-    "(hands-on technical or practical skills, tools, labs). Give one letter per phrase, or - for a phrase that "
-    "is only a heading or joining words. Reply with one line per phrase and nothing else, like:\n1:E\n2:S\n3:-"
+    "You mark the topics of one module of a university course syllabus, as the Office highlights a syllabus. "
+    "For each numbered phrase, say which it develops: " + _KINDS +
+    "Give one letter per phrase, or - for a phrase that is only a heading, joining words, or that you are "
+    "unsure of. Reply with one line per phrase and nothing else, like:\n1:E\n2:S\n3:-"
+)
+LINES_SYSTEM = (
+    "You mark the course outcomes (COs) of a university course syllabus, as the Office highlights a syllabus. "
+    "For each numbered outcome, say which it develops: " + _KINDS +
+    "Give exactly one letter per outcome (E, N or S), or - only if it fits none. Reply with one line per "
+    "outcome and nothing else, like:\n1:S\n2:E"
 )
 MAX_PHRASES = 40
 PHRASE_CHARS = 160     # of each phrase's text sent
-_CUT = re.compile(r"(\s[–—-]\s|[;,.\n])")
+_CUT = re.compile(r"(\s[–—-]\s|[;\n]|[,.](?=\s|$))")   # not inside Node.js or 1,000
 
 
 def split_phrases(text):
-    """A module's topics, exactly as written: cut after each ' – ', ';', ',',
-    '.' or new line. Joined back, the phrases give the text unchanged."""
+    """A module's topics, exactly as written: cut after each ' – ', ';', new
+    line, or ',' / '.' that ends a word (not in Node.js or 1,000). Joined back, the phrases give the text unchanged."""
     text = str(text or "")
     parts, cur = [], ""
     for piece in _CUT.split(text):
@@ -135,22 +148,23 @@ def parse_phrases(text, n):
     return out
 
 
-def tag_phrases(course_title, text):
-    """One revised module: [{"t": phrase, "k": tag or ""}, …], the phrases
-    joining back to the text; None when the check cannot run."""
-    phrases = split_phrases(text)
-    if not available() or not any(re.search(r"\w", p) for p in phrases):
+def _ask(system, course_title, items, context=""):
+    """One short Claude Haiku call: a letter for each numbered item, as tags;
+    None when the check cannot run."""
+    if not available() or not items:
         return None
-    lines = [f"Course: {str(course_title or '').strip()[:150]}"]
-    for i, p in enumerate(phrases, 1):
-        lines.append(f"{i}. {' '.join(p.split())[:PHRASE_CHARS] or '(blank)'}")
+    lines = [f"Course title: {str(course_title or '').strip()[:150] or '(not given)'}"]
+    if context:
+        lines.append(context)
+    for i, p in enumerate(items, 1):
+        lines.append(f"{i}. {' '.join(str(p).split())[:PHRASE_CHARS] or '(blank)'}")
     try:
         import anthropic
         reply = _client().messages.create(
             model=MODEL,
-            max_tokens=min(1024, 300 + 8 * len(phrases)),
+            max_tokens=min(1024, 300 + 8 * len(items)),
             output_config={"effort": EFFORT},
-            system=PHRASES_SYSTEM,
+            system=system,
             messages=[{"role": "user", "content": "\n".join(lines)}],
         )
     except ImportError:
@@ -160,8 +174,29 @@ def tag_phrases(course_title, text):
         current_app.logger.warning("Skill tags: the AI check failed: %s", type(e).__name__)
         return None
     answer = "".join(b.text for b in reply.content if getattr(b, "type", "") == "text")
-    tags = parse_phrases(answer, len(phrases))
+    return parse_phrases(answer, len(items))
+
+
+def tag_phrases(course_title, text, module_title=""):
+    """One module of a syllabus: [{"t": phrase, "k": tag or ""}, …], the
+    phrases joining back to the text; None when the check cannot run."""
+    phrases = split_phrases(text)
+    if not any(re.search(r"\w", p) for p in phrases):
+        return None
+    title = str(module_title or "").strip()[:150]
+    tags = _ask(PHRASES_SYSTEM, course_title, phrases, f"Module: {title}" if title else "")
+    if tags is None:
+        return None
     return [{"t": p, "k": k} for p, k in zip(phrases, tags)]
+
+
+def tag_lines(course_title, lines):
+    """The course outcomes, whole: one tag each ("" for none); None when the
+    check cannot run."""
+    lines = [str(x or "") for x in (lines or [])][:MAX_PHRASES]
+    if not any(re.search(r"\w", x) for x in lines):
+        return None
+    return _ask(LINES_SYSTEM, course_title, lines)
 
 
 def spans_tags(spans):

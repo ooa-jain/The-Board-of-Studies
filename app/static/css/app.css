@@ -5505,7 +5505,7 @@ body.is-intro { margin: 0; background: #060c1a; color: #fff; }
   border: 1px solid #a5dbe6; border-radius: 999px; padding: 1px 8px; white-space: nowrap; align-self: center; }
 .syl-course-text .track-tag { margin-top: 3px; justify-self: start; }
 
-/* ---- skill highlights in Course Revision (the test department) ---- */
+/* ---- skill highlights in the Syllabus (the test department) ---- */
 .sk-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 10px; border-bottom: 1px solid var(--line); background: #fafbfd; }
 .sk-legend { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .sk-legend-label { font-size: .8rem; font-weight: 600; color: var(--muted, #5b6b85); }
@@ -5522,4 +5522,12 @@ body.is-intro { margin: 0; background: #060c1a; color: #fff; }
 .sk-hl.sk-employability { background: #a5e4f7; color: #0c3d57; }
 .sk-hl.sk-entrepreneurship { background: #fde968; color: #5b4300; }
 .sk-hl.sk-skill_development { background: #86efac; color: #0f4a26; }
+.sh-lead .sk-bar { margin-top: 6px; border: 1px solid var(--line); border-radius: 6px; }
+.sh-co-desc.sk-co-employability textarea { background: #d8f3fc; }
+.sh-co-desc.sk-co-entrepreneurship textarea { background: #fef6c3; }
+.sh-co-desc.sk-co-skill_development textarea { background: #d3f9e0; }
+.sk-co-chip { display: inline-block; margin-top: 4px; border: 1px solid #cfd8e6; background: #f4f6fa; color: #44526b;
+  font-size: .72rem; font-weight: 600; padding: 1px 9px; border-radius: 999px; cursor: pointer; }
+.sk-co-chip.sk-hl { border-color: transparent; }
+.sk-co-chip:disabled { cursor: default; }
 

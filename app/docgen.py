@@ -845,6 +845,9 @@ def _course_sheet(doc, programme_name, c, width, cols=None):
         if isinstance(c.get("co_table"), list) else \
         [{"text": line, "bloom": bloom_level(line) or ""} for line in _lines(c.get("outcomes"))]
     heading("Course Outcomes (COs):")
+    mods = [m for m in (c.get("modules") or []) if isinstance(m, dict)]
+    if any(_co_skill(co) for co in cos) or any(any((x or {}).get("k") for x in (_skill_spans(m) or [])) for m in mods):
+        _skill_legend(doc)
     _para(doc, "At the end of the course, the learner will be able to:", size=10, align=left, after=3)
     t = doc.add_table(rows=1, cols=3)
     _borders(t, size=6)
@@ -855,6 +858,9 @@ def _course_sheet(doc, programme_name, c, width, cols=None):
         cells = t.add_row().cells
         _write(cells[0], f"CO {n}", bold=True, size=10, align=center)
         _write(cells[1], str(co.get("text") or "").strip(), size=10, align=WD_ALIGN_PARAGRAPH.JUSTIFY)
+        if _co_skill(co):
+            for run in cells[1].paragraphs[0].runs:
+                run.font.highlight_color = _skill_marks()[_co_skill(co)]
         _write(cells[2], str(co.get("bloom") or ""), size=10, align=center)
     _widths(t, [width * 0.16, width * 0.64, width * 0.2])
 
@@ -899,7 +905,7 @@ def _course_sheet(doc, programme_name, c, width, cols=None):
             h = p.add_run(f"\t{_fmt(m.get('hours'))} Hours")
             h.bold, h.font.size = True, Pt(10)
         body = str(m.get("revised") or m.get("content") or "").strip()
-        if body:
+        if body and not _skill_para(doc, m):
             _para(doc, body, size=10, align=WD_ALIGN_PARAGRAPH.JUSTIFY, after=4)
 
     heading("Text Books:")
@@ -1066,42 +1072,52 @@ def _skill_marks():
             "skill_development": WD_COLOR_INDEX.BRIGHT_GREEN}
 
 
-def _skill_text(cell, m, size=9):
-    """A revised module, phrase by phrase, each highlighted in its skill's
-    colour (the test department). Text never marked is written plain.
-    Returns True when any phrase is highlighted."""
+def _skill_spans(m):
+    """A module's highlighted phrases, if they still belong to its text."""
     spans = m.get("skill_spans")
     text = str(m.get("revised") or "")
     if (not isinstance(spans, list) or m.get("skills_text") != text
             or "".join(str((x or {}).get("t") or "") for x in spans) != text):
-        _write(cell, text, size=size, align=WD_ALIGN_PARAGRAPH.JUSTIFY)
+        return None
+    return spans
+
+
+def _skill_para(doc, m, size=10):
+    """A syllabus module's content, phrase by phrase, each highlighted in its
+    skill's colour (the test department). Returns False, writing nothing,
+    when the module has no highlights for its text."""
+    spans = _skill_spans(m)
+    if not spans or not any((x or {}).get("k") for x in spans):
         return False
     marks = _skill_marks()
-    cell.text = ""
-    p = cell.paragraphs[0]
+    text = "".join(str(x.get("t") or "") for x in spans)
+    lead = len(text) - len(text.lstrip())
+    p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-    p.paragraph_format.space_after = Pt(1)
-    p.paragraph_format.space_before = Pt(1)
-    any_mark = False
-    for x in spans:
-        lines = str(x.get("t") or "").split("\n")
-        for n, line in enumerate(lines):
-            if n:
-                p = cell.add_paragraph()
-                p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-                p.paragraph_format.space_after = Pt(1)
-            if not line:
-                continue
-            run = p.add_run(line)
-            run.font.size = Pt(size)
-            if x.get("k") in marks:
-                run.font.highlight_color = marks[x["k"]]
-                any_mark = True
-    return any_mark
+    p.paragraph_format.space_after = Pt(4)
+    for n, x in enumerate(spans):
+        t = str(x.get("t") or "")
+        if n == 0:
+            t = t[lead:]
+        if n == len(spans) - 1:
+            t = t.rstrip()
+        if not t:
+            continue
+        run = p.add_run(t)
+        run.font.size = Pt(size)
+        if x.get("k") in marks:
+            run.font.highlight_color = marks[x["k"]]
+    return True
+
+
+def _co_skill(co):
+    """A course outcome's skill colour, if it still belongs to its text."""
+    k = co.get("skill")
+    return k if k in _skill_marks() and co.get("skill_text") == co.get("text") else ""
 
 
 def _skill_legend(doc):
-    """The key to the colours, above a highlighted revision."""
+    """The key to the colours, above a highlighted syllabus."""
     from .skills import LABELS
     marks = _skill_marks()
     p = doc.add_paragraph()
@@ -1239,8 +1255,6 @@ def revision_docx(db, dept_code, year, programme_code, part="prog_revision"):
         _widths(t, [width * 0.2, width * 0.22])
         for c, avg in [x for x in pairs if _num(x[0].get("semester")) == sem]:
             doc.add_paragraph()
-            if any(isinstance(m, dict) and m.get("skill_spans") for m in c.get("modules") or []):
-                _skill_legend(doc)
             t = doc.add_table(rows=1, cols=4)
             _borders(t)
             t.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -1265,10 +1279,9 @@ def revision_docx(db, dept_code, year, programme_code, part="prog_revision"):
                 _write(cells[0], f"Module {ROMAN[n - 1] if n <= 10 else n}", size=9.5,
                        align=WD_ALIGN_PARAGRAPH.CENTER)
                 _write(cells[1], m.get("previous") or "", size=9, align=WD_ALIGN_PARAGRAPH.JUSTIFY)
-                marked = _skill_text(cells[2], m)
+                _write(cells[2], m.get("revised") or "", size=9, align=WD_ALIGN_PARAGRAPH.JUSTIFY)
                 _write(cells[3], _pct(pct), size=10, align=WD_ALIGN_PARAGRAPH.CENTER)
-                # a changed module is shaded — unless its skills are highlighted, which the shade would hide
-                if str(m.get("revised") or "").strip() and (pct or 0) > 0 and not marked:
+                if str(m.get("revised") or "").strip() and (pct or 0) > 0:
                     _shade(cells[2], YELLOW)
             cells = t.add_row().cells
             _write(cells[0], "AVERAGE PERCENTAGE ON REVISION CONSIDERING ALL MODULES", bold=True, size=9.5)

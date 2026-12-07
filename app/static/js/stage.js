@@ -1009,8 +1009,8 @@
     return wrap;
   }
 
-  /* Skill highlights in Course Revision (the test department), as the
-     Office marks a syllabus by hand: each phrase of a revised module in
+  /* Skill highlights in the Syllabus (the test department), as the
+     Office marks a syllabus by hand: each course outcome, and each phrase of a module, in
      blue (Employability), yellow (Entrepreneurship) or green (Skill
      Development). Claude Haiku marks a module on its own once it is written
      (on leaving the box, or a moment after typing stops); a click on a
@@ -1024,9 +1024,9 @@
   function splitPhrases(text) {
     const parts = [];
     let cur = "";
-    String(text || "").split(/(\s[–—-]\s|[;,.\n])/).forEach(piece => {
+    String(text || "").split(/(\s[–—-]\s|[;\n]|[,.](?=\s|$))/).forEach(piece => {
       if (!piece) return;
-      if (/^(\s[–—-]\s|[;,.\n])$/.test(piece)) { parts.push(cur + piece); cur = ""; }
+      if (/^(\s[–—-]\s|[;\n]|[,.])$/.test(piece)) { parts.push(cur + piece); cur = ""; }
       else cur += piece;
     });
     if (cur) parts.push(cur);
@@ -1089,7 +1089,7 @@
       skillQueue = skillQueue.then(() => fetch(CTX.skills.ai, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ course_title: row.course_title || "", text: t })
+        body: JSON.stringify({ course_title: row.course_title || "", module_title: m.title || "", text: t })
       }).then(r => r.json()).then(j => {
         note.textContent = "";
         if (!j.ok) { note.textContent = j.error || "The AI check is unavailable just now."; return; }
@@ -1119,7 +1119,7 @@
     SKILLS.forEach(([k, label]) => legend.appendChild(el("span", `sk-hl sk-${k} sk-static`, label)));
     bar.appendChild(legend);
     bar.appendChild(el("span", "sk-note", CTX.readonly ? "" : CTX.skills.ai
-      ? "Each module is marked by AI once written — click a phrase to change its colour."
+      ? "Each CO and module is marked by AI against the course title once written — click a colour to change it."
       : "AI check unavailable — click a phrase to set its colour."));
     return bar;
   }
@@ -1131,7 +1131,6 @@
     if (!mods.length && !CTX.readonly) mods.push({});
 
     const wrap = el("div", "rt-wrap rv-wrap");
-    if (CTX.skills) wrap.appendChild(skillBar());
     const table = el("table", "rv-table");
     wrap.appendChild(table);
 
@@ -1218,18 +1217,8 @@
         if (CTX.readonly) pct.disabled = true;
         tr.appendChild(cell(box(m.previous, v => { m.previous = v; changed(); },
                                 { multi: true, placeholder: "Leave empty for a new module" })));
-        let sv = null;
-        const revBox = box(m.revised, v => { m.revised = v; changed(); if (sv) sv.typed(); },
-                           { multi: true, placeholder: "Module title (hours) — content" });
-        const revTd = cell(revBox);
-        if (CTX.skills) {
-          sv = skillView(m, row, () => commit());
-          revTd.appendChild(sv.box);
-          revBox.addEventListener("blur", () => sv.left());
-          // written before and never marked: marked now
-          setTimeout(() => sv.check(), 300);
-        }
-        tr.appendChild(revTd);
+        tr.appendChild(cell(box(m.revised, v => { m.revised = v; changed(); },
+                                { multi: true, placeholder: "Module title (hours) — content" })));
         pct.addEventListener("input", () => {
           const v = pct.value.trim();
           m.pct = v === "" ? null : Number(v);
@@ -4615,9 +4604,18 @@
         const tr2 = el("tr", "sh-mod-body");
         const ta = el("textarea", "sh-mod-content");
         ta.rows = 4; ta.value = m.revised ?? ""; ta.placeholder = "Content of the module";
-        ta.addEventListener("input", () => { m.revised = ta.value; touch(); });
+        let sv = null;
+        ta.addEventListener("input", () => { m.revised = ta.value; touch(); if (sv) sv.typed(); });
         if (CTX.readonly) t.disabled = h.disabled = ta.disabled = true;
-        tr2.appendChild(cell("td", null, [ta], 4));
+        const td2 = cell("td", null, [ta], 4);
+        if (CTX.skills) {
+          sv = skillView(m, row, touch);
+          td2.appendChild(sv.box);
+          ta.addEventListener("blur", () => sv.left());
+          // written before and never marked: marked now
+          setTimeout(() => sv.check(), 300);
+        }
+        tr2.appendChild(td2);
         tbody.appendChild(tr2);
       });
       const foot = el("tr", "sh-mod-foot");
@@ -4680,11 +4678,71 @@
     const syncOutcomes = row => {
       row.outcomes = row.co_table.map(c => String((c && c.text) || "").trim()).filter(Boolean).join("\n");
     };
+    /* Each CO's skill colour (the test department): c.skill, with
+       c.skill_text the text it was given for. Claude Haiku marks all the
+       COs together once they are written, against the course title; a click
+       on a CO's chip changes its colour, and that choice is kept until the
+       CO is edited. */
+    function coSkills(row, cos) {
+      const painters = [];
+      const stale = c => String(c.text || "").trim().length >= 10 && c.skill_text !== c.text;
+      function check() {
+        if (CTX.readonly || !CTX.skills.ai || !cos.some(stale) || skillBusy.has(cos)) return;
+        const sent = cos.map(c => String(c.text || ""));
+        skillBusy.add(cos);
+        skillQueue = skillQueue.then(() => fetch(CTX.skills.ai, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ course_title: row.course_title || "", lines: sent })
+        }).then(r => r.json()).then(j => {
+          if (!j.ok || !Array.isArray(j.tags)) return;
+          let any = false;
+          cos.forEach((c, k) => {
+            // only a CO still as sent, and not set by hand since
+            if (sent[k] !== String(c.text || "") || !stale(c)) return;
+            c.skill = j.tags[k] || "";
+            c.skill_text = c.text;
+            any = true;
+          });
+          if (any) { touch(); painters.forEach(p => p()); }
+        }).catch(() => {}).finally(() => { skillBusy.delete(cos); }));
+      }
+      let wait = null;
+      setTimeout(check, 300);          // written before and never marked: marked now
+      return {
+        attach(c, td) {
+          const chip = el("button", "sk-co-chip");
+          chip.type = "button";
+          chip.disabled = !!CTX.readonly;
+          const paint = () => {
+            const k = c.skill_text === c.text ? (c.skill || "") : "";
+            td.className = "sh-co-desc" + (k ? " sk-co sk-co-" + k : "");
+            chip.className = "sk-co-chip sk-hl" + (k ? " sk-" + k : "");
+            chip.textContent = k ? SKILL_LABEL[k] : (stale(c) && CTX.skills.ai ? "Skill…" : "No skill");
+            chip.title = "Click to change this CO's skill";
+          };
+          chip.addEventListener("click", () => {
+            const now = c.skill_text === c.text ? (c.skill || "") : "";
+            c.skill = SKILL_CYCLE[(SKILL_CYCLE.indexOf(now) + 1) % SKILL_CYCLE.length];
+            c.skill_text = c.text;
+            touch();
+            paint();
+          });
+          painters.push(paint);
+          paint();
+          td.appendChild(chip);
+        },
+        typed() { painters.forEach(p => p()); clearTimeout(wait); wait = setTimeout(check, 2000); },
+        left() { clearTimeout(wait); check(); }
+      };
+    }
+
     function coBlock(row, i, part) {
       const cos = coRows(row);
       if (!cos.length && !CTX.readonly) for (let k = 0; k < 3; k++) cos.push({ text: "", bloom: "" });
       if (!Array.isArray(row.co_po)) row.co_po = [];
       const trs = [];
+      const coSkill = CTX.skills ? coSkills(row, cos) : null;
       const h = el("tr", "sh-cot-head");
       ["Course Outcome", "Description", "Bloom’s Taxonomy Level"].forEach(x => h.appendChild(cell("th", null, [x])));
       trs.push(h);
@@ -4712,6 +4770,7 @@
           }
           syncOutcomes(row);
           touch();
+          if (coSkill) coSkill.typed();
         });
         sel.addEventListener("change", () => {
           c.bloom = sel.value;
@@ -4721,6 +4780,10 @@
           touch();
         });
         const tdText = cell("td", "sh-co-desc", [ta]);
+        if (coSkill) {
+          coSkill.attach(c, tdText);
+          ta.addEventListener("blur", () => coSkill.left());
+        }
         const tdLevel = cell("td", "sh-co-lv", [sel]);
         if (!CTX.readonly && cos.length > 1) {
           const rm = el("button", "sh-x", "×");
@@ -4751,6 +4814,7 @@
       const tb = part("Course Outcomes (COs):", [], "sh-cot");
       const lead = el("tr");
       lead.appendChild(cell("td", "sh-lead", ["At the end of the course, the learner will be able to:"], 3));
+      if (coSkill) lead.firstChild.appendChild(skillBar());
       tb.appendChild(lead);
       trs.forEach(tr => tb.appendChild(tr));
       tb.closest("table").dataset.field = "outcomes";

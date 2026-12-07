@@ -5843,6 +5843,26 @@ html[data-theme="dark"] .sk-hl.sk-skill_development {
   background: #86efac;
   color: #80e5a7;
 }
+html[data-theme="dark"] .sh-lead .sk-bar {
+  border: 1px solid #2e3542;
+}
+html[data-theme="dark"] .sh-co-desc.sk-co-employability textarea {
+  background: #132f38;
+}
+html[data-theme="dark"] .sh-co-desc.sk-co-entrepreneurship textarea {
+  background: #433d16;
+}
+html[data-theme="dark"] .sh-co-desc.sk-co-skill_development textarea {
+  background: #143d22;
+}
+html[data-theme="dark"] .sk-co-chip {
+  border: 1px solid #2c3b52;
+  background: #111826;
+  color: #aeb8cc;
+}
+html[data-theme="dark"] .sk-co-chip.sk-hl {
+  border-color: transparent;
+}
 
 /* ---- erp.css ---- */
 html[data-theme="dark"] body.erp {
