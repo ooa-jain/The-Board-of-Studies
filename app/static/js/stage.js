@@ -415,32 +415,29 @@
     return box;
   }
 
-  /** The DSE basket's tracks (Programme details): a switch for each fixed
-      track and, under each one switched on, its sub-tracks. Each sub-track
-      is a list of courses in the basket below (def.renames): renaming one
-      renames its courses' sub-track; removing one, or switching its track
-      off, removes its courses. The value: {Track: [sub-track, …]}. */
+  /** The DSE basket's tracks (Programme details): the three tracks side by
+      side, each a column of its sub-tracks with "+ Add sub-track". A track
+      is offered when it has a sub-track. Each sub-track is a list of
+      courses in the basket below (def.renames): renaming one renames its
+      courses' sub-track; removing one removes its courses.
+      The value: {Professional: [...], Entrepreneurship: [...], Research: [...]}. */
   function trackTree(def, value, onChange) {
     const TR = def.tracks || ["Professional", "Entrepreneurship", "Research"];
     const R = def.renames;
     const tree = {};
-    if (value && typeof value === "object" && !Array.isArray(value)) {
-      Object.keys(value).forEach(k => {
-        if (TR.includes(k)) tree[k] = (Array.isArray(value[k]) ? value[k] : []).map(x => String(x ?? ""));
-      });
-    }
-    const out = () => {
-      const o = {};
-      TR.forEach(t => { if (tree[t]) o[t] = tree[t].slice(); });
-      return o;
-    };
+    const v = (value && typeof value === "object" && !Array.isArray(value)) ? value : {};
+    TR.forEach(t => {
+      tree[t] = (Array.isArray(v[t]) ? v[t] : []).map(x => String(x ?? ""));
+      if (!tree[t].length) tree[t].push("");
+    });
+    const out = () => Object.fromEntries(TR.map(t => [t, tree[t].slice()]));
     const changed = () => {
       onChange(out());
       window.dispatchEvent(new CustomEvent("stage:buckets"));
     };
     const match = (r, t, s) => r && String(r[R.field] || "").trim() === t &&
-      (s === undefined || String(r[R.sub] || "").trim() === String(s).trim());
-    const linked = (t, s) => R ? rows(R.section).filter(r => match(r, t, s)) : [];
+      String(r[R.sub] || "").trim() === String(s).trim();
+    const linked = (t, s) => R && String(s).trim() ? rows(R.section).filter(r => match(r, t, s)) : [];
     const drop = (t, s) => {
       if (!R) return;
       const all = rows(R.section);
@@ -450,85 +447,59 @@
     function draw() {
       box.textContent = "";
       TR.forEach(t => {
-        const on = !!tree[t];
-        const card = el("div", "dse-tt-track" + (on ? " is-on" : ""));
-        const sw = el("label", "dse-tt-switch");
-        const cb = el("input");
-        cb.type = "checkbox";
-        cb.checked = on;
-        cb.setAttribute("role", "switch");
-        cb.disabled = !!CTX.readonly;
-        cb.addEventListener("change", () => {
-          if (cb.checked) {
-            tree[t] = [""];
-          } else {
-            const n = linked(t).length;
-            if (n && !window.confirm(`Switch off the ${t} track? Its ${n} course${n === 1 ? "" : "s"} in the DSE basket go too.`)) {
-              cb.checked = true;
-              return;
-            }
-            drop(t);
-            delete tree[t];
-          }
-          draw();
-          changed();
-        });
-        sw.appendChild(cb);
-        sw.appendChild(el("span", "dse-tt-knob"));
-        sw.appendChild(el("strong", null, `${t} track`));
-        card.appendChild(sw);
-        if (on) {
-          const subs = tree[t];
-          if (!subs.length) subs.push("");
-          const list = el("div", "nl-list");
-          subs.forEach((s, i) => {
-            const row = el("div", "nl-item");
-            row.appendChild(el("span", "nl-num", String(i + 1)));
-            const input = el("input");
-            input.type = "text";
-            input.value = s;
-            input.placeholder = def.placeholder || "Sub-track";
-            input.setAttribute("aria-label", `${t} sub-track ${i + 1}`);
-            input.disabled = !!CTX.readonly;
-            let before = s;
-            input.addEventListener("input", () => {
-              if (before.trim()) linked(t, before).forEach(r => { r[R.sub] = input.value.trim(); });
-              subs[i] = input.value;
-              before = input.value;
+        const subs = tree[t];
+        const col = el("div", "dse-tt-col" + (subs.some(x => x.trim()) ? " is-on" : ""));
+        col.appendChild(el("div", "dse-tt-head", `${t} track`));
+        const list = el("div", "dse-tt-list");
+        subs.forEach((sv, i) => {
+          const row = el("div", "dse-tt-item");
+          row.appendChild(el("span", "nl-num", String(i + 1)));
+          const input = el("input");
+          input.type = "text";
+          input.value = sv;
+          input.placeholder = "Sub-track";
+          input.setAttribute("aria-label", `${t} sub-track ${i + 1}`);
+          input.disabled = !!CTX.readonly;
+          let before = sv;
+          input.addEventListener("input", () => {
+            if (before.trim()) linked(t, before).forEach(r => { r[R.sub] = input.value.trim(); });
+            subs[i] = input.value;
+            before = input.value;
+            col.classList.toggle("is-on", subs.some(x => x.trim()));
+            changed();
+          });
+          row.appendChild(input);
+          if (!CTX.readonly && (subs.length > 1 || sv.trim())) {
+            const x = el("button", "ol-x", "×");
+            x.type = "button";
+            x.title = `Remove ${sv.trim() || "sub-track"}`;
+            x.setAttribute("aria-label", x.title);
+            x.addEventListener("click", () => {
+              const n = linked(t, subs[i]).length;
+              if (n && !window.confirm(`Remove the sub-track “${subs[i].trim()}”? Its ${n} course${n === 1 ? "" : "s"} in the DSE basket go too.`)) return;
+              if (n) drop(t, subs[i]);
+              subs.splice(i, 1);
+              if (!subs.length) subs.push("");
+              draw();
               changed();
             });
-            row.appendChild(input);
-            if (!CTX.readonly && (subs.length > 1 || s.trim())) {
-              const x = el("button", "ol-x", "×");
-              x.type = "button";
-              x.title = `Remove ${s.trim() || "sub-track"}`;
-              x.setAttribute("aria-label", x.title);
-              x.addEventListener("click", () => {
-                const n = subs[i].trim() ? linked(t, subs[i]).length : 0;
-                if (n && !window.confirm(`Remove the sub-track “${subs[i].trim()}”? Its ${n} course${n === 1 ? "" : "s"} in the DSE basket go too.`)) return;
-                if (n) drop(t, subs[i]);
-                subs.splice(i, 1);
-                draw();
-                changed();
-              });
-              row.appendChild(x);
-            }
-            list.appendChild(row);
-          });
-          card.appendChild(list);
-          if (!CTX.readonly && subs.length < (def.max_items || 15)) {
-            const add = el("button", "btn btn-ghost btn-sm", "+ Add sub-track");
-            add.type = "button";
-            add.addEventListener("click", () => {
-              subs.push("");
-              draw();
-              const inputs = box.querySelectorAll(`.dse-tt-track.is-on input[aria-label^="${t} sub-track"]`);
-              if (inputs.length) inputs[inputs.length - 1].focus();
-            });
-            card.appendChild(add);
+            row.appendChild(x);
           }
+          list.appendChild(row);
+        });
+        col.appendChild(list);
+        if (!CTX.readonly && subs.length < (def.max_items || 15)) {
+          const add = el("button", "btn btn-ghost btn-sm", "+ Add sub-track");
+          add.type = "button";
+          add.addEventListener("click", () => {
+            subs.push("");
+            draw();
+            const inputs = box.querySelectorAll(`input[aria-label^="${t} sub-track"]`);
+            if (inputs.length) inputs[inputs.length - 1].focus();
+          });
+          col.appendChild(add);
         }
-        box.appendChild(card);
+        box.appendChild(col);
       });
     }
     draw();
@@ -553,7 +524,8 @@
       return (v && typeof v === "object" && !Array.isArray(v)) ? v : {};
     };
     const names = () => {
-      if (BS) return Object.keys(tree());
+      // the DSE basket: the tracks with a sub-track, in their fixed order
+      if (BS) return Object.keys(tree()).filter(t => subsOf(t).length);
       const v = (state[bsec] || {})[bname];
       return uniq(Array.isArray(v) ? v : []);
     };
@@ -564,18 +536,16 @@
     function trackSlot(row) {
       const sem = num(row.semester);
       if (sem === null) return null;
-      const elective = row.course_kind === "Track elective";
       const slots = rows("semester_structure").filter(r => r && num(r.semester) === sem).filter(r => {
         const t = String(r.course_title || "").toLowerCase();
         const cat = String(r.nep_category || "");
         return t.includes("track") || cat.toLowerCase().includes("elective") || cat.includes("(DSE)") || cat.includes("(PEC)");
-      }).filter(r => {
-        const t = String(r.course_title || "").toLowerCase();
-        const cat = String(r.nep_category || "").toLowerCase();
-        return elective ? (t.includes("elective") || (cat.includes("elective") && !t.includes("core")))
-          : (t.includes("core") || (t.includes("track") && !t.includes("elective")));
       });
-      return slots[0] || null;
+      // a sub-track's first course in the semester: the first Track course; its second: the next
+      const mates = rows(section.key).filter(r => r && trimmed(r, BF) === trimmed(row, BF) &&
+        trimmed(r, BS) === trimmed(row, BS) && num(r.semester) === sem);
+      const k = Math.max(0, mates.indexOf(row));
+      return slots[k] || slots[slots.length - 1] || null;
     }
     function fillFromSlot(row) {
       const slot = trackSlot(row);
@@ -592,7 +562,7 @@
       holder.appendChild(makeInput(c, row[c.name], v => {
         row[c.name] = v;
         // a semester or type chosen: L-T-P-E and credits follow the structure
-        const filled = BS && (c.name === "semester" || c.name === "course_kind") && fillFromSlot(row);
+        const filled = BS && c.name === "semester" && fillFromSlot(row);
         touch();
         if (filled) draw(); else counts();
       }));
@@ -1039,68 +1009,118 @@
     return wrap;
   }
 
-  /* Skill tags on a revised module (the test department): Employability
-     (blue), Entrepreneurship (yellow), Skill Development (green). One or
-     more a module; click a tag to switch it on or off. */
+  /* Skill highlights in Course Revision (the test department), as the
+     Office marks a syllabus by hand: each phrase of a revised module in
+     blue (Employability), yellow (Entrepreneurship) or green (Skill
+     Development). Claude Haiku marks a module on its own once it is written
+     (on leaving the box, or a moment after typing stops); a click on a
+     phrase changes its colour. Saved on the module: skill_spans [{t, k}],
+     skills_text (the text they belong to) and skills (the tags in it). */
   const SKILLS = [["employability", "Employability"], ["entrepreneurship", "Entrepreneurship"],
                   ["skill_development", "Skill Development"]];
-  function skillChips(m, i, onChange) {
-    const box = el("div", "sk-chips");
-    box.setAttribute("role", "group");
-    box.setAttribute("aria-label", `Module ${ROMAN[i] || i + 1}: skills`);
-    const have = () => (Array.isArray(m.skills) ? m.skills : []);
-    SKILLS.forEach(([k, label]) => {
-      const b = el("button", `sk-chip sk-${k}` + (have().includes(k) ? " is-on" : ""), label);
-      b.type = "button";
-      b.setAttribute("aria-pressed", have().includes(k) ? "true" : "false");
-      b.disabled = !!CTX.readonly;
-      b.addEventListener("click", () => {
-        const on = !have().includes(k);
-        m.skills = SKILLS.map(x => x[0]).filter(x => x === k ? on : have().includes(x));
-        b.classList.toggle("is-on", on);
-        b.setAttribute("aria-pressed", on ? "true" : "false");
-        onChange();
-      });
-      box.appendChild(b);
+  const SKILL_CYCLE = ["employability", "entrepreneurship", "skill_development", ""];
+  const SKILL_LABEL = Object.fromEntries(SKILLS);
+  // a module's topics, exactly as written (app/skills.py split_phrases)
+  function splitPhrases(text) {
+    const parts = [];
+    let cur = "";
+    String(text || "").split(/(\s[–—-]\s|[;,.\n])/).forEach(piece => {
+      if (!piece) return;
+      if (/^(\s[–—-]\s|[;,.\n])$/.test(piece)) { parts.push(cur + piece); cur = ""; }
+      else cur += piece;
     });
-    return box;
+    if (cur) parts.push(cur);
+    const out = [];
+    parts.forEach(p => { if (out.length && !/\w\w/.test(p)) out[out.length - 1] += p; else out.push(p); });
+    return out;
   }
-  function skillBar(mods, row, redraw) {
-    const bar = el("div", "sk-bar");
-    const legend = el("div", "sk-legend");
-    legend.appendChild(el("span", "sk-legend-label", "Skills in each module:"));
-    SKILLS.forEach(([k, label]) => legend.appendChild(el("span", `sk-chip sk-${k} is-on sk-static`, label)));
-    bar.appendChild(legend);
-    if (CTX.readonly || !CTX.skills.ai) return bar;
-    const note = el("span", "sk-note");
+  const skillTags = spans => SKILL_CYCLE.filter(k => k && (spans || []).some(x => x && x.k === k));
+  // one check at a time on the page
+  let skillQueue = Promise.resolve();
+  const skillBusy = new WeakSet();
+  function skillView(m, row, commit) {
+    const box = el("div", "sk-view");
+    const note = el("div", "sk-note");
     note.setAttribute("role", "status");
-    const go = el("button", "btn btn-ghost btn-sm sk-ai", "Check skills (AI)");
-    go.type = "button";
-    go.title = "Claude reads each revised module and suggests its skills; change any of them after";
-    go.addEventListener("click", () => {
-      const texts = mods.map(m => String(m.revised || "").trim());
-      if (!texts.some(Boolean)) { note.textContent = "Write the revised modules first."; return; }
-      go.disabled = true;
-      note.textContent = "Checking…";
-      fetch(CTX.skills.ai, {
+    const text = () => String(m.revised || "");
+    const fresh = () => Array.isArray(m.skill_spans) && m.skills_text === text();
+    // what to show: the checked phrases, or (text changed since) the new
+    // phrases, keeping the colour of any phrase that is still the same
+    const current = () => {
+      if (fresh()) return m.skill_spans;
+      const known = {};
+      (Array.isArray(m.skill_spans) ? m.skill_spans : []).forEach(x => { if (x && x.k) known[String(x.t).trim()] = x.k; });
+      return splitPhrases(text()).map(t => ({ t, k: known[t.trim()] || "" }));
+    };
+    function paint() {
+      box.textContent = "";
+      if (!text().trim()) { box.hidden = true; return; }
+      box.hidden = false;
+      box.classList.toggle("is-stale", !fresh());
+      const spans = current();
+      spans.forEach((x, n) => {
+        const sp = el("span", "sk-hl" + (x.k ? " sk-" + x.k : ""), x.t);
+        if (!CTX.readonly) {
+          sp.tabIndex = 0;
+          sp.setAttribute("role", "button");
+          sp.title = (x.k ? SKILL_LABEL[x.k] : "No skill") + " — click to change";
+          const turn = () => {
+            const list = current().map(y => Object.assign({}, y));
+            list[n].k = SKILL_CYCLE[(SKILL_CYCLE.indexOf(list[n].k || "") + 1) % SKILL_CYCLE.length];
+            // the department's choice: kept as the colours of this text
+            m.skill_spans = list;
+            m.skills_text = text();
+            m.skills = skillTags(list);
+            commit();
+            paint();
+          };
+          sp.addEventListener("click", turn);
+          sp.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); turn(); } });
+        }
+        box.appendChild(sp);
+      });
+      box.appendChild(note);
+    }
+    function check() {
+      const t = text();
+      if (CTX.readonly || !CTX.skills.ai || t.trim().length < 15 || m.skills_text === t || skillBusy.has(m)) return;
+      skillBusy.add(m);
+      note.textContent = "Checking skills…";
+      skillQueue = skillQueue.then(() => fetch(CTX.skills.ai, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ course_title: row.course_title || "", modules: texts })
+        body: JSON.stringify({ course_title: row.course_title || "", text: t })
       }).then(r => r.json()).then(j => {
-        go.disabled = false;
-        if (!j.ok) { note.textContent = j.error || "The AI check is unavailable just now."; return; }
         note.textContent = "";
-        mods.forEach((m, i) => { if (texts[i] && Array.isArray(j.tags[i])) m.skills = j.tags[i]; });
-        redraw();
-        const n = texts.filter(Boolean).length;
-        if (window.Toast) window.Toast.success(`Skills suggested for ${n} module${n === 1 ? "" : "s"} — click a tag to change it.`);
+        if (!j.ok) { note.textContent = j.error || "The AI check is unavailable just now."; return; }
+        if (text() !== t) return;            // changed meanwhile: checked again when it settles
+        m.skill_spans = j.spans;
+        m.skills_text = t;
+        m.skills = skillTags(j.spans);
+        commit();
+        paint();
       }).catch(() => {
-        go.disabled = false;
-        note.textContent = "The AI check is unavailable just now. Set the tags by hand.";
-      });
-    });
-    bar.appendChild(go);
-    bar.appendChild(note);
+        note.textContent = "The AI check is unavailable just now. Click a phrase to set its colour.";
+      }).finally(() => { skillBusy.delete(m); }));
+    }
+    let wait = null;
+    paint();
+    return {
+      box,
+      typed() { paint(); clearTimeout(wait); wait = setTimeout(check, 2000); },
+      left() { clearTimeout(wait); check(); },
+      check
+    };
+  }
+  function skillBar() {
+    const bar = el("div", "sk-bar");
+    const legend = el("div", "sk-legend");
+    legend.appendChild(el("span", "sk-legend-label", "Skills:"));
+    SKILLS.forEach(([k, label]) => legend.appendChild(el("span", `sk-hl sk-${k} sk-static`, label)));
+    bar.appendChild(legend);
+    bar.appendChild(el("span", "sk-note", CTX.readonly ? "" : CTX.skills.ai
+      ? "Each module is marked by AI once written — click a phrase to change its colour."
+      : "AI check unavailable — click a phrase to set its colour."));
     return bar;
   }
 
@@ -1111,7 +1131,7 @@
     if (!mods.length && !CTX.readonly) mods.push({});
 
     const wrap = el("div", "rt-wrap rv-wrap");
-    if (CTX.skills) wrap.appendChild(skillBar(mods, row, () => { draw(); commit(); }));
+    if (CTX.skills) wrap.appendChild(skillBar());
     const table = el("table", "rv-table");
     wrap.appendChild(table);
 
@@ -1198,9 +1218,17 @@
         if (CTX.readonly) pct.disabled = true;
         tr.appendChild(cell(box(m.previous, v => { m.previous = v; changed(); },
                                 { multi: true, placeholder: "Leave empty for a new module" })));
-        const revTd = cell(box(m.revised, v => { m.revised = v; changed(); },
-                               { multi: true, placeholder: "Module title (hours) — content" }));
-        if (CTX.skills) revTd.appendChild(skillChips(m, i, () => commit()));
+        let sv = null;
+        const revBox = box(m.revised, v => { m.revised = v; changed(); if (sv) sv.typed(); },
+                           { multi: true, placeholder: "Module title (hours) — content" });
+        const revTd = cell(revBox);
+        if (CTX.skills) {
+          sv = skillView(m, row, () => commit());
+          revTd.appendChild(sv.box);
+          revBox.addEventListener("blur", () => sv.left());
+          // written before and never marked: marked now
+          setTimeout(() => sv.check(), 300);
+        }
         tr.appendChild(revTd);
         pct.addEventListener("input", () => {
           const v = pct.value.trim();

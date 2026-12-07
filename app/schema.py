@@ -1370,8 +1370,9 @@ DSE_TRACKS_FIELD = {
 DSE_BASKET = {
     "key": "dse_basket",
     "title": "DSE Basket — Tracks and Sub-tracks · Annexure I",
-    "help": "Under each track, each sub-track's track core courses and its track elective options, semester "
-            "by semester. L-T-P-E and credits come from the matching Track course in the programme structure.",
+    "help": "Under each track, each sub-track's courses, semester by semester. Choose the semester and its "
+            "L-T-P-E and credits come from that semester's Track course in the programme structure (the first "
+            "course of a sub-track in a semester takes the first Track course, the second the next).",
     "buckets_from": "details.dse_tracks", "bucket_field": "elective_track", "bucket_sub": "elective_subtrack",
     "bucket_label": "Track", "buckets_in_flow": True,
     "type": "table",
@@ -1380,15 +1381,8 @@ DSE_BASKET = {
     "columns": [
         {"name": "elective_track", "label": "Track", "type": "select", "required": True, "options": DSE_TRACKS},
         {"name": "elective_subtrack", "label": "Sub-track", "type": "text", "required": True, "width": "170px"},
-        {"name": "course_kind", "label": "Type", "type": "select", "required": True, "width": "130px",
-         "options": ["Track core", "Track elective"],
-         "help": "Track core: compulsory within the sub-track. Track elective: one of the options the student "
-                 "chooses from."},
         {"name": "semester", "label": "Semester", "type": "integer", "required": True,
-         "min": 1, "max": 8, "choices": SEMESTERS, "width": "84px"},
-        {"name": "elective_option", "label": "Option", "type": "text", "width": "64px",
-         "placeholder": "A",
-         "help": "For a track elective: its option (A, B …). Blank for a track core course."},
+         "min": 1, "max": 8, "choices": SEMESTERS, "width": "90px"},
         {"name": "course_code", "label": "Course code", "type": "text", "width": "120px"},
         {"name": "course_title", "label": "Course title", "type": "text", "required": True},
         {"name": "l", "label": "L", "type": "integer", "min": 0, "max": 12, "width": "52px"},
@@ -1412,14 +1406,13 @@ def has_tracks(department) -> bool:
 
 
 def track_tree(value) -> dict:
-    """details.dse_tracks as {track: [sub-tracks]}, the tracks switched on only."""
-    if not isinstance(value, dict):
-        return {}
+    """details.dse_tracks as {track: [sub-tracks]}: the three tracks, each
+    with its named sub-tracks (a track with none is not offered)."""
+    v = value if isinstance(value, dict) else {}
     out = {}
     for t in DSE_TRACKS:
-        if t in value:
-            subs = value[t] if isinstance(value[t], list) else []
-            out[t] = [str(x).strip() for x in subs if str(x or "").strip()]
+        subs = v.get(t) if isinstance(v.get(t), list) else []
+        out[t] = [str(x).strip() for x in subs if str(x or "").strip()]
     return out
 
 
@@ -1475,28 +1468,20 @@ def _num_or_none(v):
         return None
 
 
-def track_slots(structure, semester, kind):
-    """The rows of the programme structure a basket course stands for: in
-    its semester, the Track core (or Track elective) course — a DSE / PEC
-    row, or one titled "Track …". Best match first."""
+def track_slots(structure, semester):
+    """The Track courses of the programme structure in a semester — a DSE /
+    PEC / elective row, or one titled "Track …" — in the structure's order.
+    A sub-track's first basket course in that semester stands for the first
+    of them, its second for the next."""
     sem = _num_or_none(semester)
-    rows = [r for r in (structure or []) if isinstance(r, dict) and _num_or_none(r.get("semester")) == sem]
-    elective = kind == "Track elective"
 
     def is_track(r):
         t = str(r.get("course_title") or "").lower()
         cat = str(r.get("nep_category") or "")
         return "track" in t or "elective" in cat.lower() or "(DSE)" in cat or "(PEC)" in cat
 
-    def fits(r):
-        t = str(r.get("course_title") or "").lower()
-        cat = str(r.get("nep_category") or "").lower()
-        if elective:
-            return "elective" in t or ("elective" in cat and "core" not in t)
-        return "core" in t or ("track" in t and "elective" not in t)
-
-    tracks = [r for r in rows if is_track(r)]
-    return [r for r in tracks if fits(r)]
+    return [r for r in (structure or []) if isinstance(r, dict)
+            and _num_or_none(r.get("semester")) == sem and is_track(r)]
 
 
 def flow_stage(stage: dict) -> dict:

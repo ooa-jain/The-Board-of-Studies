@@ -29,15 +29,12 @@ def _test_dept(app, mode="flow"):
 
 
 BASKET = [
-    {"elective_track": "Professional", "elective_subtrack": "Full-Stack Developer", "course_kind": "Track core",
-     "semester": 5, "course_code": "TC501", "course_title": "Backend Programming & REST API Development",
+    {"elective_track": "Professional", "elective_subtrack": "Full-Stack Developer", "semester": 5, "course_code": "TC501", "course_title": "Backend Programming & REST API Development",
      "l": 2, "t": 0, "p": 2, "e": 0, "credits": 3},
-    {"elective_track": "Professional", "elective_subtrack": "Full-Stack Developer", "course_kind": "Track elective",
-     "semester": 5, "elective_option": "A", "course_code": "TE501",
+    {"elective_track": "Professional", "elective_subtrack": "Full-Stack Developer", "semester": 5, "course_code": "TE501",
      "course_title": "Full Stack Application & Microservices Architecture", "l": 3, "t": 0, "p": 0, "e": 0,
      "credits": 3},
-    {"elective_track": "Research", "elective_subtrack": "AI & ML Research", "course_kind": "Track core",
-     "semester": 5, "course_code": "TR501", "course_title": "Research Methodology & Scientific Thinking",
+    {"elective_track": "Research", "elective_subtrack": "AI & ML Research", "semester": 5, "course_code": "TR501", "course_title": "Research Methodology & Scientific Thinking",
      "l": 2, "t": 0, "p": 2, "e": 0, "credits": 3},
 ]
 TREE = {"Professional": ["Full-Stack Developer"], "Research": ["AI & ML Research"]}
@@ -57,7 +54,9 @@ def test_no_ugc_test_department_has_a_dse_basket_in_place_of_minors(app, client)
     sec = next(s for s in stage["sections"] if s["key"] == "dse_basket")
     assert sec["bucket_field"] == "elective_track" and sec["bucket_sub"] == "elective_subtrack"
     assert sec["buckets_in_flow"]
-    assert [c["name"] for c in sec["columns"]][:3] == ["elective_track", "elective_subtrack", "course_kind"]
+    names = [c["name"] for c in sec["columns"]]
+    assert names[:3] == ["elective_track", "elective_subtrack", "semester"]
+    assert "course_kind" not in names and "elective_option" not in names
     assert {"l", "t", "p", "e", "credits"} <= {c["name"] for c in sec["columns"]}
     details = next(s for s in stage["sections"] if s["key"] == "details")
     f = next(f for f in details["fields"] if f["name"] == "dse_tracks")
@@ -67,8 +66,8 @@ def test_no_ugc_test_department_has_a_dse_basket_in_place_of_minors(app, client)
              for s in stage["sections"] for f in s.get("fields", [])] + \
         [s.get("title", "") for s in stage["sections"]]
     assert not [x for x in shown if "Minor" in x]
-    # the tree round-trips
-    assert data["details"]["dse_tracks"] == TREE
+    # the tree round-trips, with all three tracks
+    assert data["details"]["dse_tracks"] == {**TREE, "Entrepreneurship": []}
     assert [r["course_title"] for r in data["dse_basket"]] == [r["course_title"] for r in BASKET]
     issues = client.post("/department/api/prog_curriculum/BCMREG/validate", json=body).get_json().get("issues", [])
     assert not [i for i in issues if i.get("section") == "dse_basket"], issues
@@ -107,18 +106,18 @@ def test_a_basket_course_must_match_the_structure_slot(app, client):
     assert "Semester 3" in text or "no Track" in text.lower() or "no track" in text.lower()
 
 
-def test_track_slots_finds_core_and_elective():
+def test_track_slots_are_the_semesters_track_courses_in_order():
     from app.schema import track_slots
-    assert [r["course_code"] for r in track_slots(SLOTS, 5, "Track core")] == ["TB1"]
-    assert [r["course_code"] for r in track_slots(SLOTS, "5", "Track elective")] == ["TB2"]
-    assert track_slots(SLOTS, 6, "Track core") == []
+    assert [r["course_code"] for r in track_slots(SLOTS, 5)] == ["TB1", "TB2"]
+    assert [r["course_code"] for r in track_slots(SLOTS, "5")] == ["TB1", "TB2"]
+    assert track_slots(SLOTS, 6) == []
 
 
-def test_track_tree_keeps_known_tracks_only():
+def test_track_tree_keeps_the_three_tracks():
     from app.schema import track_tree
-    assert track_tree(["Professional Track"]) == {}
-    assert track_tree({"Professional": ["A", " ", "B"], "Other": ["X"], "Research": []}) == \
-        {"Professional": ["A", "B"], "Research": []}
+    empty = {"Professional": [], "Entrepreneurship": [], "Research": []}
+    assert track_tree(["Professional Track"]) == empty
+    assert track_tree({"Professional": ["A", " ", "B"], "Other": ["X"]}) == {**empty, "Professional": ["A", "B"]}
 
 
 def test_basket_courses_are_in_syllabus_and_revision(app, client):
@@ -150,7 +149,7 @@ def test_the_dse_basket_is_in_the_curriculum_document(app, client):
         "details": {"dse_tracks": {"Professional": ["Data Engineering"]}},
         "semester_structure": [_row(1, "Major (Core)", "C1")],
         "dse_basket": [{"elective_track": "Professional", "elective_subtrack": "Data Engineering",
-                        "course_kind": "Track core", "semester": 6, "l": 2, "t": 0, "p": 2, "e": 0,
+                        "semester": 6, "l": 2, "t": 0, "p": 2, "e": 0,
                         "course_title": "Big Data Analytics & Distributed Systems", "credits": 3}]})
     from app.docgen import curriculum_docx
     with app.app_context():

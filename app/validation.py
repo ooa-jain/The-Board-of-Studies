@@ -141,17 +141,20 @@ def validate_field(fdef, value, section_key=None, row=None):
         return out
 
     if ftype == "track_tree":
-        # the DSE basket: the tracks switched on, each with its sub-tracks named once
+        # the DSE basket: each track's sub-tracks, each named once; at least one in all
         tree = value if isinstance(value, dict) else {}
+        named = 0
         for track, subs in tree.items():
             names = [str(x or "").strip() for x in (subs if isinstance(subs, list) else [])]
+            named += sum(1 for n in names if n)
             seen = set()
             for n in names:
                 if n and n.lower() in seen:
                     out.append(err(f"{track} track: the sub-track “{n}” is listed twice.", **where))
                 seen.add(n.lower())
-            if not any(names):
-                out.append(warn(f"{track} track is switched on: name at least one sub-track.", **where))
+        if not named:
+            out.append(warn("DSE basket: name at least one sub-track under Professional, Entrepreneurship "
+                            "or Research.", **where))
         return out
 
     if ftype == "outcome_list":
@@ -845,29 +848,32 @@ def r_batch_has_courses(data, ctx, sk):
 
 def r_dse_basket_matches_structure(data, ctx, sk):
     """Each DSE basket course stands for a Track course of the programme
-    structure in its semester, and carries the same L-T-P-E and credits."""
+    structure in its semester (a sub-track's k-th course there, the k-th
+    Track course), and carries the same L-T-P-E and credits."""
     from .schema import track_slots
     structure = _rows(data, "semester_structure")
-    out = []
+    out, seen = [], {}
     for i, r in enumerate(_rows(data, sk)):
-        if not r.get("semester") or not r.get("course_kind"):
+        if not r.get("semester"):
             continue
         name = r.get("course_title") or r.get("course_code") or f"row {i + 1}"
-        slots = track_slots(structure, r.get("semester"), r.get("course_kind"))
+        group = (str(r.get("elective_track") or "").strip(), str(r.get("elective_subtrack") or "").strip(),
+                 _num(r.get("semester")))
+        k = seen[group] = seen.get(group, -1) + 1
+        slots = track_slots(structure, r.get("semester"))
         if not slots:
-            out.append(warn(f"DSE basket: “{name}” is a {str(r['course_kind']).lower()} course of semester "
-                            f"{r['semester']}, but the programme structure has no Track "
-                            f"{'elective' if r['course_kind'] == 'Track elective' else 'core'} course in "
-                            f"that semester.", section=sk, row=i, field="semester"))
+            out.append(warn(f"DSE basket: “{name}” is in semester {r['semester']}, but the programme structure "
+                            f"has no Track course in that semester.", section=sk, row=i, field="semester"))
             continue
-        slot = slots[0]
-        mine = tuple(_num(r.get(k)) for k in ("l", "t", "p", "e", "credits"))
-        want = tuple(_num(slot.get(k)) for k in ("l", "t", "p", "e", "credits"))
-        if None not in want and mine != want:
-            fmt = lambda v: "-".join("?" if x is None else f"{x:g}" for x in v[:4]) + \
-                f", {'?' if v[4] is None else f'{v[4]:g}'} credits"
-            out.append(warn(f"DSE basket: “{name}” should match “{slot.get('course_title')}” in the programme "
-                            f"structure — {fmt(want)}; it has {fmt(mine)}.", section=sk, row=i, field="credits"))
+        mine = tuple(_num(r.get(x)) for x in ("l", "t", "p", "e", "credits"))
+        wants = [tuple(_num(s.get(x)) for x in ("l", "t", "p", "e", "credits")) for s in slots]
+        slot, want = (slots[k], wants[k]) if k < len(slots) else (slots[-1], wants[-1])
+        if None in want or mine == want or (k >= len(slots) and mine in wants):
+            continue
+        fmt = lambda v: "-".join("?" if x is None else f"{x:g}" for x in v[:4]) + \
+            f", {'?' if v[4] is None else f'{v[4]:g}'} credits"
+        out.append(warn(f"DSE basket: “{name}” should match “{slot.get('course_title')}” in the programme "
+                        f"structure — {fmt(want)}; it has {fmt(mine)}.", section=sk, row=i, field="credits"))
     return out
 
 

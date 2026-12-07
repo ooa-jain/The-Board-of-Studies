@@ -1,8 +1,9 @@
-"""Skill tags for a course's revised modules (Course Revision, the test
-department): Claude Haiku reads each module and says which of the three it
-builds — Employability, Entrepreneurship, Skill Development. One short call
-a course, low effort. No key, or any failure: None, and the page says the
-check is unavailable; the department can still set the tags by hand."""
+"""Skill highlights for Course Revision (the test department): Claude Haiku
+reads a revised module, phrase by phrase, and says which of the three each
+phrase builds — Employability (blue), Entrepreneurship (yellow), Skill
+Development (green) — as the Office marks a syllabus by hand. One short call
+a module, low effort. No key, or any failure: None; the department can still
+set each phrase's colour by clicking it."""
 import re
 
 from flask import current_app
@@ -79,3 +80,91 @@ def tag_modules(course_title, modules):
         return None
     text = "".join(b.text for b in reply.content if getattr(b, "type", "") == "text")
     return parse(text, len(modules))
+
+
+PHRASES_SYSTEM = (
+    "You mark the topics of one module of a university course syllabus. For each numbered phrase, say which "
+    "it develops: E = Employability (job-ready knowledge, professional practice, industry roles), "
+    "N = Entrepreneurship (venture, innovation, business, product, enterprise thinking), S = Skill Development "
+    "(hands-on technical or practical skills, tools, labs). Give one letter per phrase, or - for a phrase that "
+    "is only a heading or joining words. Reply with one line per phrase and nothing else, like:\n1:E\n2:S\n3:-"
+)
+MAX_PHRASES = 40
+PHRASE_CHARS = 160     # of each phrase's text sent
+_CUT = re.compile(r"(\s[–—-]\s|[;,.\n])")
+
+
+def split_phrases(text):
+    """A module's topics, exactly as written: cut after each ' – ', ';', ',',
+    '.' or new line. Joined back, the phrases give the text unchanged."""
+    text = str(text or "")
+    parts, cur = [], ""
+    for piece in _CUT.split(text):
+        if not piece:
+            continue
+        if _CUT.fullmatch(piece):
+            cur += piece
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += piece
+    if cur:
+        parts.append(cur)
+    # a scrap with no words joins the phrase before it
+    out = []
+    for p in parts:
+        if out and not re.search(r"\w\w", p):
+            out[-1] += p
+        else:
+            out.append(p)
+    if len(out) > MAX_PHRASES:      # a very long module: the rest as one last phrase
+        out = out[:MAX_PHRASES - 1] + ["".join(out[MAX_PHRASES - 1:])]
+    return out
+
+
+def parse_phrases(text, n):
+    """'1:E\n2:-\n3:S' → ["employability", "", "skill_development"] for n phrases."""
+    out = [""] * n
+    for line in str(text or "").splitlines():
+        m = re.match(r"\s*(\d+)\s*[:.)-]\s*([A-Za-z-])", line)
+        if not m:
+            continue
+        i = int(m.group(1)) - 1
+        if 0 <= i < n:
+            out[i] = SKILLS.get(m.group(2).upper(), "")
+    return out
+
+
+def tag_phrases(course_title, text):
+    """One revised module: [{"t": phrase, "k": tag or ""}, …], the phrases
+    joining back to the text; None when the check cannot run."""
+    phrases = split_phrases(text)
+    if not available() or not any(re.search(r"\w", p) for p in phrases):
+        return None
+    lines = [f"Course: {str(course_title or '').strip()[:150]}"]
+    for i, p in enumerate(phrases, 1):
+        lines.append(f"{i}. {' '.join(p.split())[:PHRASE_CHARS] or '(blank)'}")
+    try:
+        import anthropic
+        reply = _client().messages.create(
+            model=MODEL,
+            max_tokens=min(1024, 300 + 8 * len(phrases)),
+            output_config={"effort": EFFORT},
+            system=PHRASES_SYSTEM,
+            messages=[{"role": "user", "content": "\n".join(lines)}],
+        )
+    except ImportError:
+        current_app.logger.warning("Skill tags: the anthropic package is not installed")
+        return None
+    except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
+        current_app.logger.warning("Skill tags: the AI check failed: %s", type(e).__name__)
+        return None
+    answer = "".join(b.text for b in reply.content if getattr(b, "type", "") == "text")
+    tags = parse_phrases(answer, len(phrases))
+    return [{"t": p, "k": k} for p, k in zip(phrases, tags)]
+
+
+def spans_tags(spans):
+    """The skills a module's highlighted phrases add up to, in the usual order."""
+    have = {s.get("k") for s in spans or [] if isinstance(s, dict)}
+    return [t for t in SKILLS.values() if t in have]

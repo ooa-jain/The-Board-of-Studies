@@ -1071,9 +1071,10 @@ def _skill_tags(dept, stage_key, programme):
 @bp.post("/api/prog_revision/<programme_code>/skills")
 @department_required
 def api_skills(programme_code):
-    """Course Revision (the test department): Claude Haiku's skill tags for
-    one course's revised modules. Body: {"course_title", "modules": [text …]};
-    reply: {"ok", "tags": [[tag …] a module]}. Ten checks in 15 minutes."""
+    """Course Revision (the test department): Claude Haiku marks one revised
+    module's phrases Employability / Entrepreneurship / Skill Development.
+    Body: {"course_title", "text"}; reply: {"ok", "spans": [{"t", "k"} …]}.
+    The page asks on its own as each module is written: 120 in 15 minutes."""
     from . import skills, throttle
     dept = _dept()
     if dept.get("dept_code") not in SKILL_TAGS_FOR:
@@ -1082,19 +1083,22 @@ def api_skills(programme_code):
     if bad:
         return bad
     body = request.get_json(silent=True) or {}
-    modules = [str(m or "") for m in (body.get("modules") or [])][:20]
-    if not any(m.strip() for m in modules):
-        return jsonify({"ok": False, "error": "Write the revised modules first."}), 400
+    text = str(body.get("text") or "")[:6000]
+    if len(text.strip()) < 3:
+        return jsonify({"ok": False, "error": "Write the revised module first."}), 400
     if not skills.available():
         return jsonify({"ok": False, "error": "The AI check is unavailable: the Office has not set it up yet."}), 503
     who, address = dept["dept_code"], request.remote_addr or ""
-    if throttle.blocked("skills", who, address):
+    if throttle.blocked("skills", who, address, limit=SKILL_CHECKS):
         return jsonify({"ok": False, "error": "Too many AI checks just now — try again in a few minutes."}), 429
     throttle.failed("skills", who, address)          # counts each check
-    tags = skills.tag_modules(body.get("course_title"), modules)
-    if tags is None:
-        return jsonify({"ok": False, "error": "The AI check is unavailable just now. Set the tags by hand."}), 503
-    return jsonify({"ok": True, "tags": tags})
+    spans = skills.tag_phrases(body.get("course_title"), text)
+    if spans is None:
+        return jsonify({"ok": False, "error": "The AI check is unavailable just now. Click a phrase to set its colour."}), 503
+    return jsonify({"ok": True, "spans": spans})
+
+
+SKILL_CHECKS = 120          # automatic skill checks a department may make in 15 minutes
 
 
 @bp.post("/api/<stage_key>/sample")

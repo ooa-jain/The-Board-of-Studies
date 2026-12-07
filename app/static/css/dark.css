@@ -5787,28 +5787,15 @@ html[data-theme="dark"] .ap-row:hover td {
 html[data-theme="dark"] .restore-card {
   border: 2px solid #2e75b6;
 }
-html[data-theme="dark"] .dse-tt-track {
+html[data-theme="dark"] .dse-tt-col {
   border: 1px solid #2e3542;
   background: #121519;
 }
-html[data-theme="dark"] .dse-tt-track.is-on {
+html[data-theme="dark"] .dse-tt-col.is-on {
   border-color: #354463;
   background: #0d1426;
 }
-html[data-theme="dark"] .dse-tt-knob {
-  background: #222e41;
-}
-html[data-theme="dark"] .dse-tt-knob::after {
-  background: #121519;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-}
-html[data-theme="dark"] .dse-tt-switch input:checked + .dse-tt-knob {
-  background: #2563eb;
-}
-html[data-theme="dark"] .dse-tt-switch input:focus-visible + .dse-tt-knob {
-  outline: 2px solid #2563eb;
-}
-html[data-theme="dark"] .dse-tt-switch strong {
+html[data-theme="dark"] .dse-tt-head {
   color: #a6c1f2;
 }
 html[data-theme="dark"] .bk-sub {
@@ -5829,32 +5816,32 @@ html[data-theme="dark"] .sk-bar {
 html[data-theme="dark"] .sk-legend-label {
   color: #a1abbe;
 }
-html[data-theme="dark"] .sk-note {
+html[data-theme="dark"] .sk-bar > .sk-note {
   color: #a1abbe;
 }
-html[data-theme="dark"] .sk-chip {
-  border: 1px solid #2c3b52;
+html[data-theme="dark"] .sk-view {
+  border: 1px dashed #2c3b52;
   background: #121519;
-  color: #99a3b5;
+  color: #b9c4df;
 }
-html[data-theme="dark"] .sk-chip.sk-employability.is-on {
-  background: #122135;
-  border-color: #2563eb;
-  color: #a6baf2;
+html[data-theme="dark"] .sk-view .sk-note {
+  color: #a1abbe;
 }
-html[data-theme="dark"] .sk-chip.sk-entrepreneurship.is-on {
-  background: #413816;
-  border-color: #d97706;
-  color: #f2a373;
+html[data-theme="dark"] .sk-view .sk-hl:hover,
+html[data-theme="dark"] .sk-view .sk-hl:focus-visible {
+  outline: 1px solid #94a0b8;
 }
-html[data-theme="dark"] .sk-chip.sk-skill_development.is-on {
-  background: #12361e;
-  border-color: #16a34a;
-  color: #7ce9a5;
+html[data-theme="dark"] .sk-hl.sk-employability {
+  background: #1d4a58;
+  color: #a6d8f2;
 }
-html[data-theme="dark"] .sk-chip:not(.is-on):hover {
-  border-color: #94a0b8;
-  color: #bac3d6;
+html[data-theme="dark"] .sk-hl.sk-entrepreneurship {
+  background: #fde968;
+  color: #ffd766;
+}
+html[data-theme="dark"] .sk-hl.sk-skill_development {
+  background: #86efac;
+  color: #80e5a7;
 }
 
 /* ---- erp.css ---- */

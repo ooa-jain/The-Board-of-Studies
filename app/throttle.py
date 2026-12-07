@@ -24,12 +24,14 @@ def _keys(kind, name, address):
     return f"{kind}:user:{(name or '').strip().lower()}", f"{kind}:ip:{address or ''}"
 
 
-def blocked(kind: str, name: str, address: str) -> bool:
+def blocked(kind: str, name: str, address: str, limit: int | None = None) -> bool:
+    """limit: how many a name may have in the window (wrong passwords: 10)."""
     user_key, ip_key = _keys(kind, name, address)
     since = now() - WINDOW
     col = get_db().throttle
-    return (col.count_documents({"key": user_key, "at": {"$gte": since}}) >= PER_NAME
-            or col.count_documents({"key": ip_key, "at": {"$gte": since}}) >= PER_ADDRESS)
+    per_name = limit or PER_NAME
+    return (col.count_documents({"key": user_key, "at": {"$gte": since}}) >= per_name
+            or col.count_documents({"key": ip_key, "at": {"$gte": since}}) >= max(PER_ADDRESS, per_name))
 
 
 def failed(kind: str, name: str, address: str) -> None:
