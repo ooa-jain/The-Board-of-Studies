@@ -351,6 +351,8 @@ def _bootstrap(app):
             _apply_master_changes(d)
             _rename_to_sheet(d)
             _remove_demo(d)
+            from .admin import prepare_test_department     # No UGC + B.Tech, to try tracks
+            prepare_test_department(d)
         except Exception:                 # never stop the portal from starting
             app.logger.exception("Could not bring the logins up to date")
     # the first admin — not a team member the Office added later

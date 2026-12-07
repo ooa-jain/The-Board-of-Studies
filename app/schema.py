@@ -1346,8 +1346,27 @@ FLOW_LABELS = {**CATEGORY_LABELS,
                "Research Project / Dissertation": "Dissertation / Project"}
 
 
-def flow_stage(stage: dict) -> dict:
-    """A UG programme's Curriculum for a "No UGC" department."""
+# AICTE programmes (B.Tech …) group electives by track and sub-track, not minor.
+# For now only the test department sees these (TRACKS_FOR).
+TRACKS_FOR = ("TEST",)
+TRACK_COLUMNS = [
+    {"name": "elective_track", "label": "Track", "type": "text", "required": False, "width": "150px",
+     "placeholder": "e.g. Artificial Intelligence",
+     "help": "For an elective: the track it belongs to (Professional Elective track). Blank for core courses."},
+    {"name": "elective_subtrack", "label": "Sub-track", "type": "text", "required": False, "width": "150px",
+     "placeholder": "e.g. Machine Learning",
+     "help": "The sub-track within the track, if the track has them. Blank otherwise."},
+]
+
+
+def has_tracks(department) -> bool:
+    return (department or {}).get("dept_code") in TRACKS_FOR
+
+
+def flow_stage(stage: dict, tracks: bool = False) -> dict:
+    """A UG programme's Curriculum for a "No UGC" department. With tracks
+    (AICTE: B.Tech …), no Minors at all and each course may name its Track
+    and Sub-track."""
     import copy
     if not stage or stage.get("key") != "prog_curriculum" or stage.get("level") == "PG":
         return stage
@@ -1355,7 +1374,23 @@ def flow_stage(stage: dict) -> dict:
     s["flow"] = True
     # no Minor: its annexure goes too
     s["sections"] = [sec for sec in s["sections"] if sec["key"] != "minors"]
+    if tracks:
+        s["tracks"] = True
+        for sec in s["sections"]:
+            if sec["key"] == "details":
+                sec["fields"] = [f for f in sec["fields"] if f["name"] != "minor_streams"]
+            for f in sec.get("fields") or []:    # the wording: no Minor either
+                for k in ("prefill_text", "placeholder", "help"):
+                    if isinstance(f.get(k), str):
+                        f[k] = f[k].replace(", with the applicable Minor,", "") \
+                                   .replace(" — minors as per Annexure I", "")
+            if sec["key"] == "details":
+                if sec.get("help"):
+                    sec["help"] = sec["help"].replace("the minors on offer", "").replace("minors", "")
     for sec in s["sections"]:
+        if sec["key"] == "semester_structure" and tracks:
+            at = next(i for i, c in enumerate(sec["columns"]) if c["name"] == "course_title") + 1
+            sec["columns"][at:at] = copy.deepcopy(TRACK_COLUMNS)
         if sec["key"] == "semester_structure":
             for c in sec["columns"]:
                 if c["name"] == "semester":

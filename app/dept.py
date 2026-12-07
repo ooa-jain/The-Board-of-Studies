@@ -707,10 +707,10 @@ def stage(stage_key, programme_code=None):
     if stage_def.get("existing_batch"):
         page_stage = _batch_semesters(page_stage)
     # a "No UGC" department: a UG structure is one flow, semesters 1 to 8
-    from .schema import flow_rows, flow_stage, is_flow
+    from .schema import flow_rows, flow_stage, has_tracks, is_flow
     flow = stage_key == "prog_curriculum" and is_flow(dept) and page_stage.get("level") != "PG"
     if flow:
-        page_stage = flow_stage(page_stage)
+        page_stage = flow_stage(page_stage, tracks=has_tracks(dept))
         calc = {**calc, "flow": True, "track": None, "required_total": None}
         credit_matrix = None
     elif stage_def.get("existing_batch") and is_flow(dept) and page_stage.get("level") != "PG":

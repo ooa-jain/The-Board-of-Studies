@@ -855,7 +855,7 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
     flow = bool(ctx.get("flow")) and stage_key == "prog_curriculum"
     if flow:
         from .schema import flow_stage
-        stage = flow_stage(stage)
+        stage = flow_stage(stage, tracks=bool(ctx.get("tracks")))
     elif ctx.get("flow") and stage.get("existing_batch"):
         # an earlier batch of a No UGC department: no minors either
         from .schema import without_minors
@@ -931,9 +931,11 @@ def build_context(submission: dict, programme: dict | None = None, rules_doc: di
             from .db import get_db
             from .schema import is_flow, is_pg
             dept = get_db().departments.find_one({"dept_code": submission.get("dept_code")},
-                                                 {"credit_rules": 1, "school": 1, "faculty": 1}) \
+                                                 {"credit_rules": 1, "school": 1, "faculty": 1, "dept_code": 1}) \
                 if submission.get("dept_code") else None
             ctx["flow"] = is_flow(dept) and not is_pg(deg)
+            from .schema import has_tracks
+            ctx["tracks"] = ctx["flow"] and has_tracks(dept)
         except Exception:
             ctx["flow"] = False
         ctx["track"] = U.get_track(deg)

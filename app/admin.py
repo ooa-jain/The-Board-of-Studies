@@ -835,21 +835,53 @@ TEST_CODE = "TEST"
 TEST_USERNAME = "BNG_ooa_test"
 
 
+def _btech_programmes():
+    from .workflow import workbook_programmes
+    return workbook_programmes({"dept_name": "Department of Computer Science and Engineering",
+                                "campus": "Jain Global Campus"})
+
+
+def prepare_test_department(db):
+    """The test department tries No UGC (AICTE): on No UGC, with the B.Tech
+    programmes of Computer Science and Engineering added to its list. Runs at
+    start-up; does nothing once done or when there is no test department."""
+    dept = db.departments.find_one({"dept_code": TEST_CODE})
+    if not dept:
+        return
+    have = {r.get("programme_code") for r in dept.get("programmes_master") or [] if isinstance(r, dict)}
+    add = [r for r in _btech_programmes() if r.get("programme_code") not in have]
+    change = {} if dept.get("credit_rules") == "flow" else {"credit_rules": "flow"}
+    if not add and not change:
+        return
+    upd = {"$set": {**change, "updated_at": now()}}
+    if add:
+        upd["$push"] = {"programmes_master": {"$each": add}}
+    db.departments.update_one({"_id": dept["_id"]}, upd)
+
+
 @bp.post("/test-login")
 @admin_required
 def test_login_create():
     """Make the test department and its login (BNG_ooa_test), with the
-    programmes of Computer Science and IT to try every stage on."""
+    programmes of Computer Science and IT and the B.Tech programmes of
+    Computer Science and Engineering to try every stage on. It is on No UGC
+    (AICTE): no Minors, and courses grouped by Track and Sub-track."""
     from .workflow import workbook_programmes
     db = get_db()
     dept = db.departments.find_one({"dept_code": TEST_CODE})
+    if dept:
+        prepare_test_department(db)
+        dept = db.departments.find_one({"dept_code": TEST_CODE})
     if not dept:
         programmes = workbook_programmes({"dept_name": "Department of Computer Science and IT",
                                           "campus": "Jayanagar Campus"})
+        have = {r.get("programme_code") for r in programmes}
+        programmes += [r for r in _btech_programmes() if r.get("programme_code") not in have]
         db.departments.insert_one({
             "dept_code": TEST_CODE, "dept_name": "Test Department", "faculty": "Office of Academic Affairs",
             "school": "Office of Academic Affairs", "place": "Bangalore", "campus": "Jain Global Campus",
             "active": True, "test": True, "username": TEST_USERNAME, "programmes_master": programmes,
+            "credit_rules": "flow",
             "created_at": now(), "updated_at": now()})
         dept = db.departments.find_one({"dept_code": TEST_CODE})
     username, password = issue_department_login(db, dept, actor=_actor())
