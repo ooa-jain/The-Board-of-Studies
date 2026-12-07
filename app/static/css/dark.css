@@ -5787,6 +5787,75 @@ html[data-theme="dark"] .ap-row:hover td {
 html[data-theme="dark"] .restore-card {
   border: 2px solid #2e75b6;
 }
+html[data-theme="dark"] .dse-tt-track {
+  border: 1px solid #2e3542;
+  background: #121519;
+}
+html[data-theme="dark"] .dse-tt-track.is-on {
+  border-color: #354463;
+  background: #0d1426;
+}
+html[data-theme="dark"] .dse-tt-knob {
+  background: #222e41;
+}
+html[data-theme="dark"] .dse-tt-knob::after {
+  background: #121519;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+html[data-theme="dark"] .dse-tt-switch input:checked + .dse-tt-knob {
+  background: #2563eb;
+}
+html[data-theme="dark"] .dse-tt-switch input:focus-visible + .dse-tt-knob {
+  outline: 2px solid #2563eb;
+}
+html[data-theme="dark"] .dse-tt-switch strong {
+  color: #a6c1f2;
+}
+html[data-theme="dark"] .bk-sub {
+  border-left: 3px solid #354463;
+}
+html[data-theme="dark"] .bk-tag-sub {
+  background: #1e97b8;
+}
+html[data-theme="dark"] .track-tag {
+  color: #a6e2f2;
+  background: #123036;
+  border: 1px solid #345a61;
+}
+html[data-theme="dark"] .sk-bar {
+  border-bottom: 1px solid #2e3542;
+  background: #0e1523;
+}
+html[data-theme="dark"] .sk-legend-label {
+  color: #a1abbe;
+}
+html[data-theme="dark"] .sk-note {
+  color: #a1abbe;
+}
+html[data-theme="dark"] .sk-chip {
+  border: 1px solid #2c3b52;
+  background: #121519;
+  color: #99a3b5;
+}
+html[data-theme="dark"] .sk-chip.sk-employability.is-on {
+  background: #122135;
+  border-color: #2563eb;
+  color: #a6baf2;
+}
+html[data-theme="dark"] .sk-chip.sk-entrepreneurship.is-on {
+  background: #413816;
+  border-color: #d97706;
+  color: #f2a373;
+}
+html[data-theme="dark"] .sk-chip.sk-skill_development.is-on {
+  background: #12361e;
+  border-color: #16a34a;
+  color: #7ce9a5;
+}
+html[data-theme="dark"] .sk-chip:not(.is-on):hover {
+  border-color: #94a0b8;
+  color: #bac3d6;
+}
 
 /* ---- erp.css ---- */
 html[data-theme="dark"] body.erp {
