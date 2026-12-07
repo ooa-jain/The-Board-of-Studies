@@ -1038,7 +1038,10 @@
   // one check at a time on the page
   let skillQueue = Promise.resolve();
   const skillBusy = new WeakSet();
-  function skillView(m, row, commit) {
+  // opts (the Syllabus's modules): extra() adds the COs to the check,
+  // needed() asks for a check the text alone would not, onResult(j) uses the COs and BTL found
+  function skillView(m, row, commit, opts) {
+    opts = opts || {};
     const box = el("div", "sk-view");
     const note = el("div", "sk-note");
     note.setAttribute("role", "status");
@@ -1083,20 +1086,26 @@
     }
     function check() {
       const t = text();
-      if (CTX.readonly || !CTX.skills.ai || t.trim().length < 15 || m.skills_text === t || skillBusy.has(m)) return;
+      if (CTX.readonly || !CTX.skills.ai || t.trim().length < 15 || skillBusy.has(m)) return;
+      if (m.skills_text === t && !(opts.needed && opts.needed())) return;
       skillBusy.add(m);
       note.textContent = "Checking skills…";
       skillQueue = skillQueue.then(() => fetch(CTX.skills.ai, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ course_title: row.course_title || "", module_title: m.title || "", text: t })
+        body: JSON.stringify(Object.assign({ course_title: row.course_title || "", module_title: m.title || "", text: t },
+                                           opts.extra ? opts.extra() : {}))
       }).then(r => r.json()).then(j => {
         note.textContent = "";
         if (!j.ok) { note.textContent = j.error || "The AI check is unavailable just now."; return; }
         if (text() !== t) return;            // changed meanwhile: checked again when it settles
-        m.skill_spans = j.spans;
-        m.skills_text = t;
-        m.skills = skillTags(j.spans);
+        // a colour set by hand for this text stays
+        if (m.skills_text !== t) {
+          m.skill_spans = j.spans;
+          m.skills_text = t;
+          m.skills = skillTags(j.spans);
+        }
+        if (opts.onResult) opts.onResult(j, t);
         commit();
         paint();
       }).catch(() => {
@@ -4512,6 +4521,8 @@
         const chosen = ["CO1", "CO2", "CO3", "CO4", "CO5", "CO6"].filter(c => m.cos.includes(c));
         if (!chosen.length) sum.appendChild(el("span", "co-none", CTX.readonly ? "—" : "Choose"));
         chosen.forEach(c => sum.appendChild(el("span", "co-chip", c)));
+        box.classList.toggle("is-auto", !!m.cos_auto && chosen.length > 0);
+        box.title = m.cos_auto ? "Suggested by AI from the module and the COs — change it if needed" : "";
       };
       paint();
       box.appendChild(sum);
@@ -4524,6 +4535,7 @@
         cb.disabled = !!CTX.readonly;
         cb.addEventListener("change", () => {
           m.cos = cb.checked ? [...new Set([...m.cos, c])] : m.cos.filter(x => x !== c);
+          delete m.cos_auto;
           paint(); touch();
         });
         lab.appendChild(cb);
@@ -4551,7 +4563,16 @@
       sel.value = BTL.includes(m.bta) ? m.bta : "";
       sel.disabled = !!CTX.readonly;
       sel.classList.toggle("is-empty", !sel.value);
-      sel.addEventListener("change", () => { m.bta = sel.value; sel.classList.toggle("is-empty", !sel.value); touch(); });
+      sel.classList.toggle("is-auto", !!m.bta_auto && !!sel.value);
+      sel.title = m.bta_auto && sel.value ? "Suggested by AI: the highest level of the module's COs — change it if needed" : "";
+      sel.addEventListener("change", () => {
+        m.bta = sel.value;
+        delete m.bta_auto;
+        sel.classList.toggle("is-empty", !sel.value);
+        sel.classList.remove("is-auto");
+        sel.title = "";
+        touch();
+      });
       return sel;
     }
 
@@ -4590,8 +4611,10 @@
           lab.appendChild(rm);
         }
         tr.appendChild(cell("td", "sh-left", [lab]));
-        tr.appendChild(cell("td", "sh-cos", [coPick(m)]));
-        tr.appendChild(cell("td", "sh-bta", [btaPick(m)]));
+        const coTd = cell("td", "sh-cos", [coPick(m)]);
+        const btTd = cell("td", "sh-bta", [btaPick(m)]);
+        tr.appendChild(coTd);
+        tr.appendChild(btTd);
         const h = el("input", "sh-mod-hours");
         h.type = "text"; h.inputMode = "numeric"; h.value = m.hours ?? ""; h.placeholder = "—";
         h.addEventListener("input", () => {
@@ -4609,11 +4632,31 @@
         if (CTX.readonly) t.disabled = h.disabled = ta.disabled = true;
         const td2 = cell("td", null, [ta], 4);
         if (CTX.skills) {
-          sv = skillView(m, row, touch);
+          const coTexts = () => (Array.isArray(row.co_table) ? row.co_table : []).map(c => String((c && c.text) || ""));
+          sv = skillView(m, row, touch, {
+            extra: () => ({ cos: coTexts(), levels: (row.co_table || []).map(c => String((c && c.bloom) || "")) }),
+            // the COs and BTL not yet found for this text, and COs to find them from
+            needed: () => m.map_text !== String(m.revised || "") && coTexts().some(x => x.trim()),
+            onResult: (j, t) => {
+              if (!coTexts().some(x => x.trim())) return;
+              m.map_text = t;
+              // what the department chose by hand stays
+              if (Array.isArray(j.cos) && j.cos.length && (!(m.cos || []).length || m.cos_auto)) {
+                m.cos = j.cos; m.cos_auto = true;
+                coTd.replaceChildren(coPick(m));
+              }
+              if (j.btl && (!m.bta || m.bta_auto)) {
+                m.bta = j.btl; m.bta_auto = true;
+                btTd.replaceChildren(btaPick(m));
+              }
+            }
+          });
           td2.appendChild(sv.box);
           ta.addEventListener("blur", () => sv.left());
           // written before and never marked: marked now
           setTimeout(() => sv.check(), 300);
+          if (k === 0) moduleChecks.set(row, []);
+          moduleChecks.get(row).push(sv.check);
         }
         tr2.appendChild(td2);
         tbody.appendChild(tr2);
@@ -4683,6 +4726,8 @@
        COs together once they are written, against the course title; a click
        on a CO's chip changes its colour, and that choice is kept until the
        CO is edited. */
+    // each course's module checks: run again once its COs are written
+    const moduleChecks = new WeakMap();
     function coSkills(row, cos) {
       const painters = [];
       const stale = c => String(c.text || "").trim().length >= 10 && c.skill_text !== c.text;
@@ -4782,7 +4827,10 @@
         const tdText = cell("td", "sh-co-desc", [ta]);
         if (coSkill) {
           coSkill.attach(c, tdText);
-          ta.addEventListener("blur", () => coSkill.left());
+          ta.addEventListener("blur", () => {
+            coSkill.left();
+            (moduleChecks.get(row) || []).forEach(f => f());
+          });
         }
         const tdLevel = cell("td", "sh-co-lv", [sel]);
         if (!CTX.readonly && cos.length > 1) {

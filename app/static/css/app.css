@@ -5530,4 +5530,5 @@ body.is-intro { margin: 0; background: #060c1a; color: #fff; }
   font-size: .72rem; font-weight: 600; padding: 1px 9px; border-radius: 999px; cursor: pointer; }
 .sk-co-chip.sk-hl { border-color: transparent; }
 .sk-co-chip:disabled { cursor: default; }
+table.sheet .bta-sel.is-auto, table.sheet .co-pick.is-auto > .co-sum { border-style: dashed; border-color: #f5c26b; background: #fffaf0; }
 

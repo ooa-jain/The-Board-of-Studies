@@ -1077,7 +1077,8 @@ def api_skills(programme_code):
     """The Syllabus (the test department): Claude Haiku marks a module's
     phrases, or the course outcomes, Employability / Entrepreneurship / Skill
     Development, judged against the course title.
-    Body: {"course_title", "text", "module_title"} → {"ok", "spans": [{"t", "k"} …]},
+    Body: {"course_title", "text", "module_title", "cos": [CO text …], "levels": [Bloom …]}
+    → {"ok", "spans": [{"t", "k"} …], "cos": ["CO1" …], "btl": "BTL 3 (Applying)"},
     or {"course_title", "lines": [CO …]} → {"ok", "tags": [tag or "" …]}.
     The page asks on its own as each part is written: 120 in 15 minutes."""
     from . import skills, throttle
@@ -1105,10 +1106,13 @@ def api_skills(programme_code):
         if tags is None:
             return jsonify({"ok": False, "error": "The AI check is unavailable just now. Click a colour to set it."}), 503
         return jsonify({"ok": True, "tags": tags})
-    spans = skills.tag_phrases(title, text, body.get("module_title"))
-    if spans is None:
+    cos = body.get("cos") if isinstance(body.get("cos"), list) else []
+    levels = body.get("levels") if isinstance(body.get("levels"), list) else []
+    got = skills.map_module(title, text, body.get("module_title"),
+                            [str(c or "")[:400] for c in cos[:6]], [str(x or "")[:2] for x in levels[:6]])
+    if got is None:
         return jsonify({"ok": False, "error": "The AI check is unavailable just now. Click a phrase to set its colour."}), 503
-    return jsonify({"ok": True, "spans": spans})
+    return jsonify({"ok": True, **got})
 
 
 SKILL_CHECKS = 120          # automatic skill checks a department may make in 15 minutes

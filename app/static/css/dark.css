@@ -5863,6 +5863,11 @@ html[data-theme="dark"] .sk-co-chip {
 html[data-theme="dark"] .sk-co-chip.sk-hl {
   border-color: transparent;
 }
+html[data-theme="dark"] table.sheet .bta-sel.is-auto,
+html[data-theme="dark"] table.sheet .co-pick.is-auto > .co-sum {
+  border-color: #f5c26b;
+  background: #29200e;
+}
 
 /* ---- erp.css ---- */
 html[data-theme="dark"] body.erp {

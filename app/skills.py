@@ -148,9 +148,9 @@ def parse_phrases(text, n):
     return out
 
 
-def _ask(system, course_title, items, context=""):
-    """One short Claude Haiku call: a letter for each numbered item, as tags;
-    None when the check cannot run."""
+def _ask(system, course_title, items, context="", raw=False):
+    """One short Claude Haiku call: a letter for each numbered item, as tags
+    (raw: the answer's text as well); None when the check cannot run."""
     if not available() or not items:
         return None
     lines = [f"Course title: {str(course_title or '').strip()[:150] or '(not given)'}"]
@@ -162,7 +162,7 @@ def _ask(system, course_title, items, context=""):
         import anthropic
         reply = _client().messages.create(
             model=MODEL,
-            max_tokens=min(1024, 300 + 8 * len(items)),
+            max_tokens=min(1024, 320 + 8 * len(items)),
             output_config={"effort": EFFORT},
             system=system,
             messages=[{"role": "user", "content": "\n".join(lines)}],
@@ -174,7 +174,8 @@ def _ask(system, course_title, items, context=""):
         current_app.logger.warning("Skill tags: the AI check failed: %s", type(e).__name__)
         return None
     answer = "".join(b.text for b in reply.content if getattr(b, "type", "") == "text")
-    return parse_phrases(answer, len(items))
+    tags = parse_phrases(answer, len(items))
+    return (tags, answer) if raw else tags
 
 
 def tag_phrases(course_title, text, module_title=""):
@@ -188,6 +189,60 @@ def tag_phrases(course_title, text, module_title=""):
     if tags is None:
         return None
     return [{"t": p, "k": k} for p, k in zip(phrases, tags)]
+
+
+MAP_SYSTEM = PHRASES_SYSTEM + (
+    "\nThen add two more lines: which of the course outcomes listed (CO1, CO2, …) this module builds, "
+    "judged against the course title, and the Bloom's Taxonomy Level (1-6) the module reaches, like:\n"
+    "COs: 1,3\nBTL: 3"
+)
+BTL = ["BTL 1 (Remembering)", "BTL 2 (Understanding)", "BTL 3 (Applying)",
+       "BTL 4 (Analyzing)", "BTL 5 (Evaluating)", "BTL 6 (Creating)"]
+
+
+def parse_map(text, n_cos):
+    """'COs: 1,3' and 'BTL: 3' in an answer → (["CO1", "CO3"], 3 or None)."""
+    cos, btl = [], None
+    for line in str(text or "").splitlines():
+        m = re.match(r"\s*COs?\s*[:=-]\s*(.*)", line, re.I)
+        if m:
+            nums = {int(x) for x in re.findall(r"\d+", m.group(1))}
+            cos = [f"CO{k}" for k in sorted(nums) if 1 <= k <= n_cos]
+        m = re.match(r"\s*BTL\s*[:=-]\s*(\d)", line, re.I)
+        if m and 1 <= int(m.group(1)) <= 6:
+            btl = int(m.group(1))
+    return cos, btl
+
+
+def map_module(course_title, text, module_title="", cos=None, levels=None):
+    """One module of a syllabus, in one call: its phrases' skills, the COs it
+    builds and its BTL. cos: the COs' texts; levels: each CO's Bloom level
+    ("1"–"6" or ""). The BTL is the highest level of the module's COs when
+    they have one (the sheet's rule), else Claude's. None when it cannot run."""
+    cos = [str(c or "").strip() for c in (cos or [])][:6]
+    phrases = split_phrases(text)
+    if not any(re.search(r"\w", p) for p in phrases):
+        return None
+    title = str(module_title or "").strip()[:150]
+    context = [f"Module: {title}"] if title else []
+    if any(cos):
+        context.append("Course outcomes:")
+        context += [f"CO{k}: {' '.join(c.split())[:PHRASE_CHARS] or '(blank)'}" for k, c in enumerate(cos, 1)]
+        context.append("Module phrases:")
+    got = _ask(MAP_SYSTEM if any(cos) else PHRASES_SYSTEM, course_title, phrases, "\n".join(context), raw=True)
+    if got is None:
+        return None
+    tags, answer = got
+    out = {"spans": [{"t": p, "k": k} for p, k in zip(phrases, tags)], "cos": [], "btl": ""}
+    if any(cos):
+        chosen, btl = parse_map(answer, len(cos))
+        out["cos"] = chosen
+        levels = [str(x or "").strip() for x in (levels or [])]
+        known = [int(levels[int(c[2:]) - 1]) for c in chosen
+                 if int(c[2:]) <= len(levels) and levels[int(c[2:]) - 1] in ("1", "2", "3", "4", "5", "6")]
+        level = max(known) if known else btl
+        out["btl"] = BTL[level - 1] if level else ""
+    return out
 
 
 def tag_lines(course_title, lines):

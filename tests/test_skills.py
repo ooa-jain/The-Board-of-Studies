@@ -191,3 +191,38 @@ def test_cos_and_phrases_are_highlighted_in_the_word_syllabus(app, client):
     runs = [r for p in doc.paragraphs for r in p.runs] + \
         [r for t in doc.tables for row in t.rows for c in row.cells for p in c.paragraphs for r in p.runs]
     assert not any(r.font.highlight_color for r in runs)
+
+
+def test_a_module_gets_its_cos_and_btl_in_the_same_call(app, monkeypatch):
+    from app import skills
+    seen, calls = {}, []
+    def client():
+        calls.append(1)
+        return _fake_client("1:S\n2:E\nCOs: 1, 3, 9\nBTL: 2", seen)
+    monkeypatch.setattr(skills, "_client", client)
+    app.config["ANTHROPIC_API_KEY"] = "test-key"
+    cos = ["Apply ledger rules", "Prepare for audit roles", "Analyse a start-up's costs"]
+    with app.app_context():
+        out = skills.map_module("Accounting", "Ledger practice, audit careers", "Books", cos, ["3", "2", "4"])
+        # no Bloom levels on the COs: Claude's level
+        plain = skills.map_module("Accounting", "Ledger practice, audit careers", "Books", cos, [])
+    assert len(calls) == 2
+    assert [x["k"] for x in out["spans"]] == ["skill_development", "employability"]
+    assert out["cos"] == ["CO1", "CO3"]                  # CO9 does not exist
+    assert out["btl"] == "BTL 4 (Analyzing)"             # the higher level of CO1 (3) and CO3 (4)
+    assert plain["btl"] == "BTL 2 (Understanding)"
+    asked = seen["messages"][0]["content"]
+    assert "CO1: Apply ledger rules" in asked and "Course title: Accounting" in asked
+    assert seen["model"] == "claude-haiku-5-5" and seen["output_config"] == {"effort": "low"}
+
+
+def test_the_route_maps_a_module_to_its_cos(app, client, monkeypatch):
+    from app import skills
+    monkeypatch.setattr(skills, "_client", lambda: _fake_client("1:S\n2:N\nCOs: 2\nBTL: 3", {}))
+    app.config["ANTHROPIC_API_KEY"] = "test-key"
+    login(client, *_revision_dept(app))
+    r = client.post("/department/api/prog_syllabus/BCMREG/skills",
+                    json={"course_title": "Accounting", "text": "Ledger practice, start-up costing",
+                          "cos": ["Apply ledger rules", "Plan a venture"], "levels": ["", ""]})
+    j = r.get_json()
+    assert r.status_code == 200 and j["cos"] == ["CO2"] and j["btl"] == "BTL 3 (Applying)"
