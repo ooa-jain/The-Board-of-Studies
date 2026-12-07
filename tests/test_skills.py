@@ -32,6 +32,11 @@ def test_tag_modules_asks_haiku_with_few_tokens(app, monkeypatch):
         out = skills.tag_modules("Web Development", ["HTML and CSS " * 100, "Start-up product design"])
     assert out == [["employability"], ["entrepreneurship", "skill_development"]]
     assert seen["model"] == "claude-haiku-5-5"
+    # nothing in the settings can change it
+    app.config["SKILL_MODEL"] = "claude-opus-5-5"
+    with app.app_context():
+        skills.tag_modules("X", ["a"])
+    assert seen["model"] == "claude-haiku-5-5" and seen["output_config"] == {"effort": "low"}
     assert seen["output_config"] == {"effort": "low"}
     assert seen["max_tokens"] <= 1024
     assert "temperature" not in seen

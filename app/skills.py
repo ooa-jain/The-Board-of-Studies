@@ -23,6 +23,9 @@ SYSTEM = (
     "nothing else, like:\n1:E,S\n2:S"
 )
 MAX_CHARS = 400        # of each module's text sent
+# fixed on purpose: Claude Haiku at low effort, the cheapest — never another model
+MODEL = "claude-haiku-5-5"
+EFFORT = "low"
 
 
 def available() -> bool:
@@ -62,9 +65,9 @@ def tag_modules(course_title, modules):
     try:
         import anthropic
         reply = _client().messages.create(
-            model=current_app.config.get("SKILL_MODEL") or "claude-haiku-5-5",
+            model=MODEL,
             max_tokens=min(1024, 300 + 12 * len(modules)),
-            output_config={"effort": "low"},
+            output_config={"effort": EFFORT},
             system=SYSTEM,
             messages=[{"role": "user", "content": "\n".join(lines)}],
         )

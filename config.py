@@ -52,8 +52,8 @@ class Config:
     # Skill tags on Course Revision modules (the test department): Claude
     # Haiku, one short call a course. The key lives only in the server's
     # environment (.env); no key = the "Check skills (AI)" button is off.
+    # The model is fixed in app/skills.py (Claude Haiku, low effort).
     ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
-    SKILL_MODEL = os.getenv("SKILL_MODEL", "claude-haiku-5-5")
 
     # Email connector. The server and its password live only in .env; the
     # admin chooses who receives updates on the Connectors page.
