@@ -381,6 +381,20 @@ def _programmes_sheet(wb, rep):
             r += 1
         # Annexure I
         r += 1
+        if ctx.get("dse_basket"):
+            # AICTE (B.Tech …): the DSE basket of tracks and sub-tracks
+            ws.cell(row=r, column=1, value="DSE Basket — Tracks and Sub-tracks · Annexure I").font = \
+                Font(bold=True, size=11, color=NAVY)
+            r += 1
+            _put(ws, r, ["Course code", "Course title", "Track", "Sem", "Sub-track", "Type", "Option", "Credits"],
+                 bold=True, fill=GREEN)
+            r += 1
+            for m in ctx["dse_basket"]:
+                _put(ws, r, [m.get("course_code"), m.get("course_title"), m.get("elective_track"),
+                             m.get("semester"), m.get("elective_subtrack"), m.get("course_kind"),
+                             m.get("elective_option"), m.get("credits")])
+                r += 1
+            r += 1
         ws.cell(row=r, column=1, value="Minor / Honours — Annexure I").font = Font(bold=True, size=11, color=NAVY)
         r += 1
         if ctx["minors"]:
@@ -528,6 +542,13 @@ def _word_programmes(doc, rep):
             _word_table(doc, ("Course code", "Course title", "Course category", "Credits"), rows)
         else:
             doc.add_paragraph().add_run("Not entered yet.").italic = True
+        if ctx.get("dse_basket"):
+            doc.add_heading("DSE Basket — Tracks and Sub-tracks · Annexure I", level=2)
+            _word_table(doc, ("Track", "Sub-track", "Type", "Sem", "Option", "Course code", "Course title",
+                              "Credits"),
+                        [(m.get("elective_track"), m.get("elective_subtrack"), m.get("course_kind"),
+                          m.get("semester"), m.get("elective_option"), m.get("course_code"),
+                          m.get("course_title"), m.get("credits")) for m in ctx["dse_basket"]])
         doc.add_heading("Minor / Honours — Annexure I", level=2)
         if ctx["minors"]:
             _word_table(doc, ("Minor stream", "Sem", "Course code", "Course title", "Credits"),

@@ -421,6 +421,9 @@
   function renderBuckets(section, host) {
     const [bsec, bname] = section.buckets_from.split(".");
     const BF = section.bucket_field;
+    // what each list is: a Minor, or (AICTE) a DSE Track
+    const WORD = section.bucket_label || "Minor";
+    const word = WORD.toLowerCase();
     const cols = section.columns.filter(c => c.name !== BF);
     const names = () => {
       const v = (state[bsec] || {})[bname];
@@ -443,7 +446,7 @@
       const t = el("table", "rt");
       const htr = el("tr");
       htr.appendChild(el("th", null, "#"));
-      if (opts.pick) htr.appendChild(el("th", null, "Minor *"));
+      if (opts.pick) htr.appendChild(el("th", null, WORD + " *"));
       cols.forEach(c => {
         const th = el("th", null, (c.short || c.label) + (c.required ? " *" : ""));
         if (c.type === "integer") th.className = "num-col";
@@ -460,7 +463,7 @@
         tr.dataset.row = all.indexOf(row);
         tr.appendChild(el("td", "rt-idx", String(n + 1)));
         if (opts.pick) {
-          const c = { name: BF, label: "Minor", type: "select", required: true, options: names() };
+          const c = { name: BF, label: WORD, type: "select", required: true, options: names() };
           const td = el("td");
           const holder = el("div");
           holder.dataset.field = BF;
@@ -506,14 +509,15 @@
       const all = rows(section.key);
       const ns = names();
       if (!ns.length) {
-        box.appendChild(el("p", "bk-empty",
-          "Name the minors under Programme details › Minors (above) — each one gets its list of courses here."));
+        box.appendChild(el("p", "bk-empty", WORD === "Minor"
+          ? "Name the minors under Programme details › Minors (above) — each one gets its list of courses here."
+          : `Name the ${word}s under Programme details (above) — each one gets its list of courses here.`));
       }
       ns.forEach(n => {
         const list = all.filter(r => r && String(r[BF] || "").trim() === n);
         const card = el("div", "bk-card");
         const head = el("div", "bk-head");
-        head.appendChild(el("span", "bk-tag", "Minor"));
+        head.appendChild(el("span", "bk-tag", WORD));
         head.appendChild(el("strong", null, n));
         const cnt = el("span", "bk-count");
         head.appendChild(cnt);
@@ -548,8 +552,8 @@
       if (loose.length) {
         const card = el("div", "bk-card bk-loose");
         const head = el("div", "bk-head");
-        head.appendChild(el("strong", null, "Not under any minor"));
-        head.appendChild(el("span", "bk-count", "Choose the minor for each, or remove it."));
+        head.appendChild(el("strong", null, `Not under any ${word}`));
+        head.appendChild(el("span", "bk-count", `Choose the ${word} for each, or remove it.`));
         card.appendChild(head);
         card.appendChild(table(loose, { pick: true }));
         box.appendChild(card);
@@ -2126,7 +2130,7 @@
   }
 
   function renderTable(section, host) {
-    if (section.buckets_from && !FLOW) return renderBuckets(section, host);
+    if (section.buckets_from && (!FLOW || section.buckets_in_flow)) return renderBuckets(section, host);
     // Programme Information takes its rows from Department Information:
     // no adding or removing here, and code and name are not retyped.
     const synced = !!(section.synced_from && CTX.synced);

@@ -286,6 +286,7 @@ def programme_context(db, dept, year, programme_code, links):
             "profile": profile,
             "semesters": sorted(semesters.items(), key=lambda kv: str(kv[0])),
             "minors": cur.get("minors") or [],
+            "dse_basket": [m for m in (cur.get("dse_basket") or []) if isinstance(m, dict)],
             "syllabus": ((stored.get("prog_syllabus") or {}).get("data") or {}).get("courses") or [],
             "revision": ((stored.get("prog_revision") or {}).get("data") or {}).get("courses") or []}
 

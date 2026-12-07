@@ -617,6 +617,43 @@ def _minors_table(doc, minors, width, order=()):
     _widths(t, [width * 0.08] + [each * 0.36, each * 0.64] * k)
 
 
+KIND_ORDER = {"Track core": 0, "Track elective": 1}
+
+
+def _dse_basket_table(doc, rows, width, order=()):
+    """Annexure I of an AICTE programme (B.Tech …): the DSE basket — for each
+    Track, its Sub-tracks' track core and track elective courses."""
+    names = [str(x).strip() for x in order if str(x or "").strip()]
+    for r in rows:
+        n = str(r.get("elective_track") or "").strip() or "Track"
+        if n not in names:
+            names.append(n)
+    heads = ("Sub-track", "Type", "Semester", "Option", "Course Code", "Course Title", "Credits")
+    t = doc.add_table(rows=0, cols=len(heads))
+    _borders(t)
+    t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    _band(t, "Annexure – I – DSE Basket: Tracks and Sub-tracks", GREEN, size=10)
+    hr = t.add_row().cells
+    for i, h in enumerate(heads):
+        _write(hr[i], h, bold=True, size=8.5, align=WD_ALIGN_PARAGRAPH.CENTER)
+        _shade(hr[i], GREEN)
+    for n in names:
+        mine = [r for r in rows if (str(r.get("elective_track") or "").strip() or "Track") == n]
+        if not mine:
+            continue
+        _band(t, n.upper(), NAVY, color="FFFFFF")
+        mine.sort(key=lambda r: (str(r.get("elective_subtrack") or ""), KIND_ORDER.get(r.get("course_kind"), 9),
+                                 _num(r.get("semester")) or 0, str(r.get("elective_option") or "")))
+        for r in mine:
+            c = t.add_row().cells
+            vals = (r.get("elective_subtrack"), r.get("course_kind"), _fmt(r.get("semester")),
+                    r.get("elective_option"), r.get("course_code"), r.get("course_title"), _fmt(r.get("credits")))
+            for i, v in enumerate(vals):
+                _write(c[i], "" if v is None else str(v), size=8.5,
+                       align=WD_ALIGN_PARAGRAPH.CENTER if i in (2, 3, 6) else None)
+    _widths(t, [width * w for w in (0.18, 0.12, 0.08, 0.07, 0.13, 0.34, 0.08)])
+
+
 def _pg_semester_tables(doc, rows, width):
     """One table a semester: Course Code, Course Title, Category, Credits and
     the marks — as the PG Course Matrix lays them out."""
@@ -704,6 +741,11 @@ def curriculum_docx(db, dept_code, year, programme_code):
     if minors:
         _page_break(doc)
         _minors_table(doc, minors, width, (cur.get("details") or {}).get("minor_streams") or ())
+    basket = [m for m in (cur.get("dse_basket") or []) if isinstance(m, dict)]
+    if basket:
+        # AICTE (B.Tech …): the DSE basket of tracks and sub-tracks in place of minors
+        _page_break(doc)
+        _dse_basket_table(doc, basket, width, (cur.get("details") or {}).get("dse_tracks") or ())
     doc.core_properties.title = _title(f"{name} — Curriculum {batch}".strip())
     return _save(doc)
 
