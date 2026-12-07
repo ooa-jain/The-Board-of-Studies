@@ -224,6 +224,8 @@
     syllabi: {{ syllabi|tojson }},
     revision_url: {{ (revision_url or '')|tojson }},
     revision_year: {{ (revision_year or '')|tojson }},
+    // Course Revision (the test department): each module's skill tags, and Claude Haiku's check
+    skills: {{ (skill_tags or None)|tojson }},
     // a syllabus: the programme's POs and PSOs (its mapping's columns, each with its
     // description) and where they are added, its Objective (each course's Course
     // Objectives starts from it) and the verbs that suggest each CO's Bloom's level

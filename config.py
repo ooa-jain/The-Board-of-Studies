@@ -49,6 +49,12 @@ class Config:
     # shown under each summary: "by Gemini"
     AI_NAME = os.getenv("AI_NAME") or ("Grok" if "x.ai" in AI_API_URL else "AI")
 
+    # Skill tags on Course Revision modules (the test department): Claude
+    # Haiku, one short call a course. The key lives only in the server's
+    # environment (.env); no key = the "Check skills (AI)" button is off.
+    ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
+    SKILL_MODEL = os.getenv("SKILL_MODEL", "claude-haiku-5-5")
+
     # Email connector. The server and its password live only in .env; the
     # admin chooses who receives updates on the Connectors page.
     SMTP_HOST = os.getenv("SMTP_HOST", "")

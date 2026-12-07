@@ -14,7 +14,7 @@ from . import ugc_rules as U
 from .auth import acting, department_required, page_user, safe_next
 from .db import audit, get_db, now, rules_doc, settings, to_ist
 from .db import settings as app_settings_doc
-from .schema import BLOOM_VERB_LEVEL, STAGE_BY_KEY, STAGE_KEYS, course_category
+from .schema import BLOOM_VERB_LEVEL, SKILL_TAGS_FOR, STAGE_BY_KEY, STAGE_KEYS, course_category
 from . import people
 from .notify import describe_changes
 from .notify import record as notify_record
@@ -634,6 +634,14 @@ def stage(stage_key, programme_code=None):
                     course_map[code.upper()] = {"semester": r.get("semester"),
                                                 "group": course_category(r.get("nep_category")),
                                                 "title": title}
+        # the DSE basket's courses (the test department): grouped by track
+        from .workflow import basket_courses
+        for r, label in basket_courses(cur):
+            for code, title in course_options(r.get("course_code"), r.get("course_title")):
+                if code.upper() not in course_map:
+                    course_map[code.upper()] = {"semester": r.get("semester"),
+                                                "group": "DSE basket · " + label.split(" › ")[0],
+                                                "title": title, "track": label}
         # back to where the course link was clicked: the programme structure,
         # or an earlier batch's curriculum (its course list)
         came = request.args.get("from") or ""
@@ -710,7 +718,7 @@ def stage(stage_key, programme_code=None):
     from .schema import flow_rows, flow_stage, has_tracks, is_flow
     flow = stage_key == "prog_curriculum" and is_flow(dept) and page_stage.get("level") != "PG"
     if flow:
-        page_stage = flow_stage(page_stage, tracks=has_tracks(dept))
+        page_stage = flow_stage(page_stage)
         calc = {**calc, "flow": True, "track": None, "required_total": None}
         credit_matrix = None
     elif stage_def.get("existing_batch") and is_flow(dept) and page_stage.get("level") != "PG":
@@ -718,6 +726,12 @@ def stage(stage_key, programme_code=None):
         from .schema import is_pg, without_minors
         if not is_pg(deg):
             page_stage = without_minors(page_stage)
+    # the DSE basket of tracks (the test department, as the Office sets it up)
+    if stage_key == "prog_curriculum" and has_tracks(dept) and page_stage.get("level") != "PG":
+        from .schema import track_tree, with_dse_basket
+        page_stage = with_dse_basket(page_stage, keep_minors=not flow)
+        if isinstance(data, dict) and isinstance(data.get("details"), dict):
+            data["details"]["dse_tracks"] = track_tree(data["details"].get("dse_tracks"))
     if stage_key == "prog_curriculum":
         data = category_groups(data, deg, flow=flow)
         if flow:
@@ -758,6 +772,7 @@ def stage(stage_key, programme_code=None):
                            prog_tree=_programme_tree(sub, dept, programme),
                            all_revisions_done=_all_revisions_done(sub, dept),
                            suggest_phrases=_suggest_phrases(sub, dept),
+                           skill_tags=_skill_tags(dept, stage_key, programme),
                            board=board, groups=grouped_board(board))
 
 
@@ -1041,6 +1056,45 @@ def _tell(dept, event, stage_key=None, programme=None, **kw):
                       actor=_me()["username"], person=(p or {}).get("name", ""), **kw)
     except Exception:
         current_app.logger.exception("Could not record an update")
+
+
+def _skill_tags(dept, stage_key, programme):
+    """Course Revision's skill tags, for the test department: on or off, and
+    where Claude Haiku's check is (only when the Office has set its key)."""
+    if stage_key != "prog_revision" or not programme or dept.get("dept_code") not in SKILL_TAGS_FOR:
+        return None
+    from . import skills
+    return {"ai": url_for("dept.api_skills", programme_code=programme["programme_code"])
+            if skills.available() else ""}
+
+
+@bp.post("/api/prog_revision/<programme_code>/skills")
+@department_required
+def api_skills(programme_code):
+    """Course Revision (the test department): Claude Haiku's skill tags for
+    one course's revised modules. Body: {"course_title", "modules": [text …]};
+    reply: {"ok", "tags": [[tag …] a module]}. Ten checks in 15 minutes."""
+    from . import skills, throttle
+    dept = _dept()
+    if dept.get("dept_code") not in SKILL_TAGS_FOR:
+        return jsonify({"ok": False, "error": "Not available for this department."}), 403
+    dept_, sub, programme, bad = _guard("prog_revision", programme_code, light=True)
+    if bad:
+        return bad
+    body = request.get_json(silent=True) or {}
+    modules = [str(m or "") for m in (body.get("modules") or [])][:20]
+    if not any(m.strip() for m in modules):
+        return jsonify({"ok": False, "error": "Write the revised modules first."}), 400
+    if not skills.available():
+        return jsonify({"ok": False, "error": "The AI check is unavailable: the Office has not set it up yet."}), 503
+    who, address = dept["dept_code"], request.remote_addr or ""
+    if throttle.blocked("skills", who, address):
+        return jsonify({"ok": False, "error": "Too many AI checks just now — try again in a few minutes."}), 429
+    throttle.failed("skills", who, address)          # counts each check
+    tags = skills.tag_modules(body.get("course_title"), modules)
+    if tags is None:
+        return jsonify({"ok": False, "error": "The AI check is unavailable just now. Set the tags by hand."}), 503
+    return jsonify({"ok": True, "tags": tags})
 
 
 @bp.post("/api/<stage_key>/sample")

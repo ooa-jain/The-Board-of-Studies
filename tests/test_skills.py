@@ -1,0 +1,114 @@
+"""Skill tags on Course Revision modules (the test department): Claude Haiku
+suggests Employability / Entrepreneurship / Skill Development for each
+revised module; the department can change them; the Word revision shows them."""
+
+from types import SimpleNamespace
+
+from test_workflow import login, make_department
+
+
+def test_parse_reads_one_line_a_module():
+    from app.skills import parse
+    assert parse("1:E,S\n2: N\n3 - s, e, n\nnoise\n9:E", 3) == [
+        ["employability", "skill_development"], ["entrepreneurship"],
+        ["employability", "entrepreneurship", "skill_development"]]
+    assert parse("", 2) == [[], []]
+
+
+def _fake_client(text, seen):
+    def create(**kw):
+        seen.update(kw)
+        return SimpleNamespace(content=[SimpleNamespace(type="thinking", thinking=""),
+                                        SimpleNamespace(type="text", text=text)])
+    return SimpleNamespace(messages=SimpleNamespace(create=create))
+
+
+def test_tag_modules_asks_haiku_with_few_tokens(app, monkeypatch):
+    from app import skills
+    seen = {}
+    monkeypatch.setattr(skills, "_client", lambda: _fake_client("1:E\n2:N,S", seen))
+    app.config["ANTHROPIC_API_KEY"] = "test-key"
+    with app.app_context():
+        out = skills.tag_modules("Web Development", ["HTML and CSS " * 100, "Start-up product design"])
+    assert out == [["employability"], ["entrepreneurship", "skill_development"]]
+    assert seen["model"] == "claude-haiku-5-5"
+    assert seen["output_config"] == {"effort": "low"}
+    assert seen["max_tokens"] <= 1024
+    assert "temperature" not in seen
+    # each module's text is cut short
+    assert len(seen["messages"][0]["content"]) < 1000
+
+
+def test_no_key_means_no_check(app):
+    from app import skills
+    app.config["ANTHROPIC_API_KEY"] = ""
+    with app.app_context():
+        assert skills.tag_modules("X", ["a"]) is None
+
+
+def _revision_dept(app, code="TEST"):
+    from app.db import get_db
+    u, p = make_department(app, code, "Department of Commerce", "Office of Academic Affairs")
+    with app.app_context():
+        get_db().departments.update_one({"dept_code": code}, {"$set": {"test_mode": "flow", "credit_rules": "flow"}})
+    return u, p
+
+
+def test_the_route_tags_the_modules(app, client, monkeypatch):
+    from app import skills
+    monkeypatch.setattr(skills, "_client", lambda: _fake_client("1:S\n2:E,N", {}))
+    app.config["ANTHROPIC_API_KEY"] = "test-key"
+    login(client, *_revision_dept(app))
+    page = client.get("/department/stage/prog_revision/BCMREG").get_data(as_text=True)
+    assert "/department/api/prog_revision/BCMREG/skills" in page
+    r = client.post("/department/api/prog_revision/BCMREG/skills",
+                    json={"course_title": "Accounting", "modules": ["Ledgers", "Start-ups"]})
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["tags"] == [["skill_development"], ["employability", "entrepreneurship"]]
+    # nothing written: a clear answer, and no call
+    r = client.post("/department/api/prog_revision/BCMREG/skills", json={"modules": [" "]})
+    assert r.status_code == 400
+
+
+def test_the_route_without_a_key(app, client):
+    app.config["ANTHROPIC_API_KEY"] = ""
+    login(client, *_revision_dept(app))
+    page = client.get("/department/stage/prog_revision/BCMREG").get_data(as_text=True)
+    assert '"ai": ""' in page                    # chips, but no AI button
+    r = client.post("/department/api/prog_revision/BCMREG/skills", json={"modules": ["Ledgers"]})
+    assert r.status_code == 503 and "unavailable" in r.get_json()["error"]
+
+
+def test_other_departments_get_no_skill_tags(app, client):
+    app.config["ANTHROPIC_API_KEY"] = "test-key"
+    login(client, *_revision_dept(app, "COM"))
+    page = client.get("/department/stage/prog_revision/BCMREG").get_data(as_text=True)
+    assert "skills: null" in page
+    r = client.post("/department/api/prog_revision/BCMREG/skills", json={"modules": ["Ledgers"]})
+    assert r.status_code == 403
+
+
+def test_tags_are_kept_and_coloured_in_the_word_revision(app, client):
+    import io
+    from docx import Document
+    from docx.enum.text import WD_COLOR_INDEX
+    from app.db import get_db
+    from app.docgen import revision_docx
+    login(client, *_revision_dept(app))
+    body = {"courses": [{"course_code": "C1", "course_title": "Accounting", "semester": 1, "modules": [
+        {"previous": "Old", "revised": "Ledgers and journals", "pct": 40, "pct_manual": True,
+         "skills": ["employability", "skill_development"]},
+        {"previous": "", "revised": "Start-up finance", "pct": 100, "pct_manual": True,
+         "skills": ["entrepreneurship"]}]}]}
+    assert client.post("/department/api/prog_revision/BCMREG/save", json=body).get_json()["ok"]
+    with app.app_context():
+        sub = get_db().submissions.find_one({"dept_code": "TEST"})
+        mods = sub["programmes"]["BCMREG"]["prog_revision"]["data"]["courses"][0]["modules"]
+        assert mods[0]["skills"] == ["employability", "skill_development"]
+        out = revision_docx(get_db(), "TEST", app.config["ACADEMIC_YEAR"], "BCMREG")
+    doc = Document(io.BytesIO(out.getvalue()))
+    runs = [r for t in doc.tables for row in t.rows for c in row.cells for p in c.paragraphs for r in p.runs]
+    marks = {r.text.strip(): r.font.highlight_color for r in runs if r.font.highlight_color}
+    assert marks.get("Employability") == WD_COLOR_INDEX.BLUE
+    assert marks.get("Entrepreneurship") == WD_COLOR_INDEX.YELLOW
+    assert marks.get("Skill Development") == WD_COLOR_INDEX.BRIGHT_GREEN

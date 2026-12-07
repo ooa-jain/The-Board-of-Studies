@@ -922,6 +922,32 @@ def course_fill_source(submission, programme_code):
             if year:
                 row["year_latest"] = year
             out.append(row)
+    # the test department's DSE basket: each sub-track's courses, labelled with it
+    for r, label in basket_courses(data):
+        for code, title in course_options(r.get("course_code"), r.get("course_title")):
+            if code.upper() in seen:
+                continue
+            seen.add(code.upper())
+            row = {"course_code": code, "course_title": title, "track": label, **course_info(r)}
+            if year:
+                row["year_latest"] = year
+            out.append(row)
+    return out
+
+
+def basket_courses(curriculum):
+    """The DSE basket's coded courses, under a track switched on and one of
+    its sub-tracks, each with its label "Professional › Full-Stack". Only
+    the test department's curriculum has a basket."""
+    from .schema import track_tree
+    tree = track_tree(((curriculum or {}).get("details") or {}).get("dse_tracks"))
+    out = []
+    for r in (curriculum or {}).get("dse_basket") or []:
+        if not isinstance(r, dict) or not str(r.get("course_code") or "").strip():
+            continue
+        t, sub = str(r.get("elective_track") or "").strip(), str(r.get("elective_subtrack") or "").strip()
+        if t in tree and sub in tree[t]:
+            out.append((r, f"{t} › {sub}"))
     return out
 
 
@@ -1132,6 +1158,8 @@ def revision_fill_source(submission, programme_code):
             continue
         row = {"course_code": code, "course_title": c.get("course_title", "")}
         b = base.get(code.upper()) or {}
+        if b.get("track"):
+            row["track"] = b["track"]
         for k in ("semester", "year_latest"):
             if (c.get(k) or b.get(k)) not in (None, ""):
                 row[k] = c.get(k) or b.get(k)

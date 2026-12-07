@@ -140,6 +140,20 @@ def validate_field(fdef, value, section_key=None, row=None):
             out.append(err(f"{label}: add at least one.", **where))
         return out
 
+    if ftype == "track_tree":
+        # the DSE basket: the tracks switched on, each with its sub-tracks named once
+        tree = value if isinstance(value, dict) else {}
+        for track, subs in tree.items():
+            names = [str(x or "").strip() for x in (subs if isinstance(subs, list) else [])]
+            seen = set()
+            for n in names:
+                if n and n.lower() in seen:
+                    out.append(err(f"{track} track: the sub-track “{n}” is listed twice.", **where))
+                seen.add(n.lower())
+            if not any(names):
+                out.append(warn(f"{track} track is switched on: name at least one sub-track.", **where))
+        return out
+
     if ftype == "outcome_list":
         # a programme's POs (or PSOs): each one described, PO1 at least
         prefix = fdef.get("prefix") or ""
@@ -829,6 +843,34 @@ def r_batch_has_courses(data, ctx, sk):
     return []
 
 
+def r_dse_basket_matches_structure(data, ctx, sk):
+    """Each DSE basket course stands for a Track course of the programme
+    structure in its semester, and carries the same L-T-P-E and credits."""
+    from .schema import track_slots
+    structure = _rows(data, "semester_structure")
+    out = []
+    for i, r in enumerate(_rows(data, sk)):
+        if not r.get("semester") or not r.get("course_kind"):
+            continue
+        name = r.get("course_title") or r.get("course_code") or f"row {i + 1}"
+        slots = track_slots(structure, r.get("semester"), r.get("course_kind"))
+        if not slots:
+            out.append(warn(f"DSE basket: “{name}” is a {str(r['course_kind']).lower()} course of semester "
+                            f"{r['semester']}, but the programme structure has no Track "
+                            f"{'elective' if r['course_kind'] == 'Track elective' else 'core'} course in "
+                            f"that semester.", section=sk, row=i, field="semester"))
+            continue
+        slot = slots[0]
+        mine = tuple(_num(r.get(k)) for k in ("l", "t", "p", "e", "credits"))
+        want = tuple(_num(slot.get(k)) for k in ("l", "t", "p", "e", "credits"))
+        if None not in want and mine != want:
+            fmt = lambda v: "-".join("?" if x is None else f"{x:g}" for x in v[:4]) + \
+                f", {'?' if v[4] is None else f'{v[4]:g}'} credits"
+            out.append(warn(f"DSE basket: “{name}” should match “{slot.get('course_title')}” in the programme "
+                            f"structure — {fmt(want)}; it has {fmt(mine)}.", section=sk, row=i, field="credits"))
+    return out
+
+
 RULES = {name[2:]: fn for name, fn in list(globals().items())
          if name.startswith("r_") and callable(fn)}
 
@@ -855,11 +897,15 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
     flow = bool(ctx.get("flow")) and stage_key == "prog_curriculum"
     if flow:
         from .schema import flow_stage
-        stage = flow_stage(stage, tracks=bool(ctx.get("tracks")))
+        stage = flow_stage(stage)
     elif ctx.get("flow") and stage.get("existing_batch"):
         # an earlier batch of a No UGC department: no minors either
         from .schema import without_minors
         stage = without_minors(stage)
+    if ctx.get("tracks") and stage_key == "prog_curriculum":
+        # the DSE basket of tracks (the test department)
+        from .schema import with_dse_basket
+        stage = with_dse_basket(stage, keep_minors=not flow)
     # an upload box the Office has made not mandatory
     from .keyword_match import relax
     stage = relax(stage)
@@ -931,11 +977,11 @@ def build_context(submission: dict, programme: dict | None = None, rules_doc: di
             from .db import get_db
             from .schema import is_flow, is_pg
             dept = get_db().departments.find_one({"dept_code": submission.get("dept_code")},
-                                                 {"credit_rules": 1, "school": 1, "faculty": 1, "dept_code": 1}) \
+                                                 {"credit_rules": 1, "school": 1, "faculty": 1, "dept_code": 1, "test_mode": 1}) \
                 if submission.get("dept_code") else None
             ctx["flow"] = is_flow(dept) and not is_pg(deg)
             from .schema import has_tracks
-            ctx["tracks"] = ctx["flow"] and has_tracks(dept)
+            ctx["tracks"] = has_tracks(dept) and not is_pg(deg)
         except Exception:
             ctx["flow"] = False
         ctx["track"] = U.get_track(deg)

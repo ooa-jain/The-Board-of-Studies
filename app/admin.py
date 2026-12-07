@@ -520,6 +520,9 @@ def departments():
     campuses = [c for c in current_app.config["CAMPUSES"] if not place or c in in_place]
     return render_template("admin/departments.html", departments=depts,
                            test_dept=db.departments.find_one({"dept_code": TEST_CODE}),
+                           test_choices=list(db.departments.find(
+                               {"dept_code": {"$ne": TEST_CODE}, "active": {"$ne": False}},
+                               {"dept_code": 1, "dept_name": 1, "campus": 1}).sort([("dept_name", 1), ("campus", 1)])),
                            schools=sorted(x for x in db.departments.distinct("school") if x),
                            campuses=campuses,
                            places=current_app.config["PLACES"],
@@ -835,37 +838,80 @@ TEST_CODE = "TEST"
 TEST_USERNAME = "BNG_ooa_test"
 
 
+TEST_MODES = ("ugc", "ugc_tracks", "flow")
+TEST_DEFAULT_COPY = "CSE-JGC"
+
+
 def _btech_programmes():
     from .workflow import workbook_programmes
     return workbook_programmes({"dept_name": "Department of Computer Science and Engineering",
                                 "campus": "Jain Global Campus"})
 
 
+def copy_test_department(db, copy_of, mode):
+    """The test department takes on a real department's programmes (its own
+    list, as the Office keeps it) and school, and the chosen mode:
+    ugc (Minors), ugc_tracks (Minors and the DSE basket) or flow (No UGC,
+    DSE basket only). Nothing of the real department changes."""
+    from .workflow import master_programmes
+    src = db.departments.find_one({"dept_code": copy_of}) if copy_of != TEST_CODE else None
+    mode = mode if mode in TEST_MODES else "flow"
+    upd = {"test_mode": mode, "credit_rules": "flow" if mode == "flow" else "ugc", "updated_at": now()}
+    if src:
+        upd.update({"test_copy_of": src["dept_code"],
+                    "school": src.get("school", ""), "faculty": src.get("faculty", ""),
+                    "place": src.get("place", ""), "campus": src.get("campus", "")})
+        # its programmes; a department with none listed leaves the test login's own list as it is
+        progs = master_programmes(src)
+        if progs:
+            upd["programmes_master"] = progs
+    db.departments.update_one({"dept_code": TEST_CODE}, {"$set": upd})
+
+
 def prepare_test_department(db):
-    """The test department tries No UGC (AICTE): on No UGC, with the B.Tech
-    programmes of Computer Science and Engineering added to its list. Runs at
-    start-up; does nothing once done or when there is no test department."""
+    """Start-up: a test department nobody has set up yet copies Computer
+    Science and Engineering (Jain Global Campus) on No UGC, to try the DSE
+    tracks. Once the Office chooses (Departments › Test login), its choice stays."""
     dept = db.departments.find_one({"dept_code": TEST_CODE})
-    if not dept:
+    if not dept or dept.get("test_mode"):
         return
+    if db.departments.find_one({"dept_code": TEST_DEFAULT_COPY}):
+        copy_test_department(db, TEST_DEFAULT_COPY, "flow")
+        return
+    # no such department (a fresh database): the B.Tech list from the workbook
     have = {r.get("programme_code") for r in dept.get("programmes_master") or [] if isinstance(r, dict)}
     add = [r for r in _btech_programmes() if r.get("programme_code") not in have]
-    change = {} if dept.get("credit_rules") == "flow" else {"credit_rules": "flow"}
-    if not add and not change:
-        return
-    upd = {"$set": {**change, "updated_at": now()}}
+    upd = {"$set": {"credit_rules": "flow", "test_mode": "flow", "updated_at": now()}}
     if add:
         upd["$push"] = {"programmes_master": {"$each": add}}
     db.departments.update_one({"_id": dept["_id"]}, upd)
 
 
+@bp.post("/test-settings")
+@admin_required
+def test_settings():
+    """Departments › Test login: which department the test login copies, and its mode."""
+    db = get_db()
+    if not db.departments.find_one({"dept_code": TEST_CODE}):
+        flash("Create the test login first.", "error")
+        return redirect(url_for("admin.departments"))
+    copy_of = (request.form.get("copy_of") or "").strip()
+    mode = (request.form.get("mode") or "").strip()
+    if not db.departments.find_one({"dept_code": copy_of}) or copy_of == TEST_CODE or mode not in TEST_MODES:
+        flash("Choose a department and a mode.", "error")
+        return redirect(url_for("admin.departments"))
+    copy_test_department(db, copy_of, mode)
+    audit(_actor(), "test_login.settings", TEST_CODE, detail={"copy_of": copy_of, "mode": mode})
+    flash(f"The test login now copies {copy_of}, mode: {mode}. Sign in again to see it.", "success")
+    return redirect(url_for("admin.departments"))
+
+
 @bp.post("/test-login")
 @admin_required
 def test_login_create():
-    """Make the test department and its login (BNG_ooa_test), with the
-    programmes of Computer Science and IT and the B.Tech programmes of
-    Computer Science and Engineering to try every stage on. It is on No UGC
-    (AICTE): no Minors, and courses grouped by Track and Sub-track."""
+    """Make the test department and its login (BNG_ooa_test). It starts as a
+    copy of Computer Science and Engineering on No UGC (DSE tracks); the
+    Office changes which department it copies, and its mode, on the same page."""
     from .workflow import workbook_programmes
     db = get_db()
     dept = db.departments.find_one({"dept_code": TEST_CODE})
@@ -883,6 +929,7 @@ def test_login_create():
             "active": True, "test": True, "username": TEST_USERNAME, "programmes_master": programmes,
             "credit_rules": "flow",
             "created_at": now(), "updated_at": now()})
+        prepare_test_department(db)
         dept = db.departments.find_one({"dept_code": TEST_CODE})
     username, password = issue_department_login(db, dept, actor=_actor())
     audit(_actor(), "test_login.created", TEST_CODE)

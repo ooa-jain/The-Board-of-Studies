@@ -1346,62 +1346,162 @@ FLOW_LABELS = {**CATEGORY_LABELS,
                "Research Project / Dissertation": "Dissertation / Project"}
 
 
-# AICTE programmes (B.Tech …) have no Minor: their electives (DSE / PEC) sit
-# in a DSE basket — a Track (Professional, Research, Entrepreneurship,
-# Solopreneurship), a Sub-track under it (Full-Stack Developer, Data
-# Engineering …), and for each its track core and elective courses, as the
-# B.Tech CSE Course Matrix (sheet 3, Track Based Courses) lays them out.
-# For now only the test department sees this (TRACKS_FOR).
+# The DSE basket (AICTE programmes, B.Tech …): a programme's electives (DSE /
+# PEC) sit under three Tracks — Professional, Entrepreneurship and Research —
+# each with Sub-tracks (Full-Stack Developer, Data Engineering …), and each
+# sub-track with its track core and track elective courses, as the B.Tech
+# CSE Course Matrix (sheet 3, Track Based Courses) lays them out.
+# For now only the test department sees it, as the Office sets it up
+# (Departments › Test login): "ugc_tracks" keeps the Minors and adds the
+# basket; "flow" (No UGC) has the basket in place of the Minors.
 TRACKS_FOR = ("TEST",)
+TRACK_MODES = ("ugc_tracks", "flow")
+DSE_TRACKS = ["Professional", "Entrepreneurship", "Research"]
 DSE_TRACKS_FIELD = {
-    "name": "dse_tracks", "label": "DSE basket — Tracks", "type": "name_list", "wide": True,
-    "item": "track", "max_items": 12,
-    # renaming or removing a track carries over to its courses
-    "renames": {"section": "dse_basket", "field": "elective_track"},
-    "placeholder": "For example: Professional Track",
-    "help": "Each track a student can choose from Semester 5 — Professional, Research, Entrepreneurship, "
-            "Solopreneurship … Each one gets its own list of courses in the DSE basket (Annexure I) below.",
+    "name": "dse_tracks", "label": "DSE basket — Tracks and Sub-tracks", "type": "track_tree", "wide": True,
+    "tracks": DSE_TRACKS, "max_items": 15,
+    # renaming or removing a sub-track carries over to its courses
+    "renames": {"section": "dse_basket", "field": "elective_track", "sub": "elective_subtrack"},
+    "placeholder": "For example: Full-Stack Developer",
+    "help": "Switch on each track the programme offers from Semester 5, then name its sub-tracks — "
+            "Full-Stack Developer, Data Engineering … under Professional; the research or venture areas "
+            "under the others. Each sub-track gets its own list of courses in the DSE basket below.",
 }
 DSE_BASKET = {
     "key": "dse_basket",
     "title": "DSE Basket — Tracks and Sub-tracks · Annexure I",
-    "help": "One list for each track named under Programme details › DSE basket — Tracks: under it, each "
-            "sub-track's track core courses and its track elective options, semester by semester.",
-    "buckets_from": "details.dse_tracks", "bucket_field": "elective_track",
+    "help": "Under each track, each sub-track's track core courses and its track elective options, semester "
+            "by semester. L-T-P-E and credits come from the matching Track course in the programme structure.",
+    "buckets_from": "details.dse_tracks", "bucket_field": "elective_track", "bucket_sub": "elective_subtrack",
     "bucket_label": "Track", "buckets_in_flow": True,
     "type": "table",
     "min_rows": 0,
+    "rules": ["dse_basket_matches_structure"],
     "columns": [
-        {"name": "elective_track", "label": "Track", "type": "text", "required": True,
-         "help": "One of the tracks under Programme details › DSE basket — Tracks."},
-        {"name": "elective_subtrack", "label": "Sub-track", "type": "text", "required": True, "width": "190px",
-         "placeholder": "e.g. Full-Stack Developer",
-         "help": "The sub-track within the track: Full-Stack Developer, Data Engineering, Cybersecurity & "
-                 "Ethical Hacking … for the Professional track; the research or venture area for the others."},
+        {"name": "elective_track", "label": "Track", "type": "select", "required": True, "options": DSE_TRACKS},
+        {"name": "elective_subtrack", "label": "Sub-track", "type": "text", "required": True, "width": "170px"},
         {"name": "course_kind", "label": "Type", "type": "select", "required": True, "width": "130px",
          "options": ["Track core", "Track elective"],
-         "help": "Track core: compulsory within the sub-track. Track elective: one of the options the student chooses from."},
+         "help": "Track core: compulsory within the sub-track. Track elective: one of the options the student "
+                 "chooses from."},
         {"name": "semester", "label": "Semester", "type": "integer", "required": True,
          "min": 1, "max": 8, "choices": SEMESTERS, "width": "84px"},
-        {"name": "elective_option", "label": "Option", "type": "text", "width": "70px",
+        {"name": "elective_option", "label": "Option", "type": "text", "width": "64px",
          "placeholder": "A",
          "help": "For a track elective: its option (A, B …). Blank for a track core course."},
-        {"name": "course_code", "label": "Course code", "type": "text", "width": "130px"},
+        {"name": "course_code", "label": "Course code", "type": "text", "width": "120px"},
         {"name": "course_title", "label": "Course title", "type": "text", "required": True},
+        {"name": "l", "label": "L", "type": "integer", "min": 0, "max": 12, "width": "52px"},
+        {"name": "t", "label": "T", "type": "integer", "min": 0, "max": 12, "width": "52px"},
+        {"name": "p", "label": "P", "type": "integer", "min": 0, "max": 24, "width": "52px"},
+        {"name": "e", "label": "E", "type": "integer", "min": 0, "max": 24, "width": "52px"},
         {"name": "credits", "label": "Credits", "type": "integer", "required": True,
-         "min": 0, "max": 20, "width": "76px"},
+         "min": 0, "max": 20, "width": "70px"},
     ],
 }
 
 
+# skill tags (Employability, Entrepreneurship, Skill Development) on Course Revision modules
+SKILL_TAGS_FOR = ("TEST",)
+
+
 def has_tracks(department) -> bool:
-    return (department or {}).get("dept_code") in TRACKS_FOR
+    """The DSE basket: the test department, set to UGC with tracks or No UGC."""
+    d = department or {}
+    return d.get("dept_code") in TRACKS_FOR and (d.get("test_mode") or "flow") in TRACK_MODES
 
 
-def flow_stage(stage: dict, tracks: bool = False) -> dict:
-    """A UG programme's Curriculum for a "No UGC" department. With tracks
-    (AICTE: B.Tech …), no Minors: a DSE basket of Tracks and Sub-tracks
-    (Annexure I) in their place."""
+def track_tree(value) -> dict:
+    """details.dse_tracks as {track: [sub-tracks]}, the tracks switched on only."""
+    if not isinstance(value, dict):
+        return {}
+    out = {}
+    for t in DSE_TRACKS:
+        if t in value:
+            subs = value[t] if isinstance(value[t], list) else []
+            out[t] = [str(x).strip() for x in subs if str(x or "").strip()]
+    return out
+
+
+def with_dse_basket(stage: dict, keep_minors: bool = False) -> dict:
+    """A UG Curriculum with the DSE basket: the tracks and sub-tracks in
+    Programme details, and their courses as an annexure. Without Minors
+    (No UGC), the basket takes their place, and no wording speaks of a Minor."""
+    import copy
+    if not stage or stage.get("key") != "prog_curriculum" or stage.get("level") == "PG":
+        return stage
+    s = copy.deepcopy(stage)
+    s["tracks"] = True
+    if not keep_minors:
+        s["sections"] = [sec for sec in s["sections"] if sec["key"] != "minors"]
+    for sec in s["sections"]:
+        if sec["key"] == "details":
+            fs = sec["fields"]
+            at = next((i for i, f in enumerate(fs) if f["name"] == "minor_streams"), None)
+            if at is None:
+                fs.insert(next((i for i, f in enumerate(fs) if f["name"] == "batch"), len(fs)),
+                          copy.deepcopy(DSE_TRACKS_FIELD))
+            elif keep_minors:
+                fs.insert(at + 1, copy.deepcopy(DSE_TRACKS_FIELD))
+            else:
+                fs[at:at + 1] = [copy.deepcopy(DSE_TRACKS_FIELD)]
+            if sec.get("help") and not keep_minors:
+                sec["help"] = sec["help"].replace("the minors on offer", "the DSE tracks on offer") \
+                                         .replace("minors", "DSE tracks")
+        if keep_minors:
+            continue
+        for f in sec.get("fields") or []:    # the wording: no Minor either
+            for k in ("prefill_text", "placeholder", "help"):
+                if isinstance(f.get(k), str):
+                    f[k] = f[k].replace(", with the applicable Minor,", "") \
+                               .replace(" — minors as per Annexure I", " — DSE tracks as per Annexure I")
+            if f.get("name") == "course_specialisation":
+                f["derive_from"] = ["details.programme_name", "details.specialisation"]
+    keys = [sec["key"] for sec in s["sections"]]
+    at = keys.index("minors") + 1 if "minors" in keys else \
+        (keys.index("curriculum_file") if "curriculum_file" in keys else len(keys))
+    basket = copy.deepcopy(DSE_BASKET)
+    if keep_minors:
+        basket["title"] = "DSE Basket — Tracks and Sub-tracks · Annexure II"
+    s["sections"].insert(at, basket)
+    return s
+
+
+def _num_or_none(v):
+    try:
+        f = float(v)
+        return int(f) if f == int(f) else f
+    except (TypeError, ValueError):
+        return None
+
+
+def track_slots(structure, semester, kind):
+    """The rows of the programme structure a basket course stands for: in
+    its semester, the Track core (or Track elective) course — a DSE / PEC
+    row, or one titled "Track …". Best match first."""
+    sem = _num_or_none(semester)
+    rows = [r for r in (structure or []) if isinstance(r, dict) and _num_or_none(r.get("semester")) == sem]
+    elective = kind == "Track elective"
+
+    def is_track(r):
+        t = str(r.get("course_title") or "").lower()
+        cat = str(r.get("nep_category") or "")
+        return "track" in t or "elective" in cat.lower() or "(DSE)" in cat or "(PEC)" in cat
+
+    def fits(r):
+        t = str(r.get("course_title") or "").lower()
+        cat = str(r.get("nep_category") or "").lower()
+        if elective:
+            return "elective" in t or ("elective" in cat and "core" not in t)
+        return "core" in t or ("track" in t and "elective" not in t)
+
+    tracks = [r for r in rows if is_track(r)]
+    return [r for r in tracks if fits(r)]
+
+
+def flow_stage(stage: dict) -> dict:
+    """A UG programme's Curriculum for a "No UGC" department: one flow,
+    semesters 1 to 8, its own categories, no credit rule and no Minors."""
     import copy
     if not stage or stage.get("key") != "prog_curriculum" or stage.get("level") == "PG":
         return stage
@@ -1409,27 +1509,6 @@ def flow_stage(stage: dict, tracks: bool = False) -> dict:
     s["flow"] = True
     # no Minor: its annexure goes too
     s["sections"] = [sec for sec in s["sections"] if sec["key"] != "minors"]
-    if tracks:
-        # AICTE: in place of the Minors, the DSE basket of tracks and sub-tracks
-        s["tracks"] = True
-        for sec in s["sections"]:
-            if sec["key"] == "details":
-                fs = sec["fields"]
-                at = next((i for i, f in enumerate(fs) if f["name"] == "minor_streams"), len(fs))
-                fs[at:at + 1] = [copy.deepcopy(DSE_TRACKS_FIELD)]
-                if sec.get("help"):
-                    sec["help"] = sec["help"].replace("the minors on offer", "the DSE tracks on offer") \
-                                             .replace("minors", "DSE tracks")
-            for f in sec.get("fields") or []:    # the wording: no Minor either
-                for k in ("prefill_text", "placeholder", "help"):
-                    if isinstance(f.get(k), str):
-                        f[k] = f[k].replace(", with the applicable Minor,", "") \
-                                   .replace(" — minors as per Annexure I", " — DSE tracks as per Annexure I")
-                if f.get("name") == "course_specialisation":
-                    f["derive_from"] = ["details.programme_name", "details.specialisation"]
-        at = next((i for i, sec in enumerate(s["sections"]) if sec["key"] == "curriculum_file"),
-                  len(s["sections"]))
-        s["sections"].insert(at, copy.deepcopy(DSE_BASKET))
     for sec in s["sections"]:
         if sec["key"] == "semester_structure":
             for c in sec["columns"]:

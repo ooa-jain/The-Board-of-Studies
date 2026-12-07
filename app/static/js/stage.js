@@ -415,6 +415,126 @@
     return box;
   }
 
+  /** The DSE basket's tracks (Programme details): a switch for each fixed
+      track and, under each one switched on, its sub-tracks. Each sub-track
+      is a list of courses in the basket below (def.renames): renaming one
+      renames its courses' sub-track; removing one, or switching its track
+      off, removes its courses. The value: {Track: [sub-track, …]}. */
+  function trackTree(def, value, onChange) {
+    const TR = def.tracks || ["Professional", "Entrepreneurship", "Research"];
+    const R = def.renames;
+    const tree = {};
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      Object.keys(value).forEach(k => {
+        if (TR.includes(k)) tree[k] = (Array.isArray(value[k]) ? value[k] : []).map(x => String(x ?? ""));
+      });
+    }
+    const out = () => {
+      const o = {};
+      TR.forEach(t => { if (tree[t]) o[t] = tree[t].slice(); });
+      return o;
+    };
+    const changed = () => {
+      onChange(out());
+      window.dispatchEvent(new CustomEvent("stage:buckets"));
+    };
+    const match = (r, t, s) => r && String(r[R.field] || "").trim() === t &&
+      (s === undefined || String(r[R.sub] || "").trim() === String(s).trim());
+    const linked = (t, s) => R ? rows(R.section).filter(r => match(r, t, s)) : [];
+    const drop = (t, s) => {
+      if (!R) return;
+      const all = rows(R.section);
+      for (let k = all.length - 1; k >= 0; k--) if (match(all[k], t, s)) all.splice(k, 1);
+    };
+    const box = el("div", "dse-tt-box");
+    function draw() {
+      box.textContent = "";
+      TR.forEach(t => {
+        const on = !!tree[t];
+        const card = el("div", "dse-tt-track" + (on ? " is-on" : ""));
+        const sw = el("label", "dse-tt-switch");
+        const cb = el("input");
+        cb.type = "checkbox";
+        cb.checked = on;
+        cb.setAttribute("role", "switch");
+        cb.disabled = !!CTX.readonly;
+        cb.addEventListener("change", () => {
+          if (cb.checked) {
+            tree[t] = [""];
+          } else {
+            const n = linked(t).length;
+            if (n && !window.confirm(`Switch off the ${t} track? Its ${n} course${n === 1 ? "" : "s"} in the DSE basket go too.`)) {
+              cb.checked = true;
+              return;
+            }
+            drop(t);
+            delete tree[t];
+          }
+          draw();
+          changed();
+        });
+        sw.appendChild(cb);
+        sw.appendChild(el("span", "dse-tt-knob"));
+        sw.appendChild(el("strong", null, `${t} track`));
+        card.appendChild(sw);
+        if (on) {
+          const subs = tree[t];
+          if (!subs.length) subs.push("");
+          const list = el("div", "nl-list");
+          subs.forEach((s, i) => {
+            const row = el("div", "nl-item");
+            row.appendChild(el("span", "nl-num", String(i + 1)));
+            const input = el("input");
+            input.type = "text";
+            input.value = s;
+            input.placeholder = def.placeholder || "Sub-track";
+            input.setAttribute("aria-label", `${t} sub-track ${i + 1}`);
+            input.disabled = !!CTX.readonly;
+            let before = s;
+            input.addEventListener("input", () => {
+              if (before.trim()) linked(t, before).forEach(r => { r[R.sub] = input.value.trim(); });
+              subs[i] = input.value;
+              before = input.value;
+              changed();
+            });
+            row.appendChild(input);
+            if (!CTX.readonly && (subs.length > 1 || s.trim())) {
+              const x = el("button", "ol-x", "×");
+              x.type = "button";
+              x.title = `Remove ${s.trim() || "sub-track"}`;
+              x.setAttribute("aria-label", x.title);
+              x.addEventListener("click", () => {
+                const n = subs[i].trim() ? linked(t, subs[i]).length : 0;
+                if (n && !window.confirm(`Remove the sub-track “${subs[i].trim()}”? Its ${n} course${n === 1 ? "" : "s"} in the DSE basket go too.`)) return;
+                if (n) drop(t, subs[i]);
+                subs.splice(i, 1);
+                draw();
+                changed();
+              });
+              row.appendChild(x);
+            }
+            list.appendChild(row);
+          });
+          card.appendChild(list);
+          if (!CTX.readonly && subs.length < (def.max_items || 15)) {
+            const add = el("button", "btn btn-ghost btn-sm", "+ Add sub-track");
+            add.type = "button";
+            add.addEventListener("click", () => {
+              subs.push("");
+              draw();
+              const inputs = box.querySelectorAll(`.dse-tt-track.is-on input[aria-label^="${t} sub-track"]`);
+              if (inputs.length) inputs[inputs.length - 1].focus();
+            });
+            card.appendChild(add);
+          }
+        }
+        box.appendChild(card);
+      });
+    }
+    draw();
+    return box;
+  }
+
   /** Annexure I: a list of courses for each minor named in Programme
       details (section.buckets_from), each with its own "+ Add a course".
       The rows stay one list, each carrying its minor (section.bucket_field). */
@@ -424,19 +544,58 @@
     // what each list is: a Minor, or (AICTE) a DSE Track
     const WORD = section.bucket_label || "Minor";
     const word = WORD.toLowerCase();
-    const cols = section.columns.filter(c => c.name !== BF);
-    const names = () => {
+    // the DSE basket: each track's sub-tracks, a list of courses each
+    const BS = section.bucket_sub;
+    const cols = section.columns.filter(c => c.name !== BF && c.name !== BS);
+    const uniq = a => a.map(x => String(x || "").trim()).filter(Boolean).filter((x, i, b) => b.indexOf(x) === i);
+    const tree = () => {
       const v = (state[bsec] || {})[bname];
-      return (Array.isArray(v) ? v : []).map(x => String(x || "").trim()).filter(Boolean)
-        .filter((x, i, a) => a.indexOf(x) === i);
+      return (v && typeof v === "object" && !Array.isArray(v)) ? v : {};
     };
+    const names = () => {
+      if (BS) return Object.keys(tree());
+      const v = (state[bsec] || {})[bname];
+      return uniq(Array.isArray(v) ? v : []);
+    };
+    const subsOf = t => uniq(Array.isArray(tree()[t]) ? tree()[t] : []);
+    const trimmed = (r, f) => String((r || {})[f] || "").trim();
+    // a basket course takes L-T-P-E and credits from its slot in the
+    // programme structure: that semester's Track core / Track elective row
+    function trackSlot(row) {
+      const sem = num(row.semester);
+      if (sem === null) return null;
+      const elective = row.course_kind === "Track elective";
+      const slots = rows("semester_structure").filter(r => r && num(r.semester) === sem).filter(r => {
+        const t = String(r.course_title || "").toLowerCase();
+        const cat = String(r.nep_category || "");
+        return t.includes("track") || cat.toLowerCase().includes("elective") || cat.includes("(DSE)") || cat.includes("(PEC)");
+      }).filter(r => {
+        const t = String(r.course_title || "").toLowerCase();
+        const cat = String(r.nep_category || "").toLowerCase();
+        return elective ? (t.includes("elective") || (cat.includes("elective") && !t.includes("core")))
+          : (t.includes("core") || (t.includes("track") && !t.includes("elective")));
+      });
+      return slots[0] || null;
+    }
+    function fillFromSlot(row) {
+      const slot = trackSlot(row);
+      if (!slot) return false;
+      ["l", "t", "p", "e", "credits"].forEach(f => { if (num(slot[f]) !== null) row[f] = num(slot[f]); });
+      return true;
+    }
     const box = el("div", "bk-box");
     host.appendChild(box);
     function cell(c, row) {
       const td = el("td");
       const holder = el("div");
       holder.dataset.field = c.name;
-      holder.appendChild(makeInput(c, row[c.name], v => { row[c.name] = v; touch(); counts(); }));
+      holder.appendChild(makeInput(c, row[c.name], v => {
+        row[c.name] = v;
+        // a semester or type chosen: L-T-P-E and credits follow the structure
+        const filled = BS && (c.name === "semester" || c.name === "course_kind") && fillFromSlot(row);
+        touch();
+        if (filled) draw(); else counts();
+      }));
       td.appendChild(holder);
       return td;
     }
@@ -447,6 +606,7 @@
       const htr = el("tr");
       htr.appendChild(el("th", null, "#"));
       if (opts.pick) htr.appendChild(el("th", null, WORD + " *"));
+      if (opts.pick && BS) htr.appendChild(el("th", null, "Sub-track *"));
       cols.forEach(c => {
         const th = el("th", null, (c.short || c.label) + (c.required ? " *" : ""));
         if (c.type === "integer") th.className = "num-col";
@@ -470,6 +630,15 @@
           holder.appendChild(makeInput(c, row[BF], v => { row[BF] = v; touch(); draw(); }));
           td.appendChild(holder);
           tr.appendChild(td);
+          if (BS) {
+            const sc = { name: BS, label: "Sub-track", type: "select", required: true, options: subsOf(trimmed(row, BF)) };
+            const td2 = el("td");
+            const h2 = el("div");
+            h2.dataset.field = BS;
+            h2.appendChild(makeInput(sc, row[BS], v => { row[BS] = v; touch(); draw(); }));
+            td2.appendChild(h2);
+            tr.appendChild(td2);
+          }
         }
         cols.forEach(c => tr.appendChild(cell(c, row)));
         if (!CTX.readonly) {
@@ -497,8 +666,8 @@
     const heads = [];
     function counts() {
       const all = rows(section.key);
-      heads.forEach(([n, span]) => {
-        const list = all.filter(r => r && String(r[BF] || "").trim() === n);
+      heads.forEach(([keep, span]) => {
+        const list = all.filter(keep);
         const cr = list.reduce((a, r) => a + (num(r.credits) || 0), 0);
         span.textContent = `${list.length} course${list.length === 1 ? "" : "s"} · ${cr} credits`;
       });
@@ -509,11 +678,65 @@
       const all = rows(section.key);
       const ns = names();
       if (!ns.length) {
-        box.appendChild(el("p", "bk-empty", WORD === "Minor"
+        box.appendChild(el("p", "bk-empty", BS
+          ? "Switch on a track under Programme details (above) and name its sub-tracks — each sub-track gets its list of courses here."
+          : WORD === "Minor"
           ? "Name the minors under Programme details › Minors (above) — each one gets its list of courses here."
           : `Name the ${word}s under Programme details (above) — each one gets its list of courses here.`));
       }
-      ns.forEach(n => {
+      // the "+ Add a course" button: a fresh row in that list, shown and focused
+      function addButton(label, preset) {
+        const add = el("button", "btn btn-ghost btn-sm", label);
+        add.type = "button";
+        add.addEventListener("click", () => {
+          const row = Object.assign(freshRow(section), preset);
+          all.push(row);
+          touch();
+          draw();
+          const tr = box.querySelector(`tr[data-row="${all.length - 1}"]`);
+          if (tr) {
+            tr.scrollIntoView({ behavior: "smooth", block: "center" });
+            tr.classList.add("rt-new");
+            setTimeout(() => tr.classList.remove("rt-new"), 1600);
+            const f = tr.querySelector("select, input");
+            if (f) f.focus({ preventScroll: true });
+          }
+        });
+        return add;
+      }
+      if (BS) {
+        ns.forEach(t => {
+          const card = el("div", "bk-card");
+          const head = el("div", "bk-head");
+          head.appendChild(el("span", "bk-tag", WORD));
+          head.appendChild(el("strong", null, t));
+          const cnt = el("span", "bk-count");
+          head.appendChild(cnt);
+          heads.push([r => trimmed(r, BF) === t, cnt]);
+          card.appendChild(head);
+          const subs = subsOf(t);
+          if (!subs.length) {
+            card.appendChild(el("p", "bk-empty", `Name the ${t} track's sub-tracks under Programme details (above) — each one gets its list of courses here.`));
+          }
+          subs.forEach(sub => {
+            const keep = r => r && trimmed(r, BF) === t && trimmed(r, BS) === sub;
+            const list = all.filter(keep);
+            const blk = el("div", "bk-sub");
+            const sh = el("div", "bk-head");
+            sh.appendChild(el("span", "bk-tag bk-tag-sub", "Sub-track"));
+            sh.appendChild(el("strong", null, sub));
+            const sc = el("span", "bk-count");
+            sh.appendChild(sc);
+            heads.push([keep, sc]);
+            blk.appendChild(sh);
+            if (list.length) blk.appendChild(table(list, {}));
+            if (!CTX.readonly) blk.appendChild(addButton(`+ Add a course to ${sub}`, { [BF]: t, [BS]: sub }));
+            card.appendChild(blk);
+          });
+          box.appendChild(card);
+        });
+      }
+      if (!BS) ns.forEach(n => {
         const list = all.filter(r => r && String(r[BF] || "").trim() === n);
         const card = el("div", "bk-card");
         const head = el("div", "bk-head");
@@ -521,34 +744,16 @@
         head.appendChild(el("strong", null, n));
         const cnt = el("span", "bk-count");
         head.appendChild(cnt);
-        heads.push([n, cnt]);
+        heads.push([r => r && trimmed(r, BF) === n, cnt]);
         card.appendChild(head);
         if (list.length) card.appendChild(table(list, {}));
-        if (!CTX.readonly) {
-          const add = el("button", "btn btn-ghost btn-sm", `+ Add a course to ${n}`);
-          add.type = "button";
-          add.addEventListener("click", () => {
-            const row = freshRow(section);
-            row[BF] = n;
-            all.push(row);
-            touch();
-            draw();
-            const tr = box.querySelector(`tr[data-row="${all.length - 1}"]`);
-            if (tr) {
-              tr.scrollIntoView({ behavior: "smooth", block: "center" });
-              tr.classList.add("rt-new");
-              setTimeout(() => tr.classList.remove("rt-new"), 1600);
-              const f = tr.querySelector("select, input");
-              if (f) f.focus({ preventScroll: true });
-            }
-          });
-          card.appendChild(add);
-        }
+        if (!CTX.readonly) card.appendChild(addButton(`+ Add a course to ${n}`, { [BF]: n }));
         box.appendChild(card);
       });
       counts();
       // courses whose minor is no longer in the list: choose one for each
-      const loose = all.filter(r => r && !ns.includes(String(r[BF] || "").trim()));
+      const loose = all.filter(r => r && (!ns.includes(trimmed(r, BF)) ||
+        (BS && !subsOf(trimmed(r, BF)).includes(trimmed(r, BS)))));
       if (loose.length) {
         const card = el("div", "bk-card bk-loose");
         const head = el("div", "bk-head");
@@ -834,6 +1039,71 @@
     return wrap;
   }
 
+  /* Skill tags on a revised module (the test department): Employability
+     (blue), Entrepreneurship (yellow), Skill Development (green). One or
+     more a module; click a tag to switch it on or off. */
+  const SKILLS = [["employability", "Employability"], ["entrepreneurship", "Entrepreneurship"],
+                  ["skill_development", "Skill Development"]];
+  function skillChips(m, i, onChange) {
+    const box = el("div", "sk-chips");
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", `Module ${ROMAN[i] || i + 1}: skills`);
+    const have = () => (Array.isArray(m.skills) ? m.skills : []);
+    SKILLS.forEach(([k, label]) => {
+      const b = el("button", `sk-chip sk-${k}` + (have().includes(k) ? " is-on" : ""), label);
+      b.type = "button";
+      b.setAttribute("aria-pressed", have().includes(k) ? "true" : "false");
+      b.disabled = !!CTX.readonly;
+      b.addEventListener("click", () => {
+        const on = !have().includes(k);
+        m.skills = SKILLS.map(x => x[0]).filter(x => x === k ? on : have().includes(x));
+        b.classList.toggle("is-on", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+        onChange();
+      });
+      box.appendChild(b);
+    });
+    return box;
+  }
+  function skillBar(mods, row, redraw) {
+    const bar = el("div", "sk-bar");
+    const legend = el("div", "sk-legend");
+    legend.appendChild(el("span", "sk-legend-label", "Skills in each module:"));
+    SKILLS.forEach(([k, label]) => legend.appendChild(el("span", `sk-chip sk-${k} is-on sk-static`, label)));
+    bar.appendChild(legend);
+    if (CTX.readonly || !CTX.skills.ai) return bar;
+    const note = el("span", "sk-note");
+    note.setAttribute("role", "status");
+    const go = el("button", "btn btn-ghost btn-sm sk-ai", "Check skills (AI)");
+    go.type = "button";
+    go.title = "Claude reads each revised module and suggests its skills; change any of them after";
+    go.addEventListener("click", () => {
+      const texts = mods.map(m => String(m.revised || "").trim());
+      if (!texts.some(Boolean)) { note.textContent = "Write the revised modules first."; return; }
+      go.disabled = true;
+      note.textContent = "Checking…";
+      fetch(CTX.skills.ai, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ course_title: row.course_title || "", modules: texts })
+      }).then(r => r.json()).then(j => {
+        go.disabled = false;
+        if (!j.ok) { note.textContent = j.error || "The AI check is unavailable just now."; return; }
+        note.textContent = "";
+        mods.forEach((m, i) => { if (texts[i] && Array.isArray(j.tags[i])) m.skills = j.tags[i]; });
+        redraw();
+        const n = texts.filter(Boolean).length;
+        if (window.Toast) window.Toast.success(`Skills suggested for ${n} module${n === 1 ? "" : "s"} — click a tag to change it.`);
+      }).catch(() => {
+        go.disabled = false;
+        note.textContent = "The AI check is unavailable just now. Set the tags by hand.";
+      });
+    });
+    bar.appendChild(go);
+    bar.appendChild(note);
+    return bar;
+  }
+
   function revisionTable(def, row, commit) {
     if (def.compare === false) return plainModules(def, row, commit);
     if (!Array.isArray(row[def.name])) row[def.name] = [];
@@ -841,6 +1111,7 @@
     if (!mods.length && !CTX.readonly) mods.push({});
 
     const wrap = el("div", "rt-wrap rv-wrap");
+    if (CTX.skills) wrap.appendChild(skillBar(mods, row, () => { draw(); commit(); }));
     const table = el("table", "rv-table");
     wrap.appendChild(table);
 
@@ -927,8 +1198,10 @@
         if (CTX.readonly) pct.disabled = true;
         tr.appendChild(cell(box(m.previous, v => { m.previous = v; changed(); },
                                 { multi: true, placeholder: "Leave empty for a new module" })));
-        tr.appendChild(cell(box(m.revised, v => { m.revised = v; changed(); },
-                                { multi: true, placeholder: "Module title (hours) — content" })));
+        const revTd = cell(box(m.revised, v => { m.revised = v; changed(); },
+                               { multi: true, placeholder: "Module title (hours) — content" }));
+        if (CTX.skills) revTd.appendChild(skillChips(m, i, () => commit()));
+        tr.appendChild(revTd);
         pct.addEventListener("input", () => {
           const v = pct.value.trim();
           m.pct = v === "" ? null : Number(v);
@@ -1047,6 +1320,7 @@
     if (def.type === "module_compare") return moduleCompare(def, value, onChange);
     if (def.type === "outcome_list") return outcomeList(def, value, onChange);
     if (def.type === "name_list") return nameList(def, value, onChange);
+    if (def.type === "track_tree") return trackTree(def, value, onChange);
     if (def.type === "textarea") {
       input = el("textarea");
       input.rows = def.rows || 3;
@@ -1718,6 +1992,12 @@
     pop.appendChild(b);
   }
 
+  // a DSE basket course's "Professional › Full-Stack" (the test department)
+  const trackOf = r => {
+    const k = String((r && r.course_code) || "").trim().toUpperCase();
+    return (r && r.track) || ((CTX.course_map || {})[k] || {}).track ||
+      ((CTX.fill || []).find(f => String(f.course_code || "").toUpperCase() === k) || {}).track || "";
+  };
   const num = v => (v === null || v === undefined || String(v).trim() === "" ||
                     Number.isNaN(Number(v))) ? null : Number(v);
   const fmt = n => String(Math.round(n * 100) / 100);
@@ -4757,6 +5037,8 @@
         const t = el("span", "syl-course-text");
         t.appendChild(el("strong", null, r.course_title || "Untitled course"));
         t.appendChild(el("span", null, (r.course_code || "no code") + " · " + info(r).group));
+        const trk = trackOf(r);
+        if (trk) t.appendChild(el("span", "track-tag", trk));
         b.appendChild(t);
         b.addEventListener("click", () => { pick.idx = i; draw(); list.scrollIntoView({ behavior: "smooth", block: "start" }); });
         chips.appendChild(b);
@@ -4941,6 +5223,8 @@
       const [ht, it] = input(row, "course_title");
       const [hs] = input(row, "semester");
       head.appendChild(hc); head.appendChild(ht); head.appendChild(hs);
+      const trk = trackOf(row);
+      if (trk) head.appendChild(el("span", "track-tag", trk));
       if (!CTX.readonly && data.length > 1) {
         const rm = el("button", "btn btn-ghost btn-sm", "Remove");
         rm.type = "button";
