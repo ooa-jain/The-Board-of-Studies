@@ -84,6 +84,8 @@ def test_ugc_with_tracks_keeps_minors_and_adds_the_basket(app, client):
     assert "Annexure II" in sec["title"]
     names = [f["name"] for s in stage["sections"] if s["key"] == "details" for f in s["fields"]]
     assert "minor_streams" in names and "dse_tracks" in names
+    spec = [f for s in stage["sections"] if s["key"] == "details" for f in s["fields"] if f["name"] == "specialisation"]
+    assert spec[0]["label"] == "Specialisation"
 
 
 def test_ugc_without_tracks_is_as_before(app, client):
@@ -190,6 +192,8 @@ def test_other_no_ugc_departments_are_unchanged(app, client):
     u, p = make_department(app, "COM", "Department of Commerce", "School of Design, Media and Creative Arts")
     login(client, u, p)
     stage, _ = _stage(client)
+    spec = [f for s in stage["sections"] if s["key"] == "details" for f in s["fields"] if f["name"] == "specialisation"]
+    assert spec[0]["label"] == "Specialisation (Major)"
     assert stage.get("flow") is True and not stage.get("tracks")
     struct = next(s for s in stage["sections"] if s["key"] == "semester_structure")
     assert "elective_track" not in [c["name"] for c in struct["columns"]]

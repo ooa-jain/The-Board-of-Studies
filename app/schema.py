@@ -1416,6 +1416,20 @@ def track_tree(value) -> dict:
     return out
 
 
+def plain_specialisation(stage: dict) -> dict:
+    """The test department: Programme details asks for the "Specialisation",
+    without "(Major)"."""
+    import copy
+    if not stage or stage.get("key") != "prog_curriculum":
+        return stage
+    s = copy.deepcopy(stage)
+    for sec in s["sections"]:
+        for f in sec.get("fields") or []:
+            if f.get("name") == "specialisation":
+                f["label"] = "Specialisation"
+    return s
+
+
 def with_dse_basket(stage: dict, keep_minors: bool = False) -> dict:
     """A UG Curriculum with the DSE basket: the tracks and sub-tracks in
     Programme details, and their courses as an annexure. Without Minors

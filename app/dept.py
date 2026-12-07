@@ -732,6 +732,9 @@ def stage(stage_key, programme_code=None):
         page_stage = with_dse_basket(page_stage, keep_minors=not flow)
         if isinstance(data, dict) and isinstance(data.get("details"), dict):
             data["details"]["dse_tracks"] = track_tree(data["details"].get("dse_tracks"))
+    if stage_key == "prog_curriculum" and dept.get("dept_code") in SKILL_TAGS_FOR:
+        from .schema import plain_specialisation
+        page_stage = plain_specialisation(page_stage)
     if stage_key == "prog_curriculum":
         data = category_groups(data, deg, flow=flow)
         if flow:
