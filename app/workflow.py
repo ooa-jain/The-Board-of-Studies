@@ -744,6 +744,48 @@ def return_stage(dept_code, academic_year, stage_key, note, actor="", programme_
                   "updated_at": now()}})
 
 
+# A department may open its own submitted stage (or programme part) again,
+# up to this many times each; after that the Office sends it back.
+REOPEN_LIMIT = 3
+
+
+def reopens_left(state) -> int:
+    return max(0, REOPEN_LIMIT - int((state or {}).get("reopens") or 0))
+
+
+def reopen_by_department(dept_code, academic_year, stage_key, programme_code=None, actor=""):
+    """The department opens a submitted stage — or one programme's part —
+    for editing again: it becomes a draft, its data kept. Returns
+    (reopens left, None) or (None, why not)."""
+    stage = STAGE_BY_KEY.get(stage_key)
+    if not stage or stage.get("parts"):
+        return None, "This stage cannot be opened again."
+    sub = get_or_create_submission(dept_code, academic_year)
+    if sub.get("status") == "sealed":
+        return None, ("The record is complete and approved by the HoD and the Dean. "
+                      "Ask the Office of Academic Affairs to send it back.")
+    if stage.get("parent"):
+        if not programme_code:
+            return None, "Choose the programme."
+        state, path = programme_stage_state(sub, programme_code, stage_key), f"programmes.{programme_code}.{stage_key}"
+    else:
+        state, path = stage_state(sub, stage_key), f"stages.{stage_key}"
+    if state.get("status") != "submitted":
+        return None, "Only a submitted stage can be opened again."
+    if reopens_left(state) <= 0:
+        return None, (f"You have already opened this stage again {REOPEN_LIMIT} times. "
+                      "Ask the Office of Academic Affairs to send it back.")
+    get_db().submissions.update_one(
+        {"_id": sub["_id"]},
+        {"$set": {f"{path}.status": "draft", f"{path}.reopened_at": now(), f"{path}.reopened_by": actor,
+                  "status": "in_progress", "updated_at": now()},
+         "$inc": {f"{path}.reopens": 1},
+         "$unset": {f"{path}.returned_note": ""}})
+    # changed again: the HoD and the Dean approve the corrected record
+    clear_approvals(dept_code, academic_year)
+    return reopens_left({"reopens": int(state.get("reopens") or 0) + 1}), None
+
+
 def unlock_stage(dept_code, academic_year, stage_key, actor=""):
     """Admin override: force a stage open without submitting its predecessor."""
     get_db().submissions.update_one(

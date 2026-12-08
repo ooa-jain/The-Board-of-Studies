@@ -767,6 +767,7 @@ def stage(stage_key, programme_code=None):
                                     if request.args.get("back") == "curriculum"
                                     and stage_key == "dept_info" else ""),
                            state=state, data=data, status=status, programme=programme,
+                           reopen=_reopen_info(sub, stage_def, state, status, programme),
                            credit_matrix=credit_matrix, year=_year(),
                            readonly=(status == "submitted" and not acting()), synced=synced,
                            batch_tag=(batches()["current"] if stage_def.get("batch") == "current"
@@ -1061,6 +1062,21 @@ def _tell(dept, event, stage_key=None, programme=None, **kw):
         current_app.logger.exception("Could not record an update")
 
 
+def _reopen_info(sub, stage_def, state, status, programme):
+    """The submitted page's "Edit again" button: where it posts and how many
+    times are left; None where it does not show (not submitted, a container
+    stage, or a sealed record)."""
+    from .workflow import REOPEN_LIMIT, reopens_left
+    if status != "submitted" or stage_def.get("parts") or (sub or {}).get("status") == "sealed":
+        return None
+    if stage_def.get("parent") and not programme:
+        return None
+    kw = {"stage_key": stage_def["key"]}
+    if programme and stage_def.get("parent"):
+        kw["programme_code"] = programme["programme_code"]
+    return {"url": url_for("dept.api_reopen", **kw), "left": reopens_left(state), "limit": REOPEN_LIMIT}
+
+
 def _skill_tags(dept, stage_key, programme):
     """The Syllabus's skill highlights, for the test department: on or off,
     and where Claude Haiku's check is (only when the Office has set its key)."""
@@ -1284,6 +1300,31 @@ def api_submit(stage_key, programme_code=None):
         target = url_for("dept.dashboard")
     return jsonify({**res, "next": {"key": nxt["key"], "title": nxt["title"]} if nxt else None,
                     "redirect": target})
+
+
+@bp.post("/api/<stage_key>/reopen")
+@bp.post("/api/<stage_key>/<programme_code>/reopen")
+@department_required
+def api_reopen(stage_key, programme_code=None):
+    """Edit again: the department opens its own submitted stage (or one
+    programme's part) for editing — up to three times each."""
+    from .workflow import REOPEN_LIMIT, reopen_by_department
+    dept = _dept()
+    if programme_code:
+        sub = get_or_create_submission(dept["dept_code"], _year())
+        if not any(p.get("programme_code") == programme_code for p in programmes_of(sub, dept)):
+            return jsonify({"ok": False, "error": "Unknown programme."}), 404
+    left, why = reopen_by_department(dept["dept_code"], _year(), stage_key, programme_code, _me()["username"])
+    if why:
+        return jsonify({"ok": False, "error": why}), 409
+    title = STAGE_BY_KEY[stage_key]["title"]
+    audit(_me()["username"], "stage.reopened",
+          f"{dept['dept_code']}/{programme_code + '/' if programme_code else ''}{stage_key}",
+          {"why": f"by the department ({REOPEN_LIMIT - left} of {REOPEN_LIMIT})"})
+    flash(f"“{title}” is open for editing again. Submit it again when you are done"
+          + (f" — you can open it again {left} more time{'s' if left != 1 else ''}." if left else
+             " — this was the last time you can open it yourself."), "info")
+    return jsonify({"ok": True, "left": left})
 
 
 def _submit_one(dept, sub, stage_key, programme, data):

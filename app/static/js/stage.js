@@ -6496,6 +6496,25 @@
   } else {
     check();
     const show = () => Review.build(STAGE, state, { viewFile: v => openViewer(v) });
+    // Edit again: the department opens its submitted stage for editing (three times each)
+    const ro = document.getElementById("btn-reopen");
+    if (ro) ro.addEventListener("click", () => {
+      const left = Number(ro.dataset.left) - 1;
+      const msg = "Open this submitted stage for editing again? Submit it again when you are done.\n\n" +
+        (left > 0 ? `You can do this ${left} more time${left === 1 ? "" : "s"} after this.`
+                  : "This is the last time you can open it yourself — after that, ask the Office of Academic Affairs.") +
+        "\n\nThe HoD's and the Dean's approvals are cleared, to approve the corrected record again.";
+      if (!window.confirm(msg)) return;
+      ro.disabled = true;
+      fetch(ro.dataset.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+        .then(r => r.json())
+        .then(j => {
+          if (j.ok) { window.location.reload(); return; }
+          ro.disabled = false;
+          window.alert(j.error || "This stage could not be opened again.");
+        })
+        .catch(() => { ro.disabled = false; window.alert("Could not reach the portal — try again."); });
+    });
     const rv = document.getElementById("btn-review");
     if (rv) rv.addEventListener("click", () => {
       Review.modal({ title: "What was submitted", sub: reviewTitle() + " — " + CTX.dept_name +
