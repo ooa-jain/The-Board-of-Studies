@@ -506,6 +506,289 @@
     return box;
   }
 
+  /* Slot rows (Admin › Track based rules): in the programme structure the
+     slot category — Minor, or DSE (Non-UGC) — makes a row "Minor 1",
+     "Track Specialisation 1" …; its courses are entered in a pop-up and
+     listed in the annexure (STAGE.slots.section), each carrying the row's
+     slot_id, its label, semester and (Minors) credits. */
+  const SLOTS = STAGE.slots || null;
+  const SLOT_NAME = /^(Minor|Track Specialisation)[\s-]*\d+$/i;
+  const isSlot = r => !!(SLOTS && r && r.nep_category === SLOTS.category);
+  // a slot row shows its label, not a course of its own — unless it already had one
+  const slotFresh = r => !String(r.course_code || "").trim() &&
+    (!String(r.course_title || "").trim() || SLOT_NAME.test(String(r.course_title).trim()));
+  function slotList() {
+    const seen = new Set();
+    return rows("semester_structure").filter(r => {
+      if (!isSlot(r)) return false;
+      if (!r.slot_id) r.slot_id = "s" + Math.random().toString(36).slice(2, 10);
+      if (seen.has(r.slot_id)) return false;      // Honours and Honours with Research list one row twice
+      seen.add(r.slot_id);
+      return true;
+    });
+  }
+  const slotLabel = r => `${SLOTS.label} ${Math.max(0, slotList().findIndex(x => x.slot_id === r.slot_id)) + 1}`;
+  const slotCourses = r => rows(SLOTS.section).filter(x => x && x.slot_id && x.slot_id === r.slot_id);
+  // labels, semesters and credits follow the structure; true when anything changed
+  function syncSlots() {
+    if (!SLOTS) return false;
+    let changed = false;
+    const set = (o, k, v) => { if (v !== undefined && o[k] !== v) { o[k] = v; changed = true; } };
+    const list = slotList();
+    list.forEach((r, k) => {
+      const label = `${SLOTS.label} ${k + 1}`;
+      rows("semester_structure").filter(x => x.slot_id === r.slot_id).forEach(x => {
+        if (slotFresh(x)) { set(x, "course_title", label); set(x, "course_code", ""); }
+      });
+      slotCourses(r).forEach(c => {
+        set(c, "slot", label);
+        if (r.semester !== "" && r.semester != null) set(c, "semester", r.semester);
+        if (!SLOTS.tracks && num(r.credits) !== null) set(c, "credits", num(r.credits));
+      });
+    });
+    return changed;
+  }
+  function slotButton(r) {
+    const n = slotCourses(r).length;
+    const b = el("button", "btn btn-ghost btn-sm slot-open", `→ Courses (${n})`);
+    b.type = "button";
+    b.title = `The courses offered in ${slotLabel(r)}`;
+    b.addEventListener("click", () => slotPopup(r));
+    return b;
+  }
+  // after a pop-up: the whole page again, where it was
+  function slotRedraw() {
+    const y = window.scrollY;
+    render();
+    window.scrollTo(0, y);
+  }
+  function slotPopup(r) {
+    if (!SLOTS) return;
+    slotList();
+    const label = slotLabel(r);
+    const ltpe = ["l", "t", "p", "e"].map(k => r[k]).every(v => v !== "" && v != null)
+      ? ["l", "t", "p", "e"].map(k => r[k]).join("-") : "";
+    const sub = [r.semester ? `Semester ${r.semester}` : "", ltpe ? `L-T-P-E ${ltpe}` : "",
+                 num(r.credits) !== null ? `${num(r.credits)} credits` : ""].filter(Boolean).join(" · ");
+    const ro = !!CTX.readonly;
+    const body = el("div", "slot-body");
+    const foot = el("div", "slot-foot");
+    let ctl = null;
+    const inp = (v, ph, cls, onIn, type) => {
+      const i = el("input", cls);
+      i.type = type || "text";
+      i.value = v == null ? "" : String(v);
+      i.placeholder = ph;
+      i.setAttribute("aria-label", ph);
+      i.disabled = ro;
+      i.addEventListener("input", () => onIn(i.value));
+      return i;
+    };
+    const xBtn = (title, onClick) => {
+      const x = el("button", "ol-x", "×");
+      x.type = "button";
+      x.title = title;
+      x.setAttribute("aria-label", title);
+      x.addEventListener("click", onClick);
+      return x;
+    };
+    let save;
+    if (!SLOTS.tracks) {
+      // each minor's course for this slot
+      const minors = () => ((state.details || {}).minor_streams || []).map(x => String(x || "").trim()).filter(Boolean);
+      const draft = slotCourses(r).map(c => ({ minor: c.minor_title || "", code: c.course_code || "", title: c.course_title || "" }));
+      if (!draft.length) (minors().length ? minors() : [""]).forEach(m => draft.push({ minor: m, code: "", title: "" }));
+      const dl = el("datalist");
+      dl.id = "slot-minors";
+      minors().forEach(m => dl.appendChild(el("option", null, m)));
+      body.appendChild(el("p", "slot-help",
+        `Each minor's course in ${label}: the minor, its course code and title. Its semester, L-T-P-E and credits are this row's.`));
+      const t = el("table", "rt slot-table");
+      const hr = el("tr");
+      ["#", "Minor *", "Course code", "Course title *", ""].forEach(h => hr.appendChild(el("th", null, h)));
+      const thead = el("thead");
+      thead.appendChild(hr);
+      t.appendChild(thead);
+      const tb = el("tbody");
+      t.appendChild(tb);
+      body.appendChild(dl);
+      body.appendChild(t);
+      const draw = () => {
+        tb.textContent = "";
+        draft.forEach((d, k) => {
+          const tr = el("tr");
+          tr.appendChild(el("td", "rt-idx", String(k + 1)));
+          const m = inp(d.minor, "Minor (e.g. Data Science)", "slot-minor", v => { d.minor = v; });
+          m.setAttribute("list", "slot-minors");
+          [m, inp(d.code, "Course code", "slot-code", v => { d.code = v; }),
+           inp(d.title, "Course title", "slot-title", v => { d.title = v; })].forEach(x => {
+            const td = el("td");
+            td.appendChild(x);
+            tr.appendChild(td);
+          });
+          const td = el("td");
+          if (!ro) td.appendChild(xBtn(`Remove row ${k + 1}`, () => { draft.splice(k, 1); draw(); }));
+          tr.appendChild(td);
+          tb.appendChild(tr);
+        });
+      };
+      draw();
+      if (!ro) {
+        const add = el("button", "btn btn-ghost btn-sm", "+ Add a minor's course");
+        add.type = "button";
+        add.addEventListener("click", () => {
+          draft.push({ minor: "", code: "", title: "" });
+          draw();
+          const last = tb.querySelector("tr:last-child input");
+          if (last) last.focus();
+        });
+        body.appendChild(add);
+      }
+      save = () => {
+        const keep = draft.filter(d => d.minor.trim() || d.code.trim() || d.title.trim());
+        if (keep.some(d => !d.minor.trim() || !d.title.trim())) {
+          window.alert("Give each course its minor and its title, or remove the row.");
+          return false;
+        }
+        const all = rows(SLOTS.section);
+        for (let k = all.length - 1; k >= 0; k--) if (all[k] && all[k].slot_id === r.slot_id) all.splice(k, 1);
+        keep.forEach(d => all.push({ minor_title: d.minor.trim(), course_code: d.code.trim(), course_title: d.title.trim(),
+          semester: r.semester, credits: num(r.credits), slot_id: r.slot_id, slot: label }));
+        // a minor named here for the first time joins Programme details › Minors
+        if (!state.details || typeof state.details !== "object") state.details = {};
+        const have = minors();
+        const fresh = keep.map(d => d.minor.trim()).filter((m, i, a) => !have.includes(m) && a.indexOf(m) === i);
+        if (fresh.length) state.details.minor_streams = have.concat(fresh);
+        return true;
+      };
+    } else {
+      // Professional / Entrepreneurship / Research › sub-tracks › this slot's courses
+      if (!state.details || typeof state.details !== "object") state.details = {};
+      const TR = ["Professional", "Entrepreneurship", "Research"];
+      const given = state.details.dse_tracks && typeof state.details.dse_tracks === "object" ? state.details.dse_tracks : {};
+      const tree = Object.fromEntries(TR.map(t => [t, (Array.isArray(given[t]) ? given[t] : [])
+        .map(x => ({ name: String(x || ""), was: String(x || "").trim() }))]));
+      const draft = slotCourses(r).map(c => ({ track: c.elective_track || "", sub: String(c.elective_subtrack || "").trim(),
+        code: c.course_code || "", title: c.course_title || "", credits: c.credits ?? num(r.credits) ?? "" }));
+      const removed = [];                    // [track, sub-track] taken away, with their courses in every slot
+      body.appendChild(el("p", "slot-help",
+        `${label}: name each track's sub-tracks, and under each sub-track the courses it offers in this slot — code, title and credits.`));
+      const grid = el("div", "slot-grid");
+      body.appendChild(grid);
+      const draw = () => {
+        grid.textContent = "";
+        TR.forEach(t => {
+          const col = el("div", "slot-col");
+          col.appendChild(el("div", "slot-col-head", `${t} track`));
+          tree[t].forEach((s, si) => {
+            const box = el("div", "slot-sub");
+            const head = el("div", "slot-sub-head");
+            const name = inp(s.name, `${t} sub-track ${si + 1}`, "slot-sub-name", v => {
+              const old = s.name.trim();
+              draft.forEach(d => { if (d.track === t && d.sub === old) d.sub = v.trim(); });
+              s.name = v;
+            });
+            head.appendChild(name);
+            if (!ro) head.appendChild(xBtn(`Remove the sub-track ${s.name.trim() || si + 1}`, () => {
+              const elsewhere = s.was ? rows(SLOTS.section).filter(c => c && c.elective_track === t &&
+                String(c.elective_subtrack || "").trim() === s.was && c.slot_id !== r.slot_id).length : 0;
+              if (elsewhere && !window.confirm(`Remove the sub-track “${s.was}”? Its ${elsewhere} course${elsewhere === 1 ? "" : "s"} in other slots go too.`)) return;
+              if (s.was) removed.push([t, s.was]);
+              for (let k = draft.length - 1; k >= 0; k--) if (draft[k].track === t && draft[k].sub === s.name.trim()) draft.splice(k, 1);
+              tree[t].splice(si, 1);
+              draw();
+            }));
+            box.appendChild(head);
+            draft.forEach((d, k) => {
+              if (d.track !== t || d.sub !== s.name.trim()) return;
+              const line = el("div", "slot-course");
+              line.appendChild(inp(d.code, "Code", "slot-code", v => { d.code = v; }));
+              line.appendChild(inp(d.title, "Course title", "slot-title", v => { d.title = v; }));
+              line.appendChild(inp(d.credits, "Cr", "slot-cr", v => { d.credits = v; }, "number"));
+              if (!ro) line.appendChild(xBtn("Remove this course", () => { draft.splice(k, 1); draw(); }));
+              box.appendChild(line);
+            });
+            if (!ro) {
+              const add = el("button", "btn btn-ghost btn-sm", "+ Add course");
+              add.type = "button";
+              add.addEventListener("click", () => {
+                if (!s.name.trim()) { name.focus(); name.placeholder = "Name the sub-track first"; return; }
+                draft.push({ track: t, sub: s.name.trim(), code: "", title: "", credits: num(r.credits) ?? "" });
+                draw();
+                const boxes = grid.querySelectorAll(".slot-col")[TR.indexOf(t)].querySelectorAll(".slot-sub")[si]
+                  .querySelectorAll(".slot-course .slot-code");
+                if (boxes.length) boxes[boxes.length - 1].focus();
+              });
+              box.appendChild(add);
+            }
+            col.appendChild(box);
+          });
+          if (!ro) {
+            const add = el("button", "btn btn-ghost btn-sm slot-add-sub", "+ Add sub-track");
+            add.type = "button";
+            add.addEventListener("click", () => {
+              tree[t].push({ name: "", was: "" });
+              draw();
+              const names = grid.querySelectorAll(".slot-col")[TR.indexOf(t)].querySelectorAll(".slot-sub-name");
+              if (names.length) names[names.length - 1].focus();
+            });
+            col.appendChild(add);
+          }
+          grid.appendChild(col);
+        });
+      };
+      draw();
+      save = () => {
+        for (const t of TR) {
+          const names = tree[t].map(s => s.name.trim()).filter(Boolean);
+          if (new Set(names.map(x => x.toLowerCase())).size !== names.length) {
+            window.alert(`Two ${t} sub-tracks have the same name — give each its own.`);
+            return false;
+          }
+        }
+        const keep = draft.filter(d => d.code.trim() || d.title.trim());
+        if (keep.some(d => !d.title.trim())) { window.alert("Give each course its title, or remove it."); return false; }
+        const all = rows(SLOTS.section);
+        // renamed sub-tracks carry their courses in every slot; removed ones take them away
+        TR.forEach(t => tree[t].forEach(s => {
+          if (s.was && s.name.trim() && s.was !== s.name.trim())
+            all.forEach(c => { if (c && c.elective_track === t && String(c.elective_subtrack || "").trim() === s.was) c.elective_subtrack = s.name.trim(); });
+        }));
+        for (let k = all.length - 1; k >= 0; k--) {
+          const c = all[k];
+          if (!c) continue;
+          if (c.slot_id === r.slot_id || removed.some(([t, n]) => c.elective_track === t && String(c.elective_subtrack || "").trim() === n))
+            all.splice(k, 1);
+        }
+        keep.forEach(d => all.push({ elective_track: d.track, elective_subtrack: d.sub, course_code: d.code.trim(),
+          course_title: d.title.trim(), credits: num(d.credits), semester: r.semester, slot_id: r.slot_id, slot: label }));
+        state.details.dse_tracks = Object.fromEntries(TR.map(t => [t, tree[t].map(s => s.name.trim()).filter(Boolean)]));
+        return true;
+      };
+    }
+    if (!ro) {
+      const ok = el("button", "btn btn-gold", "Save courses");
+      ok.type = "button";
+      ok.addEventListener("click", () => {
+        if (!save()) return;
+        syncSlots();
+        touch();
+        ctl.close();
+        slotRedraw();
+      });
+      const cancel = el("button", "btn btn-ghost", "Cancel");
+      cancel.type = "button";
+      cancel.addEventListener("click", () => ctl.close());
+      foot.appendChild(cancel);
+      foot.appendChild(ok);
+    }
+    ctl = Review.modal({ title: `${label} — courses`, sub, body, foot: ro ? null : foot });
+    ctl.panel.classList.add("slot-panel");
+    if (SLOTS.tracks) ctl.panel.classList.add("is-wide");
+    const first = body.querySelector("input");
+    if (first && !ro) first.focus();
+  }
+
   /** Annexure I: a list of courses for each minor named in Programme
       details (section.buckets_from), each with its own "+ Add a course".
       The rows stay one list, each carrying its minor (section.bucket_field). */
@@ -2780,6 +3063,8 @@
     function drawRow(row, i, shown, g) {
       if (!CTX.readonly && settle(row)) settled = true;
       const lang = LANG_OK && isLang(row) ? langEditor(row, () => { touch(); showTotals(); }) : null;
+      // a slot row (Minor 1, Track Specialisation 1 …): its label and its courses' pop-up
+      const slot = section.key === "semester_structure" && isSlot(row) ? (syncSlots() && touch(), row) : null;
       const tr = el("tr");
       tr.dataset.row = i;
       tr._row = row;
@@ -2800,6 +3085,13 @@
         }
         const holder = el("div");
         holder.dataset.field = c.name;
+        if (slot && slotFresh(row) && (c.name === "course_code" || c.name === "course_title")) {
+          td.className = "rt-slot";
+          holder.appendChild(c.name === "course_code" ? el("span", "slot-chip", slotLabel(row)) : slotButton(row));
+          td.appendChild(holder);
+          tr.appendChild(td);
+          return;
+        }
         if (lang && (c.name === "course_code" || c.name === "course_title")) {
           td.className = "rt-lang";
           holder.appendChild(c.name === "course_code" ? lang.codes : lang.titles);
@@ -2825,7 +3117,32 @@
         }
         const input = makeInput(c, row[c.name], (v) => {
           const wasLang = LANG_OK && isLang(row);
+          const wasSlot = isSlot(row);
           row[c.name] = v;
+          if (c.name === "nep_category" && SLOTS && wasSlot !== isSlot(row)) {
+            if (wasSlot) {
+              // no longer a slot: its courses go, after asking
+              const mine = rows(SLOTS.section).filter(x => x && x.slot_id && x.slot_id === row.slot_id);
+              if (mine.length && !window.confirm(`This row's ${mine.length} course${mine.length === 1 ? "" : "s"} in the annexure go too. Go on?`)) {
+                row[c.name] = SLOTS.category;
+                input.value = SLOTS.category;
+                return;
+              }
+              const all = rows(SLOTS.section);
+              for (let k = all.length - 1; k >= 0; k--) if (all[k] && all[k].slot_id === row.slot_id) all.splice(k, 1);
+              if (SLOT_NAME.test(String(row.course_title || "").trim())) row.course_title = "";
+              delete row.slot_id;
+            } else {
+              slotList();
+              if (!String(row.course_code || "").trim()) row.course_title = slotLabel(row);
+            }
+            syncSlots();
+            touch();
+            slotRedraw();
+            // a new slot: its pop-up opens at once
+            if (isSlot(row)) setTimeout(() => slotPopup(row), 50);
+            return;
+          }
           if (c.name === "nep_category" && LANG_OK && wasLang !== isLang(row)) {
             // the row changes shape: one code and title, or a list of languages
             const now = drawRow(row, rows(section.key).indexOf(row), shown, g);

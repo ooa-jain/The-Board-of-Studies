@@ -726,12 +726,16 @@ def stage(stage_key, programme_code=None):
         from .schema import is_pg, without_minors
         if not is_pg(deg):
             page_stage = without_minors(page_stage)
-    # the DSE basket of tracks (the test department, as the Office sets it up)
+    # Tracks and Sub-tracks, and the structure's slot rows, as Admin › Track based rules sets the department
+    from .schema import track_mode, with_slots
+    mode = track_mode(dept)
     if stage_key == "prog_curriculum" and has_tracks(dept) and page_stage.get("level") != "PG":
         from .schema import track_tree, with_dse_basket
-        page_stage = with_dse_basket(page_stage, keep_minors=not flow)
+        page_stage = with_dse_basket(page_stage, mode)
         if isinstance(data, dict) and isinstance(data.get("details"), dict):
             data["details"]["dse_tracks"] = track_tree(data["details"].get("dse_tracks"))
+    if stage_key == "prog_curriculum" and page_stage.get("level") != "PG":
+        page_stage = with_slots(page_stage, mode)
     if stage_key == "prog_curriculum" and dept.get("dept_code") in SKILL_TAGS_FOR:
         from .schema import plain_specialisation
         page_stage = plain_specialisation(page_stage)

@@ -854,8 +854,8 @@ def r_dse_basket_matches_structure(data, ctx, sk):
     structure = _rows(data, "semester_structure")
     out, seen = [], {}
     for i, r in enumerate(_rows(data, sk)):
-        if not r.get("semester"):
-            continue
+        if not r.get("semester") or r.get("slot_id"):
+            continue                       # a slot's course: checked against its slot (slot_courses)
         name = r.get("course_title") or r.get("course_code") or f"row {i + 1}"
         group = (str(r.get("elective_track") or "").strip(), str(r.get("elective_subtrack") or "").strip(),
                  _num(r.get("semester")))
@@ -873,6 +873,41 @@ def r_dse_basket_matches_structure(data, ctx, sk):
         fmt = lambda v: f"{'?' if v is None else f'{v:g}'} credits"
         out.append(warn(f"DSE basket: “{name}” should match “{slot.get('course_title')}” in the programme "
                         f"structure — {fmt(want)}; it has {fmt(mine)}.", section=sk, row=i, field="credits"))
+    return out
+
+
+def r_slot_courses(data, ctx, sk):
+    """Each slot of the programme structure (Minor 1, Track Specialisation 1 …)
+    has its courses in this annexure; each course here belongs to a slot that
+    is still there, and (Minors) carries its credits."""
+    from .schema import slot_kind, slot_rows
+    mode = ctx.get("track_mode")
+    if not mode:
+        return []
+    slots = slot_rows(_rows(data, "semester_structure"), mode)
+    by_id = {sid: (label, row) for sid, label, row in slots}
+    rows = _rows(data, sk)
+    out = []
+    for i, r in enumerate(rows):
+        sid = str(r.get("slot_id") or "")
+        if not sid:
+            continue
+        name = r.get("course_title") or r.get("course_code") or f"row {i + 1}"
+        if sid not in by_id:
+            out.append(warn(f"“{name}” was offered in a slot the programme structure no longer has — "
+                            f"remove it, or choose its slot again.", section=sk, row=i, field="slot"))
+            continue
+        label, slot = by_id[sid]
+        if not slot_kind(mode)["tracks"] and _num(slot.get("credits")) is not None \
+                and _num(r.get("credits")) != _num(slot.get("credits")):
+            out.append(warn(f"“{name}” ({label}) should carry the {_num(slot.get('credits')):g} credits "
+                            f"of {label} in the programme structure.", section=sk, row=i, field="credits"))
+    have = {str(r.get("slot_id") or "") for r in rows}
+    for sid, label, slot in slots:
+        if sid not in have:
+            out.append(warn(f"{label} (semester {slot.get('semester') or '?'}) has no courses yet — "
+                            f"open it from the programme structure (→ Courses) and add them.",
+                            section="semester_structure", row=None))
     return out
 
 
@@ -908,9 +943,12 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
         from .schema import without_minors
         stage = without_minors(stage)
     if ctx.get("tracks") and stage_key == "prog_curriculum":
-        # the DSE basket of tracks (the test department)
+        # Tracks and Sub-tracks (Admin › Track based rules)
         from .schema import with_dse_basket
-        stage = with_dse_basket(stage, keep_minors=not flow)
+        stage = with_dse_basket(stage, ctx.get("track_mode") or "flow")
+    if stage_key == "prog_curriculum" and ctx.get("track_mode"):
+        from .schema import with_slots
+        stage = with_slots(stage, ctx["track_mode"])
     # an upload box the Office has made not mandatory
     from .keyword_match import relax
     stage = relax(stage)
@@ -982,11 +1020,13 @@ def build_context(submission: dict, programme: dict | None = None, rules_doc: di
             from .db import get_db
             from .schema import is_flow, is_pg
             dept = get_db().departments.find_one({"dept_code": submission.get("dept_code")},
-                                                 {"credit_rules": 1, "school": 1, "faculty": 1, "dept_code": 1, "test_mode": 1}) \
+                                                 {"credit_rules": 1, "school": 1, "faculty": 1, "dept_code": 1, "test_mode": 1,
+                                                  "track_mode": 1}) \
                 if submission.get("dept_code") else None
             ctx["flow"] = is_flow(dept) and not is_pg(deg)
-            from .schema import has_tracks
+            from .schema import has_tracks, track_mode
             ctx["tracks"] = has_tracks(dept) and not is_pg(deg)
+            ctx["track_mode"] = track_mode(dept) if not is_pg(deg) else None
         except Exception:
             ctx["flow"] = False
         ctx["track"] = U.get_track(deg)

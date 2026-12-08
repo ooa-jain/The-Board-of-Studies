@@ -586,41 +586,57 @@ def _minors_table(doc, minors, width, order=()):
         if n not in names:
             names.append(n)
     k = len(names)
-    t = doc.add_table(rows=0, cols=1 + 2 * k)
+    # slots from the programme structure (Minor 1, Minor 2 …): a column of their own
+    sl = 1 if any(str(m.get("slot") or "").strip() for m in minors) else 0
+    t = doc.add_table(rows=0, cols=1 + sl + 2 * k)
     _borders(t)
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
     _band(t, "Annexure – I – Minor", GREEN, size=10)
     top = t.add_row().cells
-    _shade(top[0], GREEN)
+    for j in range(1 + sl):
+        _shade(top[j], GREEN)
     for i, n in enumerate(names):
-        cell = top[1 + 2 * i].merge(top[2 + 2 * i])
+        cell = top[1 + sl + 2 * i].merge(top[2 + sl + 2 * i])
         _write(cell, n.upper(), bold=True, size=9, align=WD_ALIGN_PARAGRAPH.CENTER)
         _shade(cell, GREEN)
     hr = t.add_row().cells
     _write(hr[0], "Semester", bold=True, size=9, align=WD_ALIGN_PARAGRAPH.CENTER)
     _shade(hr[0], GREEN)
+    if sl:
+        _write(hr[1], "Slot", bold=True, size=9, align=WD_ALIGN_PARAGRAPH.CENTER)
+        _shade(hr[1], GREEN)
     for i in range(k):
         for j, h in enumerate(("Course Code", "COURSE TITLE")):
-            _write(hr[1 + 2 * i + j], h, bold=True, size=8.5, align=WD_ALIGN_PARAGRAPH.CENTER)
-            _shade(hr[1 + 2 * i + j], GREEN)
+            _write(hr[1 + sl + 2 * i + j], h, bold=True, size=8.5, align=WD_ALIGN_PARAGRAPH.CENTER)
+            _shade(hr[1 + sl + 2 * i + j], GREEN)
     by = {n: [m for m in minors if (str(m.get("minor_title") or "").strip() or "Minor") == n] for n in names}
     for s in _sems(minors):
-        cols = [[m for m in by[n] if _num(m.get("semester")) == s] for n in names]
-        for line in range(max(len(c) for c in cols) or 1):
-            cells = t.add_row().cells
-            _write(cells[0], _fmt(s), size=9, align=WD_ALIGN_PARAGRAPH.CENTER)
-            for i, c in enumerate(cols):
-                if line < len(c):
-                    _write(cells[1 + 2 * i], c[line].get("course_code") or "", size=8.5)
-                    _write(cells[2 + 2 * i], c[line].get("course_title") or "", size=8.5)
-    each = (width * 0.92) / max(k, 1)
-    _widths(t, [width * 0.08] + [each * 0.36, each * 0.64] * k)
+        in_sem = [m for m in minors if _num(m.get("semester")) == s]
+        groups = []
+        for m in in_sem:
+            g = str(m.get("slot") or "").strip() if sl else ""
+            if g not in groups:
+                groups.append(g)
+        for g in groups:
+            cols = [[m for m in by[n] if _num(m.get("semester")) == s
+                     and (not sl or str(m.get("slot") or "").strip() == g)] for n in names]
+            for line in range(max(len(c) for c in cols) or 1):
+                cells = t.add_row().cells
+                _write(cells[0], _fmt(s), size=9, align=WD_ALIGN_PARAGRAPH.CENTER)
+                if sl:
+                    _write(cells[1], g, size=8.5, align=WD_ALIGN_PARAGRAPH.CENTER)
+                for i, c in enumerate(cols):
+                    if line < len(c):
+                        _write(cells[1 + sl + 2 * i], c[line].get("course_code") or "", size=8.5)
+                        _write(cells[2 + sl + 2 * i], c[line].get("course_title") or "", size=8.5)
+    each = (width * (0.92 - 0.1 * sl)) / max(k, 1)
+    _widths(t, [width * 0.08] + [width * 0.1] * sl + [each * 0.36, each * 0.64] * k)
 
 
 KIND_ORDER = {"Track core": 0, "Track elective": 1}
 
 
-def _dse_basket_table(doc, rows, width, order=(), annexure="I"):
+def _dse_basket_table(doc, rows, width, order=(), annexure="I", title="DSE Tracks — Tracks and Sub-tracks"):
     """Annexure I of an AICTE programme (B.Tech …): the DSE basket — for each
     Track, its Sub-tracks' track core and track elective courses."""
     names = [str(x).strip() for x in (list(order) if isinstance(order, dict) else order) if str(x or "").strip()]
@@ -628,11 +644,12 @@ def _dse_basket_table(doc, rows, width, order=(), annexure="I"):
         n = str(r.get("elective_track") or "").strip() or "Track"
         if n not in names:
             names.append(n)
-    heads = ("Sub-track", "Semester", "Course Code", "Course Title", "Credits")
+    sl = any(str(r.get("slot") or "").strip() for r in rows)
+    heads = ("Sub-track",) + (("Slot",) if sl else ()) + ("Semester", "Course Code", "Course Title", "Credits")
     t = doc.add_table(rows=0, cols=len(heads))
     _borders(t)
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
-    _band(t, f"Annexure – {annexure} – DSE Basket: Tracks and Sub-tracks", GREEN, size=10)
+    _band(t, f"Annexure – {annexure} – {title}", GREEN, size=10)
     hr = t.add_row().cells
     for i, h in enumerate(heads):
         _write(hr[i], h, bold=True, size=8.5, align=WD_ALIGN_PARAGRAPH.CENTER)
@@ -649,12 +666,13 @@ def _dse_basket_table(doc, rows, width, order=(), annexure="I"):
                                  str(r.get("elective_subtrack") or ""), _num(r.get("semester")) or 0))
         for r in mine:
             c = t.add_row().cells
-            vals = (r.get("elective_subtrack"), _fmt(r.get("semester")), r.get("course_code"),
-                    r.get("course_title"), _fmt(r.get("credits")))
+            vals = (r.get("elective_subtrack"),) + ((r.get("slot"),) if sl else ()) + \
+                (_fmt(r.get("semester")), r.get("course_code"), r.get("course_title"), _fmt(r.get("credits")))
+            mid = (1 + sl, 4 + sl) + ((1,) if sl else ())
             for i, v in enumerate(vals):
                 _write(c[i], "" if v is None else str(v), size=8.5,
-                       align=WD_ALIGN_PARAGRAPH.CENTER if i in (1, 4) else None)
-    _widths(t, [width * w for w in (0.22, 0.1, 0.14, 0.44, 0.1)])
+                       align=WD_ALIGN_PARAGRAPH.CENTER if i in mid else None)
+    _widths(t, [width * w for w in ((0.2, 0.14, 0.08, 0.13, 0.36, 0.09) if sl else (0.22, 0.1, 0.14, 0.44, 0.1))])
 
 
 def _pg_semester_tables(doc, rows, width):
@@ -740,16 +758,18 @@ def curriculum_docx(db, dept_code, year, programme_code):
     else:
         _para(doc, "No courses entered yet.", size=10, align=WD_ALIGN_PARAGRAPH.LEFT)
 
-    minors = [m for m in (cur.get("minors") or []) if isinstance(m, dict)] if not flow else []
+    from .schema import basket_title, track_mode
+    # Minors in UGC (no track); the track annexure in the two track modes
+    minors = [m for m in (cur.get("minors") or []) if isinstance(m, dict)] \
+        if not flow and track_mode(_dept) == "ugc" else []
     if minors:
         _page_break(doc)
         _minors_table(doc, minors, width, (cur.get("details") or {}).get("minor_streams") or ())
     basket = [m for m in (cur.get("dse_basket") or []) if isinstance(m, dict)]
     if basket:
-        # AICTE (B.Tech …): the DSE basket of tracks and sub-tracks in place of minors
         _page_break(doc)
         _dse_basket_table(doc, basket, width, (cur.get("details") or {}).get("dse_tracks") or (),
-                          annexure="II" if minors else "I")
+                          annexure="II" if minors else "I", title=basket_title(_dept))
     doc.core_properties.title = _title(f"{name} — Curriculum {batch}".strip())
     return _save(doc)
 

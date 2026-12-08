@@ -55,10 +55,10 @@ def test_no_ugc_test_department_has_a_dse_basket_in_place_of_minors(app, client)
     assert sec["bucket_field"] == "elective_track" and sec["bucket_sub"] == "elective_subtrack"
     assert sec["buckets_in_flow"]
     names = [c["name"] for c in sec["columns"]]
-    assert names[:3] == ["elective_track", "elective_subtrack", "semester"]
+    assert names[:4] == ["elective_track", "elective_subtrack", "slot", "semester"]
     assert "course_kind" not in names and "elective_option" not in names
     # no L-T-P-E in a sub-track: only its semester, code, title and credits
-    assert names[2:] == ["semester", "course_code", "course_title", "credits"]
+    assert names[3:] == ["semester", "course_code", "course_title", "credits"]
     details = next(s for s in stage["sections"] if s["key"] == "details")
     f = next(f for f in details["fields"] if f["name"] == "dse_tracks")
     assert f["type"] == "track_tree" and f["tracks"] == ["Professional", "Entrepreneurship", "Research"]
@@ -74,17 +74,16 @@ def test_no_ugc_test_department_has_a_dse_basket_in_place_of_minors(app, client)
     assert not [i for i in issues if i.get("section") == "dse_basket"], issues
 
 
-def test_ugc_with_tracks_keeps_minors_and_adds_the_basket(app, client):
+def test_ugc_with_tracks_has_minor_tracks_in_place_of_minors(app, client):
     login(client, *_test_dept(app, "ugc_tracks"))
     stage, _ = _stage(client)
     keys = [s["key"] for s in stage["sections"]]
-    assert "minors" in keys and "dse_basket" in keys
-    assert keys.index("dse_basket") == keys.index("minors") + 1
+    assert "minors" not in keys and "dse_basket" in keys
     assert not stage.get("flow")
     sec = next(s for s in stage["sections"] if s["key"] == "dse_basket")
-    assert "Annexure II" in sec["title"]
+    assert sec["title"].startswith("Minor Tracks") and "Annexure I" in sec["title"]
     names = [f["name"] for s in stage["sections"] if s["key"] == "details" for f in s["fields"]]
-    assert "minor_streams" in names and "dse_tracks" in names
+    assert "minor_streams" not in names and "dse_tracks" in names
     spec = [f for s in stage["sections"] if s["key"] == "details" for f in s["fields"] if f["name"] == "specialisation"]
     assert spec[0]["label"] == "Specialisation"
 
@@ -161,7 +160,7 @@ def test_the_dse_basket_is_in_the_curriculum_document(app, client):
         out = curriculum_docx(get_db(), "TEST", app.config["ACADEMIC_YEAR"], "BCMREG")
     text = "\n".join(c.text for t in Document(io.BytesIO(out.getvalue())).tables
                      for row in t.rows for c in row.cells)
-    assert "DSE Basket" in text and "Big Data Analytics & Distributed Systems" in text
+    assert "DSE Tracks" in text and "Big Data Analytics & Distributed Systems" in text
     assert "Data Engineering" in text and "L-T-P-E" not in text
 
 
@@ -191,13 +190,15 @@ def test_admin_chooses_what_the_test_login_copies(app, client):
     assert "test-settings" in page
 
 
-def test_other_no_ugc_departments_are_unchanged(app, client):
+def test_other_no_ugc_departments_have_dse_tracks_too(app, client):
     u, p = make_department(app, "COM", "Department of Commerce", "School of Design, Media and Creative Arts")
     login(client, u, p)
     stage, _ = _stage(client)
     spec = [f for s in stage["sections"] if s["key"] == "details" for f in s["fields"] if f["name"] == "specialisation"]
     assert spec[0]["label"] == "Specialisation (Major)"
-    assert stage.get("flow") is True and not stage.get("tracks")
+    # every No UGC department is "Non-UGC — with track" unless the Office chooses otherwise
+    assert stage.get("flow") is True and stage.get("tracks") is True
+    assert stage["slots"]["label"] == "Track Specialisation"
     struct = next(s for s in stage["sections"] if s["key"] == "semester_structure")
     assert "elective_track" not in [c["name"] for c in struct["columns"]]
 

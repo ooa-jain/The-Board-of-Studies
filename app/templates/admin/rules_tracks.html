@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Track based rules{% endblock %}
+
+{% block header %}
+<div class="page-head">
+  <div class="wrap">
+    <div>
+      <div class="crumbs"><a href="{{ url_for('admin.dashboard') }}">Home</a> <span>›</span> Track based rules</div>
+      <h1>Track based rules</h1>
+      <p>For each department, choose how its UG curriculum is filed. In the programme structure, the
+        department chooses the course category and the row becomes a numbered slot; its courses go in a
+        pop-up and fill the annexure.</p>
+    </div>
+    <div class="spacer head-aside">
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.rules_ugc') }}">Rules &amp; UGC</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+{% set editable = can('settings', 'edit') %}
+<div class="tr-modes">
+  <div class="card tr-mode"><h3>{{ labels.ugc }}</h3>
+    <p class="small">UGC credits. <strong>Minor</strong> in the structure becomes <strong>Minor 1, Minor 2 …</strong>;
+      its pop-up lists each minor's course for that slot (minor, code, title). Fills the
+      <strong>Minor / Honours annexure</strong>.</p></div>
+  <div class="card tr-mode"><h3>{{ labels.ugc_tracks }}</h3>
+    <p class="small">UGC credits. <strong>Minor</strong> becomes <strong>Minor 1, Minor 2 …</strong>; its pop-up has
+      Professional, Entrepreneurship and Research, their sub-tracks, and each sub-track's courses (code, title,
+      credits). Fills the <strong>Minor Tracks annexure</strong>.</p></div>
+  <div class="card tr-mode"><h3>{{ labels.flow }}</h3>
+    <p class="small">No UGC credit rule, semesters 1 to 8. <strong>DSE</strong> becomes
+      <strong>Track Specialisation 1, 2 …</strong>, with the same pop-up of tracks and sub-tracks. Fills the
+      <strong>DSE Tracks annexure</strong>.</p></div>
+</div>
+<p class="small muted ru-count">{{ total }} departments ·
+  {{ counts.ugc }} {{ labels.ugc }} · {{ counts.ugc_tracks }} {{ labels.ugc_tracks }} · {{ counts.flow }} {{ labels.flow }}</p>
+<form method="post" class="ru-form">
+  {% for school, depts in schools %}
+  <section class="card ru-school" data-school>
+    <div class="ru-school-head">
+      <h2>{{ school }} <span class="ru-n">{{ depts|length }}</span></h2>
+      {% if editable %}
+      <div class="ru-all" role="group" aria-label="Set every department in {{ school }}">
+        <span class="small muted">Set all:</span>
+        {% for key, label in labels.items() %}
+        <button type="button" class="btn btn-ghost btn-sm" data-set="{{ key }}">{{ label }}</button>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    <ul class="ru-list">
+      {% for d in depts %}
+      <li class="ru-row tr-row" data-mode="{{ d.mode }}">
+        <div class="ru-name"><strong>{{ d.dept_name or d.dept_code }}</strong>
+          <small>{{ d.dept_code }}{% if d.campus %} · {{ d.campus }}{% endif %}{% if d.active is sameas false %} · inactive{% endif %}{% if not d.track_mode and not d.test_mode %} · <span class="ru-auto">by its UGC rule</span>{% endif %}</small></div>
+        <div class="ru-seg" role="radiogroup" aria-label="Track based rules for {{ d.dept_name or d.dept_code }}">
+          {% for key, label in labels.items() %}
+          <label class="ru-opt">
+            <input type="radio" name="mode.{{ d.dept_code }}" value="{{ key }}" {{ 'checked' if d.mode == key }} {{ 'disabled' if not editable }}>
+            <span>{{ label }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% else %}
+  <div class="card"><div class="card-body"><p class="muted">No departments yet.</p></div></div>
+  {% endfor %}
+  {% if editable and schools %}
+  <div class="ru-save"><button class="btn" type="submit">Save</button></div>
+  {% endif %}
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  function paint(row) {
+    var on = row.querySelector("input:checked");
+    row.dataset.mode = on ? on.value : "";
+  }
+  document.querySelectorAll(".tr-row").forEach(function (row) {
+    row.addEventListener("change", function () { paint(row); });
+  });
+  document.querySelectorAll("[data-school] [data-set]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var box = b.closest("[data-school]");
+      box.querySelectorAll("input[value=" + b.dataset.set + "]").forEach(function (i) { i.checked = true; });
+      box.querySelectorAll(".tr-row").forEach(paint);
+    });
+  });
+})();
+</script>
+{% endblock %}

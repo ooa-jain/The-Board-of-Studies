@@ -856,7 +856,8 @@ def copy_test_department(db, copy_of, mode):
     from .workflow import master_programmes
     src = db.departments.find_one({"dept_code": copy_of}) if copy_of != TEST_CODE else None
     mode = mode if mode in TEST_MODES else "flow"
-    upd = {"test_mode": mode, "credit_rules": "flow" if mode == "flow" else "ugc", "updated_at": now()}
+    upd = {"test_mode": mode, "track_mode": mode, "credit_rules": "flow" if mode == "flow" else "ugc",
+           "updated_at": now()}
     if src:
         upd.update({"test_copy_of": src["dept_code"],
                     "school": src.get("school", ""), "faculty": src.get("faculty", ""),
@@ -881,7 +882,7 @@ def prepare_test_department(db):
     # no such department (a fresh database): the B.Tech list from the workbook
     have = {r.get("programme_code") for r in dept.get("programmes_master") or [] if isinstance(r, dict)}
     add = [r for r in _btech_programmes() if r.get("programme_code") not in have]
-    upd = {"$set": {"credit_rules": "flow", "test_mode": "flow", "updated_at": now()}}
+    upd = {"$set": {"credit_rules": "flow", "test_mode": "flow", "track_mode": "flow", "updated_at": now()}}
     if add:
         upd["$push"] = {"programmes_master": {"$each": add}}
     db.departments.update_one({"_id": dept["_id"]}, upd)
@@ -2691,8 +2692,10 @@ def rules_ugc():
             if want not in CREDIT_RULE_MODES:
                 continue
             if credit_mode(d) != want:
+                # its Track based rules mode follows: UGC — no track, or Non-UGC — with track
                 db.departments.update_one({"_id": d["_id"]},
-                                          {"$set": {"credit_rules": want, "updated_at": now()}})
+                                          {"$set": {"credit_rules": want, "updated_at": now(),
+                                                    "track_mode": "flow" if want == "flow" else "ugc"}})
                 audit(_actor(), "rules_ugc." + want, d["dept_code"])
                 changed += 1
         flash(f"Saved — {changed} department{'s' if changed != 1 else ''} changed." if changed
@@ -2712,6 +2715,47 @@ def rules_ugc():
     return render_template("admin/rules_ugc.html", schools=sorted(schools.items()),
                            modes=CREDIT_RULE_MODES, total=len(depts), flow_count=flow_count)
 
+
+
+# ---------------------------------------------------------------------------
+# Track based rules — for each department, under its school, one of three:
+# UGC — no track (Minor 1, 2 … each with its minors' courses), UGC — with
+# track (Minor 1, 2 … under Professional / Entrepreneurship / Research and
+# their sub-tracks) or Non-UGC — with track (Track Specialisation 1, 2 …).
+# The UGC / No UGC rule follows.
+# ---------------------------------------------------------------------------
+
+@bp.route("/rules-tracks", methods=["GET", "POST"])
+@admin_required
+def rules_tracks():
+    from .schema import TRACK_MODE_LABELS, track_mode
+    db = get_db()
+    q = scope_q()
+    fields = {"dept_code": 1, "dept_name": 1, "school": 1, "faculty": 1, "campus": 1, "active": 1,
+              "credit_rules": 1, "track_mode": 1, "test_mode": 1}
+    if request.method == "POST":
+        changed = 0
+        for d in db.departments.find(q, fields):
+            want = request.form.get("mode." + d["dept_code"])
+            if want not in TRACK_MODE_LABELS or track_mode(d) == want:
+                continue
+            upd = {"track_mode": want, "credit_rules": "flow" if want == "flow" else "ugc", "updated_at": now()}
+            if d.get("test_mode"):
+                upd["test_mode"] = want          # the test login's Mode says the same
+            db.departments.update_one({"_id": d["_id"]}, {"$set": upd})
+            audit(_actor(), "rules_tracks." + want, d["dept_code"])
+            changed += 1
+        flash(f"Saved — {changed} department{'s' if changed != 1 else ''} changed. "
+              "Their curriculum pages follow at once." if changed else "Nothing changed.", "success")
+        return redirect(url_for("admin.rules_tracks"))
+    depts = list(db.departments.find(q, fields).sort([("school", 1), ("dept_name", 1)]))
+    schools, counts = {}, {k: 0 for k in TRACK_MODE_LABELS}
+    for d in depts:
+        d["mode"] = track_mode(d)
+        counts[d["mode"]] += 1
+        schools.setdefault(d.get("school") or "No school given", []).append(d)
+    return render_template("admin/rules_tracks.html", schools=sorted(schools.items()),
+                           labels=TRACK_MODE_LABELS, total=len(depts), counts=counts)
 
 
 # ---------------------------------------------------------------------------

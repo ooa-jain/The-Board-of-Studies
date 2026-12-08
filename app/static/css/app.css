@@ -5274,6 +5274,14 @@ a.subm-doc:hover { border-color: var(--ink-800, #0e2a5c); }
   border: 1px dashed var(--line); border-radius: 8px; }
 .de-removed form { margin: 0; }
 .ru-auto { color: var(--warn); font-weight: 600; }
+/* Track based rules */
+.tr-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 14px; }
+.tr-mode, .tr-modes > .card + .card { padding: 12px 14px; margin: 0; }
+.tr-mode h3 { margin: 0 0 4px; font-size: .95rem; }
+.tr-mode p { margin: 0; color: var(--ink-soft); }
+.tr-row[data-mode="ugc_tracks"] { background: #eef5ff; }
+.tr-row[data-mode="flow"] { background: var(--warn-bg); }
+@media (max-width: 900px) { .tr-modes { grid-template-columns: 1fr; } }
 
 /* Classification of Credits: a total outside UGC Table 2 (as the Office set it) */
 .cd-table td.cd-off, .cd-table tr.cd-type.is-chosen td.cd-off { background: var(--err-bg); color: var(--err); font-weight: 700; box-shadow: inset 0 0 0 1px var(--err); }
@@ -5532,3 +5540,28 @@ body.is-intro { margin: 0; background: #060c1a; color: #fff; }
 .sk-co-chip:disabled { cursor: default; }
 table.sheet .bta-sel.is-auto, table.sheet .co-pick.is-auto > .co-sum { border-style: dashed; border-color: #f5c26b; background: #fffaf0; }
 
+
+/* Slot rows in the programme structure (Minor 1, Track Specialisation 1 …) and their pop-up */
+.rt-slot > div { display: flex; align-items: center; gap: 6px; }
+.slot-chip { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #eef5ff;
+  color: var(--jain-blue); font-weight: 700; font-size: .82rem; white-space: nowrap; border: 1px solid #cfe0f7; }
+.slot-open { white-space: nowrap; font-weight: 600; }
+.slot-panel { width: min(760px, 100%); }
+.slot-panel.is-wide { width: min(1180px, 100%); }
+.slot-help { margin: 0 0 12px; font-size: .86rem; color: var(--jain-grey); }
+.slot-table { width: 100%; margin-bottom: 10px; }
+.slot-table input { width: 100%; }
+.slot-foot { display: flex; justify-content: flex-end; gap: 10px; }
+.slot-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.slot-col { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex;
+  flex-direction: column; gap: 8px; }
+.slot-col-head { font-weight: 700; color: var(--jain-blue); font-size: .92rem; }
+.slot-sub { border: 1px solid #e4e8ee; border-radius: 10px; padding: 8px; background: #f8f9fb; display: flex;
+  flex-direction: column; gap: 6px; }
+.slot-sub-head { display: flex; gap: 6px; align-items: center; }
+.slot-sub-name { flex: 1; min-width: 0; font-weight: 600; }
+.slot-course { display: grid; grid-template-columns: 78px minmax(0, 1fr) 48px auto; gap: 4px; align-items: center; }
+.slot-course input, .slot-sub-name { padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px;
+  font: inherit; font-size: .84rem; background: #fff; }
+.slot-add-sub { align-self: flex-start; }
+@media (max-width: 860px) { .slot-grid { grid-template-columns: 1fr; } }

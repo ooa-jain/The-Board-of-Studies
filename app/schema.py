@@ -1354,8 +1354,14 @@ FLOW_LABELS = {**CATEGORY_LABELS,
 # For now only the test department sees it, as the Office sets it up
 # (Departments › Test login): "ugc_tracks" keeps the Minors and adds the
 # basket; "flow" (No UGC) has the basket in place of the Minors.
-TRACKS_FOR = ("TEST",)
-TRACK_MODES = ("ugc_tracks", "flow")
+# The three ways a UG curriculum is filed, chosen for each department in
+# Admin › Track based rules: the slot category in the programme structure
+# (Minor / DSE) becomes "Minor 1", "Track Specialisation 1" …, each slot's
+# courses entered in a pop-up and listed in its annexure.
+TRACK_MODE_LABELS = {"ugc": "UGC — no track", "ugc_tracks": "UGC — with track",
+                     "flow": "Non-UGC — with track"}
+TRACK_MODES_ALL = tuple(TRACK_MODE_LABELS)
+TRACK_MODES = ("ugc_tracks", "flow")                   # the modes with Tracks and Sub-tracks
 DSE_TRACKS = ["Professional", "Entrepreneurship", "Research"]
 DSE_TRACKS_FIELD = {
     "name": "dse_tracks", "label": "DSE basket — Tracks and Sub-tracks", "type": "track_tree", "wide": True,
@@ -1395,10 +1401,46 @@ DSE_BASKET = {
 SKILL_TAGS_FOR = ("TEST",)
 
 
-def has_tracks(department) -> bool:
-    """The DSE basket: the test department, set to UGC with tracks or No UGC."""
+def basket_title(department) -> str:
+    """The track annexure's name in the department's mode."""
+    return ("Minor Tracks" if track_mode(department) == "ugc_tracks" else "DSE Tracks") + " — Tracks and Sub-tracks"
+
+
+def track_mode(department) -> str:
+    """"ugc", "ugc_tracks" or "flow": the Office's choice for the department
+    (Track based rules; the test login's Mode), kept in step with its UGC /
+    No UGC rule — or else that rule's own mode."""
     d = department or {}
-    return d.get("dept_code") in TRACKS_FOR and (d.get("test_mode") or "flow") in TRACK_MODES
+    rule = credit_mode(d)
+    v = d.get("track_mode") or d.get("test_mode")
+    if v in TRACK_MODES_ALL and (v == "flow") == (rule == "flow"):
+        return v
+    return "flow" if rule == "flow" else "ugc"
+
+
+def has_tracks(department) -> bool:
+    """Tracks and Sub-tracks: UGC with track, or Non-UGC with track."""
+    return track_mode(department) in TRACK_MODES
+
+
+def slot_kind(mode) -> dict:
+    """The programme structure's slot rows in a mode: the category that makes
+    one, its label ("Minor 1"), the annexure its courses go to, and whether
+    they sit under Tracks and Sub-tracks."""
+    if mode == "flow":
+        return {"category": DSE, "label": "Track Specialisation", "section": "dse_basket", "tracks": True}
+    return {"category": "Minor Stream", "label": "Minor", "tracks": mode == "ugc_tracks",
+            "section": "dse_basket" if mode == "ugc_tracks" else "minors"}
+
+
+def slot_rows(structure, mode):
+    """[(slot_id, "Minor 1", row)] — the structure's slot rows, numbered in order."""
+    kind = slot_kind(mode)
+    out = []
+    for r in structure or []:
+        if isinstance(r, dict) and r.get("nep_category") == kind["category"] and r.get("slot_id"):
+            out.append((str(r["slot_id"]), f"{kind['label']} {len(out) + 1}", r))
+    return out
 
 
 def track_tree(value) -> dict:
@@ -1426,17 +1468,18 @@ def plain_specialisation(stage: dict) -> dict:
     return s
 
 
-def with_dse_basket(stage: dict, keep_minors: bool = False) -> dict:
-    """A UG Curriculum with the DSE basket: the tracks and sub-tracks in
-    Programme details, and their courses as an annexure. Without Minors
-    (No UGC), the basket takes their place, and no wording speaks of a Minor."""
+def with_dse_basket(stage: dict, mode: str = "flow") -> dict:
+    """A UG Curriculum with Tracks and Sub-tracks: the tracks in Programme
+    details, and their courses as an annexure in place of the Minors —
+    "Minor Tracks" (UGC with track) or "DSE Tracks" (Non-UGC, where no
+    wording speaks of a Minor)."""
     import copy
     if not stage or stage.get("key") != "prog_curriculum" or stage.get("level") == "PG":
         return stage
+    keep_minors = mode == "ugc_tracks"          # the Minor wording stays; their annexure is the tracks
     s = copy.deepcopy(stage)
     s["tracks"] = True
-    if not keep_minors:
-        s["sections"] = [sec for sec in s["sections"] if sec["key"] != "minors"]
+    s["sections"] = [sec for sec in s["sections"] if sec["key"] != "minors"]
     for sec in s["sections"]:
         if sec["key"] == "details":
             fs = sec["fields"]
@@ -1444,10 +1487,13 @@ def with_dse_basket(stage: dict, keep_minors: bool = False) -> dict:
             if at is None:
                 fs.insert(next((i for i, f in enumerate(fs) if f["name"] == "batch"), len(fs)),
                           copy.deepcopy(DSE_TRACKS_FIELD))
-            elif keep_minors:
-                fs.insert(at + 1, copy.deepcopy(DSE_TRACKS_FIELD))
             else:
                 fs[at:at + 1] = [copy.deepcopy(DSE_TRACKS_FIELD)]
+            if keep_minors:
+                tf = next(f for f in fs if f["name"] == "dse_tracks")
+                tf["label"] = "Minor tracks — Tracks and Sub-tracks"
+                tf["help"] = tf["help"].replace("from Semester 5", "for its Minors") \
+                                       .replace("DSE basket", "Minor Tracks annexure")
             if sec.get("help") and not keep_minors:
                 sec["help"] = sec["help"].replace("the minors on offer", "the DSE tracks on offer") \
                                          .replace("minors", "DSE tracks")
@@ -1464,9 +1510,30 @@ def with_dse_basket(stage: dict, keep_minors: bool = False) -> dict:
     at = keys.index("minors") + 1 if "minors" in keys else \
         (keys.index("curriculum_file") if "curriculum_file" in keys else len(keys))
     basket = copy.deepcopy(DSE_BASKET)
-    if keep_minors:
-        basket["title"] = "DSE Basket — Tracks and Sub-tracks · Annexure II"
+    basket["title"] = ("Minor Tracks" if keep_minors else "DSE Tracks") + " — Tracks and Sub-tracks · Annexure I"
     s["sections"].insert(at, basket)
+    return s
+
+
+def with_slots(stage: dict, mode: str) -> dict:
+    """A UG Curriculum's slot rows (Minor 1, Track Specialisation 1 …): the
+    page is told which category makes one and where its courses go, and the
+    annexure shows each course's slot."""
+    import copy
+    if not stage or stage.get("key") != "prog_curriculum" or stage.get("level") == "PG":
+        return stage
+    kind = slot_kind(mode)
+    s = copy.deepcopy(stage)
+    if kind["section"] not in [sec["key"] for sec in s["sections"]]:
+        return s
+    s["slots"] = {**kind, "mode": mode}
+    for sec in s["sections"]:
+        if sec["key"] == kind["section"] and "slot_courses" not in sec.get("rules", []):
+            sec["rules"] = list(sec.get("rules", [])) + ["slot_courses"]
+        if sec["key"] == kind["section"] and not any(c["name"] == "slot" for c in sec["columns"]):
+            at = next((i for i, c in enumerate(sec["columns"]) if c["name"] == "semester"), 0)
+            sec["columns"].insert(at, {"name": "slot", "label": "Slot", "type": "readonly", "width": "150px",
+                                       "help": "The programme structure's row these courses are offered in."})
     return s
 
 

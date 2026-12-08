@@ -5454,6 +5454,15 @@ html[data-theme="dark"] .de-removed li {
 html[data-theme="dark"] .ru-auto {
   color: #f6966f;
 }
+html[data-theme="dark"] .tr-mode p {
+  color: #afb8ca;
+}
+html[data-theme="dark"] .tr-row[data-mode="ugc_tracks"] {
+  background: #0e1a2a;
+}
+html[data-theme="dark"] .tr-row[data-mode="flow"] {
+  background: #2b190e;
+}
 html[data-theme="dark"] .cd-table td.cd-off,
 html[data-theme="dark"] .cd-table tr.cd-type.is-chosen td.cd-off {
   background: #301310;
@@ -5867,6 +5876,30 @@ html[data-theme="dark"] table.sheet .bta-sel.is-auto,
 html[data-theme="dark"] table.sheet .co-pick.is-auto > .co-sum {
   border-color: #f5c26b;
   background: #29200e;
+}
+html[data-theme="dark"] .slot-chip {
+  background: #0e1a2a;
+  color: #a6c6f2;
+  border: 1px solid #29384c;
+}
+html[data-theme="dark"] .slot-help {
+  color: #a9b0be;
+}
+html[data-theme="dark"] .slot-col {
+  background: #121519;
+  border: 1px solid #2e3542;
+}
+html[data-theme="dark"] .slot-col-head {
+  color: #a6c6f2;
+}
+html[data-theme="dark"] .slot-sub {
+  border: 1px solid #2b3344;
+  background: #131721;
+}
+html[data-theme="dark"] .slot-course input,
+html[data-theme="dark"] .slot-sub-name {
+  border: 1px solid #2e3542;
+  background: #121519;
 }
 
 /* ---- erp.css ---- */

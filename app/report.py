@@ -238,6 +238,7 @@ def build(db, dept_code, year, links=None):
 
 
 def programme_context(db, dept, year, programme_code, links):
+    from .schema import basket_title
     """Everything the programme report page shows; None if there is no such programme."""
     sub = db.submissions.find_one({"dept_code": dept["dept_code"], "academic_year": year}) or {}
     programme = next((p for p in programmes_of(sub, dept)
@@ -287,6 +288,7 @@ def programme_context(db, dept, year, programme_code, links):
             "semesters": sorted(semesters.items(), key=lambda kv: str(kv[0])),
             "minors": cur.get("minors") or [],
             "dse_basket": [m for m in (cur.get("dse_basket") or []) if isinstance(m, dict)],
+            "basket_title": basket_title(dept),
             "syllabus": ((stored.get("prog_syllabus") or {}).get("data") or {}).get("courses") or [],
             "revision": ((stored.get("prog_revision") or {}).get("data") or {}).get("courses") or []}
 
