@@ -19,11 +19,6 @@ from .workflow import compute_status, programmes_of, progress
 
 
 
-def _ltpe(m):
-    """A course's "2-0-2-0", or "" if any of L, T, P, E is missing."""
-    v = [m.get(k) for k in ("l", "t", "p", "e")]
-    return "-".join(str(x) for x in v) if all(x not in (None, "") for x in v) else ""
-
 def defuse(wb):
     """Nothing a department typed runs as a formula. openpyxl turns any text
     that starts with "=" into a formula — "=HYPERLINK(...)" would become a live
@@ -392,12 +387,12 @@ def _programmes_sheet(wb, rep):
             ws.cell(row=r, column=1, value="DSE Basket — Tracks and Sub-tracks · Annexure I").font = \
                 Font(bold=True, size=11, color=NAVY)
             r += 1
-            _put(ws, r, ["Course code", "Course title", "Track", "Sub-track", "Sem", "L-T-P-E", "Credits"],
+            _put(ws, r, ["Course code", "Course title", "Track", "Sub-track", "Sem", "Credits"],
                  bold=True, fill=GREEN)
             r += 1
             for m in ctx["dse_basket"]:
                 _put(ws, r, [m.get("course_code"), m.get("course_title"), m.get("elective_track"),
-                             m.get("elective_subtrack"), m.get("semester"), _ltpe(m), m.get("credits")])
+                             m.get("elective_subtrack"), m.get("semester"), m.get("credits")])
                 r += 1
             r += 1
         ws.cell(row=r, column=1, value="Minor / Honours — Annexure I").font = Font(bold=True, size=11, color=NAVY)
@@ -549,9 +544,9 @@ def _word_programmes(doc, rep):
             doc.add_paragraph().add_run("Not entered yet.").italic = True
         if ctx.get("dse_basket"):
             doc.add_heading("DSE Basket — Tracks and Sub-tracks · Annexure I", level=2)
-            _word_table(doc, ("Track", "Sub-track", "Sem", "Course code", "Course title", "L-T-P-E", "Credits"),
+            _word_table(doc, ("Track", "Sub-track", "Sem", "Course code", "Course title", "Credits"),
                         [(m.get("elective_track"), m.get("elective_subtrack"), m.get("semester"),
-                          m.get("course_code"), m.get("course_title"), _ltpe(m), m.get("credits"))
+                          m.get("course_code"), m.get("course_title"), m.get("credits"))
                          for m in ctx["dse_basket"]])
         doc.add_heading("Minor / Honours — Annexure I", level=2)
         if ctx["minors"]:

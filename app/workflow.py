@@ -922,13 +922,24 @@ def course_fill_source(submission, programme_code):
             if year:
                 row["year_latest"] = year
             out.append(row)
-    # the test department's DSE basket: each sub-track's courses, labelled with it
+    # the test department's DSE basket: each sub-track's courses, labelled with it; their
+    # L-T-P-E, hours and marks from the Track course they stand for in the structure
+    from .schema import track_slots
+    structure = [x for x in data.get("semester_structure") or [] if isinstance(x, dict)]
+    nth = {}
     for r, label in basket_courses(data):
+        key = (r.get("elective_track"), r.get("elective_subtrack"), str(r.get("semester")))
+        k = nth[key] = nth.get(key, -1) + 1
+        slots = track_slots(structure, r.get("semester")) if r.get("semester") else []
+        slot = (slots[k] if k < len(slots) else slots[-1]) if slots else {}
+        src = {**{f: v for f, v in slot.items() if f not in ("course_code", "course_title", "nep_category")},
+               "semester": r.get("semester"), "credits": r.get("credits") if r.get("credits") not in (None, "")
+               else slot.get("credits")}
         for code, title in course_options(r.get("course_code"), r.get("course_title")):
             if code.upper() in seen:
                 continue
             seen.add(code.upper())
-            row = {"course_code": code, "course_title": title, "track": label, **course_info(r)}
+            row = {"course_code": code, "course_title": title, "track": label, **course_info(src)}
             if year:
                 row["year_latest"] = year
             out.append(row)

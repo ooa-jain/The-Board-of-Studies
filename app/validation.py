@@ -849,7 +849,7 @@ def r_batch_has_courses(data, ctx, sk):
 def r_dse_basket_matches_structure(data, ctx, sk):
     """Each DSE basket course stands for a Track course of the programme
     structure in its semester (a sub-track's k-th course there, the k-th
-    Track course), and carries the same L-T-P-E and credits."""
+    Track course), and carries the same credits."""
     from .schema import track_slots
     structure = _rows(data, "semester_structure")
     out, seen = [], {}
@@ -865,13 +865,12 @@ def r_dse_basket_matches_structure(data, ctx, sk):
             out.append(warn(f"DSE basket: “{name}” is in semester {r['semester']}, but the programme structure "
                             f"has no Track course in that semester.", section=sk, row=i, field="semester"))
             continue
-        mine = tuple(_num(r.get(x)) for x in ("l", "t", "p", "e", "credits"))
-        wants = [tuple(_num(s.get(x)) for x in ("l", "t", "p", "e", "credits")) for s in slots]
+        mine = _num(r.get("credits"))
+        wants = [_num(s.get("credits")) for s in slots]
         slot, want = (slots[k], wants[k]) if k < len(slots) else (slots[-1], wants[-1])
-        if None in want or mine == want or (k >= len(slots) and mine in wants):
+        if want is None or mine == want or (k >= len(slots) and mine in wants):
             continue
-        fmt = lambda v: "-".join("?" if x is None else f"{x:g}" for x in v[:4]) + \
-            f", {'?' if v[4] is None else f'{v[4]:g}'} credits"
+        fmt = lambda v: f"{'?' if v is None else f'{v:g}'} credits"
         out.append(warn(f"DSE basket: “{name}” should match “{slot.get('course_title')}” in the programme "
                         f"structure — {fmt(want)}; it has {fmt(mine)}.", section=sk, row=i, field="credits"))
     return out

@@ -628,7 +628,7 @@ def _dse_basket_table(doc, rows, width, order=(), annexure="I"):
         n = str(r.get("elective_track") or "").strip() or "Track"
         if n not in names:
             names.append(n)
-    heads = ("Sub-track", "Semester", "Course Code", "Course Title", "L-T-P-E", "Credits")
+    heads = ("Sub-track", "Semester", "Course Code", "Course Title", "Credits")
     t = doc.add_table(rows=0, cols=len(heads))
     _borders(t)
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -649,14 +649,12 @@ def _dse_basket_table(doc, rows, width, order=(), annexure="I"):
                                  str(r.get("elective_subtrack") or ""), _num(r.get("semester")) or 0))
         for r in mine:
             c = t.add_row().cells
-            hours = [_fmt(r.get(k)) for k in ("l", "t", "p", "e")]
-            ltpe = "-".join(hours) if all(h not in (None, "") for h in hours) else ""
             vals = (r.get("elective_subtrack"), _fmt(r.get("semester")), r.get("course_code"),
-                    r.get("course_title"), ltpe, _fmt(r.get("credits")))
+                    r.get("course_title"), _fmt(r.get("credits")))
             for i, v in enumerate(vals):
                 _write(c[i], "" if v is None else str(v), size=8.5,
-                       align=WD_ALIGN_PARAGRAPH.CENTER if i in (1, 4, 5) else None)
-    _widths(t, [width * w for w in (0.2, 0.09, 0.13, 0.38, 0.11, 0.09)])
+                       align=WD_ALIGN_PARAGRAPH.CENTER if i in (1, 4) else None)
+    _widths(t, [width * w for w in (0.22, 0.1, 0.14, 0.44, 0.1)])
 
 
 def _pg_semester_tables(doc, rows, width):

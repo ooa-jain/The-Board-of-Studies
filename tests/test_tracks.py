@@ -30,12 +30,12 @@ def _test_dept(app, mode="flow"):
 
 BASKET = [
     {"elective_track": "Professional", "elective_subtrack": "Full-Stack Developer", "semester": 5, "course_code": "TC501", "course_title": "Backend Programming & REST API Development",
-     "l": 2, "t": 0, "p": 2, "e": 0, "credits": 3},
+     "credits": 3},
     {"elective_track": "Professional", "elective_subtrack": "Full-Stack Developer", "semester": 5, "course_code": "TE501",
-     "course_title": "Full Stack Application & Microservices Architecture", "l": 3, "t": 0, "p": 0, "e": 0,
+     "course_title": "Full Stack Application & Microservices Architecture",
      "credits": 3},
     {"elective_track": "Research", "elective_subtrack": "AI & ML Research", "semester": 5, "course_code": "TR501", "course_title": "Research Methodology & Scientific Thinking",
-     "l": 2, "t": 0, "p": 2, "e": 0, "credits": 3},
+     "credits": 3},
 ]
 TREE = {"Professional": ["Full-Stack Developer"], "Research": ["AI & ML Research"]}
 SLOTS = [_row(5, "Professional Core (PCC)", "TB1", course_title="Track Based Core Course-1", l=2, p=2),
@@ -57,7 +57,8 @@ def test_no_ugc_test_department_has_a_dse_basket_in_place_of_minors(app, client)
     names = [c["name"] for c in sec["columns"]]
     assert names[:3] == ["elective_track", "elective_subtrack", "semester"]
     assert "course_kind" not in names and "elective_option" not in names
-    assert {"l", "t", "p", "e", "credits"} <= {c["name"] for c in sec["columns"]}
+    # no L-T-P-E in a sub-track: only its semester, code, title and credits
+    assert names[2:] == ["semester", "course_code", "course_title", "credits"]
     details = next(s for s in stage["sections"] if s["key"] == "details")
     f = next(f for f in details["fields"] if f["name"] == "dse_tracks")
     assert f["type"] == "track_tree" and f["tracks"] == ["Professional", "Entrepreneurship", "Research"]
@@ -97,14 +98,14 @@ def test_ugc_without_tracks_is_as_before(app, client):
 
 def test_a_basket_course_must_match_the_structure_slot(app, client):
     login(client, *_test_dept(app, "flow"))
-    odd = dict(BASKET[0], l=3, p=0, credits=4)
+    odd = dict(BASKET[0], credits=4)
     lost = dict(BASKET[2], semester=3)
     body = {"details": {"dse_tracks": TREE}, "semester_structure": SLOTS, "dse_basket": [odd, BASKET[1], lost]}
     issues = client.post("/department/api/prog_curriculum/BCMREG/validate", json=body).get_json().get("issues", [])
     mine = [i for i in issues if i.get("section") == "dse_basket"]
     assert mine and all(i.get("level", "warning") != "error" for i in mine), mine
     text = " ".join(i.get("message", "") for i in mine)
-    assert "2-0-2-0" in text or "L-T-P-E" in text
+    assert "3 credits; it has 4 credits" in text
     assert "Semester 3" in text or "no Track" in text.lower() or "no track" in text.lower()
 
 
@@ -134,7 +135,9 @@ def test_basket_courses_are_in_syllabus_and_revision(app, client):
         fill = {r["course_code"]: r for r in course_fill_source(sub, "BCMREG")}
         rev = {r["course_code"]: r for r in revision_fill_source(sub, "BCMREG")}
     assert fill["TC501"]["track"] == "Professional › Full-Stack Developer"
+    # L-T-P-E from the Track course it stands for (TB1, 2-0-2-0); TE501, the second, from TB2
     assert fill["TC501"]["ltpe"] == "2-0-2-0" and fill["TC501"]["credits"] == 3
+    assert fill["TE501"]["ltpe"] == "3-0-0-0"
     assert "TR501" not in fill            # Research is switched off
     assert "C1" in fill and not fill["C1"].get("track")
     assert rev["TE501"]["track"] == "Professional › Full-Stack Developer"
@@ -151,7 +154,7 @@ def test_the_dse_basket_is_in_the_curriculum_document(app, client):
         "details": {"dse_tracks": {"Professional": ["Data Engineering"]}},
         "semester_structure": [_row(1, "Major (Core)", "C1")],
         "dse_basket": [{"elective_track": "Professional", "elective_subtrack": "Data Engineering",
-                        "semester": 6, "l": 2, "t": 0, "p": 2, "e": 0,
+                        "semester": 6,
                         "course_title": "Big Data Analytics & Distributed Systems", "credits": 3}]})
     from app.docgen import curriculum_docx
     with app.app_context():
@@ -159,7 +162,7 @@ def test_the_dse_basket_is_in_the_curriculum_document(app, client):
     text = "\n".join(c.text for t in Document(io.BytesIO(out.getvalue())).tables
                      for row in t.rows for c in row.cells)
     assert "DSE Basket" in text and "Big Data Analytics & Distributed Systems" in text
-    assert "Data Engineering" in text and "2-0-2-0" in text
+    assert "Data Engineering" in text and "L-T-P-E" not in text
 
 
 def test_admin_chooses_what_the_test_login_copies(app, client):

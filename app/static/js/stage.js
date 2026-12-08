@@ -550,7 +550,7 @@
     function fillFromSlot(row) {
       const slot = trackSlot(row);
       if (!slot) return false;
-      ["l", "t", "p", "e", "credits"].forEach(f => { if (num(slot[f]) !== null) row[f] = num(slot[f]); });
+      if (num(slot.credits) !== null) row.credits = num(slot.credits);
       return true;
     }
     const box = el("div", "bk-box");
@@ -561,7 +561,7 @@
       holder.dataset.field = c.name;
       holder.appendChild(makeInput(c, row[c.name], v => {
         row[c.name] = v;
-        // a semester or type chosen: L-T-P-E and credits follow the structure
+        // a semester chosen: its credits follow the structure
         const filled = BS && c.name === "semester" && fillFromSlot(row);
         touch();
         if (filled) draw(); else counts();

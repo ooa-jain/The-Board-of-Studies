@@ -1371,7 +1371,7 @@ DSE_BASKET = {
     "key": "dse_basket",
     "title": "DSE Basket — Tracks and Sub-tracks · Annexure I",
     "help": "Under each track, each sub-track's courses, semester by semester. Choose the semester and its "
-            "L-T-P-E and credits come from that semester's Track course in the programme structure (the first "
+            "credits come from that semester's Track course in the programme structure (the first "
             "course of a sub-track in a semester takes the first Track course, the second the next).",
     "buckets_from": "details.dse_tracks", "bucket_field": "elective_track", "bucket_sub": "elective_subtrack",
     "bucket_label": "Track", "buckets_in_flow": True,
@@ -1385,12 +1385,8 @@ DSE_BASKET = {
          "min": 1, "max": 8, "choices": SEMESTERS, "width": "90px"},
         {"name": "course_code", "label": "Course code", "type": "text", "width": "120px"},
         {"name": "course_title", "label": "Course title", "type": "text", "required": True},
-        {"name": "l", "label": "L", "type": "integer", "min": 0, "max": 12, "width": "52px"},
-        {"name": "t", "label": "T", "type": "integer", "min": 0, "max": 12, "width": "52px"},
-        {"name": "p", "label": "P", "type": "integer", "min": 0, "max": 24, "width": "52px"},
-        {"name": "e", "label": "E", "type": "integer", "min": 0, "max": 24, "width": "52px"},
         {"name": "credits", "label": "Credits", "type": "integer", "required": True,
-         "min": 0, "max": 20, "width": "70px"},
+         "min": 0, "max": 20, "width": "90px"},
     ],
 }
 
