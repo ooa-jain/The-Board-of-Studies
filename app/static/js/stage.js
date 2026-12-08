@@ -512,7 +512,7 @@
      listed in the annexure (STAGE.slots.section), each carrying the row's
      slot_id, its label, semester and (Minors) credits. */
   const SLOTS = STAGE.slots || null;
-  const SLOT_NAME = /^(Minor|Track Specialisation)[\s-]*\d+$/i;
+  const SLOT_NAME = /^(Minor|Track Specialisation|DSE)[\s-]*\d+$/i;
   const isSlot = r => !!(SLOTS && r && r.nep_category === SLOTS.category);
   // a slot row shows its label, not a course of its own — unless it already had one
   const slotFresh = r => !String(r.course_code || "").trim() &&
@@ -594,7 +594,8 @@
     };
     let save;
     if (!SLOTS.tracks) {
-      // each minor's course for this slot
+      // each minor's (or DSE stream's) course for this slot
+      const W = SLOTS.word || "Minor";
       const minors = () => ((state.details || {}).minor_streams || []).map(x => String(x || "").trim()).filter(Boolean);
       const draft = slotCourses(r).map(c => ({ minor: c.minor_title || "", code: c.course_code || "", title: c.course_title || "", fixed: true }));
       // a row ready for every minor of the programme
@@ -604,10 +605,10 @@
       dl.id = "slot-minors";
       minors().forEach(m => dl.appendChild(el("option", null, m)));
       body.appendChild(el("p", "slot-help",
-        `Each minor's course in ${label}: its course code and title. Semester, L-T-P-E and credits are fixed — this row's.`));
+        `Each ${W.toLowerCase()}'s course in ${label}: its course code and title. Semester, L-T-P-E and credits are fixed — this row's.`));
       const t = el("table", "rt slot-table");
       const hr = el("tr");
-      ["#", "Minor *", "Course code", "Course title *", ""].forEach(h => hr.appendChild(el("th", null, h)));
+      ["#", `${W} *`, "Course code", "Course title *", ""].forEach(h => hr.appendChild(el("th", null, h)));
       const thead = el("thead");
       thead.appendChild(hr);
       t.appendChild(thead);
@@ -623,7 +624,7 @@
           let m;
           if (d.fixed && d.minor.trim()) m = el("span", "slot-fixed", d.minor);
           else {
-            m = inp(d.minor, "Minor (e.g. Data Science)", "slot-minor", v => { d.minor = v; });
+            m = inp(d.minor, `${W} (e.g. Data Science)`, "slot-minor", v => { d.minor = v; });
             m.setAttribute("list", "slot-minors");
           }
           [m, inp(d.code, "Course code", "slot-code", v => { d.code = v; }),
@@ -640,7 +641,7 @@
       };
       draw();
       if (!ro) {
-        const add = el("button", "btn btn-ghost btn-sm", "+ Add a minor's course");
+        const add = el("button", "btn btn-ghost btn-sm", `+ Add a ${W.toLowerCase()}'s course`);
         add.type = "button";
         add.addEventListener("click", () => {
           draft.push({ minor: "", code: "", title: "" });
@@ -653,7 +654,7 @@
       save = () => {
         const keep = draft.filter(d => d.minor.trim() || d.code.trim() || d.title.trim());
         if (keep.some(d => !d.minor.trim() || !d.title.trim())) {
-          window.alert("Give each course its minor and its title, or remove the row.");
+          window.alert(`Give each course its ${W.toLowerCase()} and its title, or remove the row.`);
           return false;
         }
         const all = rows(SLOTS.section);
@@ -813,12 +814,45 @@
       for each slot, a column for each minor (or each track's sub-tracks).
       Nothing is typed here: → on a row opens that slot's pop-up. */
   function renderSlotGrid(section, host) {
-    const box = el("div", "sg-box");
-    host.appendChild(box);
+    // on the page: a short card; the grid itself opens in a pop-up
+    const card = el("div", "sg-summary");
+    host.appendChild(card);
+    let box = null;
+    let ctl = null;
+    function summary() {
+      card.textContent = "";
+      const list = slotList();
+      const ids = new Set(list.map(r => r.slot_id));
+      const all = rows(section.key).filter(Boolean);
+      const n = all.filter(c => ids.has(c.slot_id)).length;
+      const loose = all.length - n;
+      const words = el("div", "sg-sum-words");
+      words.appendChild(el("strong", null, section.title.replace(/ · .*$/, "")));
+      words.appendChild(el("span", "small muted", list.length
+        ? `${n} course${n === 1 ? "" : "s"} in ${list.length} ${SLOTS.label} slot${list.length === 1 ? "" : "s"}` +
+          ` (${list.map(r => slotLabel(r)).join(", ")})`
+        : `No ${SLOTS.label} rows yet — choose “${SLOTS.category}” as a course category in the programme structure.`));
+      if (loose) words.appendChild(el("span", "sg-sum-warn", `${loose} course${loose === 1 ? "" : "s"} not in any ${SLOTS.label} — open the annexure to remove ${loose === 1 ? "it" : "them"}.`));
+      card.appendChild(words);
+      const go = el("button", "btn btn-gold btn-sm sg-view", "View annexure →");
+      go.type = "button";
+      go.addEventListener("click", open);
+      card.appendChild(go);
+    }
+    function open() {
+      box = el("div", "sg-box");
+      draw();
+      ctl = Review.modal({ title: section.title, sub: "Filled from the programme structure — open a slot (→) to change its courses.",
+        body: box, onClose: () => { box = null; ctl = null; } });
+      ctl.panel.classList.add("slot-panel");
+      ctl.panel.classList.add("is-wide");
+    }
     const TR = ["Professional", "Entrepreneurship", "Research"];
     const t = x => String(x == null ? "" : x).trim();
     const course = c => [t(c.course_title), t(c.course_code) ? `(${t(c.course_code)})` : ""].filter(Boolean).join(" ");
     function draw() {
+      summary();
+      if (!box) return;
       box.textContent = "";
       const list = slotList();
       const all = rows(section.key);
@@ -847,7 +881,7 @@
           const go = el("button", "sg-go", `${slotLabel(r)} →`);
           go.type = "button";
           go.title = `Open ${slotLabel(r)}'s courses`;
-          go.addEventListener("click", () => slotPopup(r));
+          go.addEventListener("click", () => { if (ctl) ctl.close(); slotPopup(r); });
           sc.appendChild(go);
           tr.appendChild(sc);
           cell(tr, t(r.semester) || "—", "sg-sem");
@@ -869,7 +903,7 @@
         if (!SLOTS.tracks) {
           const named = ((state.details || {}).minor_streams || []).map(t).filter(Boolean);
           all.forEach(c => { if (c && ids.has(c.slot_id) && t(c.minor_title) && !named.includes(t(c.minor_title))) named.push(t(c.minor_title)); });
-          grid("Annexure I — Minor", "sg-minor", named.length ? named : ["Minor"], (c, n) => t(c.minor_title) === n || (!named.length));
+          grid(`Annexure I — ${SLOTS.label}`, "sg-minor", named.length ? named : [SLOTS.word || "Minor"], (c, n) => t(c.minor_title) === n || (!named.length));
         } else {
           const tree = (state.details || {}).dse_tracks || {};
           TR.forEach((tk, i) => {

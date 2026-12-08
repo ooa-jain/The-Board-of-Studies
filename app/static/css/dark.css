@@ -5463,6 +5463,9 @@ html[data-theme="dark"] .tr-row[data-mode="ugc_tracks"] {
 html[data-theme="dark"] .tr-row[data-mode="flow"] {
   background: #2b190e;
 }
+html[data-theme="dark"] .tr-row[data-mode="flow_plain"] {
+  background: #170e2b;
+}
 html[data-theme="dark"] .cd-table td.cd-off,
 html[data-theme="dark"] .cd-table tr.cd-type.is-chosen td.cd-off {
   background: #301310;
@@ -5975,6 +5978,16 @@ html[data-theme="dark"] .sg-none {
 html[data-theme="dark"] .sg-loose {
   border-color: #5e4732;
   background: #281b0d;
+}
+html[data-theme="dark"] .sg-summary {
+  border: 1px solid #2e3542;
+  background: #121519;
+}
+html[data-theme="dark"] .sg-sum-words strong {
+  color: #a6c1f2;
+}
+html[data-theme="dark"] .sg-sum-warn {
+  color: #f6966f;
 }
 
 /* ---- erp.css ---- */

@@ -1046,6 +1046,20 @@ def without_minors(stage: dict) -> dict:
 BATCH_PARTS = [_batch_part(y) for y in range(2010, 2041)]
 DEFAULT_CURRENT_BATCH = "2026-2027"
 DEFAULT_EXISTING_BATCHES = ["2024-2025", "2025-2026"]
+# earlier batches only some faculties are asked for: {faculty: {first year: [semesters]}}
+FACULTY_BATCHES = {"Faculty of Engineering and Technology": {2023: [7]}}
+
+
+def faculty_batches(department) -> dict:
+    """{2023: [7]} for an FET department — its faculty's own earlier batches
+    (matched on its faculty, else its school); {} for every other one."""
+    d = department or {}
+    where = " ".join(str(d.get(k) or "") for k in ("faculty", "school")).lower()
+    out = {}
+    for name, years in FACULTY_BATCHES.items():
+        if name.lower() in where:
+            out.update(years)
+    return out
 
 CURRICULUM = {
     "key": "curriculum",
@@ -1359,9 +1373,15 @@ FLOW_LABELS = {**CATEGORY_LABELS,
 # (Minor / DSE) becomes "Minor 1", "Track Specialisation 1" …, each slot's
 # courses entered in a pop-up and listed in its annexure.
 TRACK_MODE_LABELS = {"ugc": "UGC — no track", "ugc_tracks": "UGC — with track",
-                     "flow": "Non-UGC — with track"}
+                     "flow_plain": "Non-UGC — no track", "flow": "Non-UGC — with track"}
 TRACK_MODES_ALL = tuple(TRACK_MODE_LABELS)
 TRACK_MODES = ("ugc_tracks", "flow")                   # the modes with Tracks and Sub-tracks
+FLOW_MODES = ("flow_plain", "flow")                    # the modes under the No UGC rule
+
+
+def mode_rule(mode) -> str:
+    """The UGC / No UGC rule a mode belongs to: "flow" or "ugc"."""
+    return "flow" if mode in FLOW_MODES else "ugc"
 DSE_TRACKS = ["Professional", "Entrepreneurship", "Research"]
 DSE_TRACKS_FIELD = {
     "name": "dse_tracks", "label": "DSE basket — Tracks and Sub-tracks", "type": "track_tree", "wide": True,
@@ -1413,7 +1433,7 @@ def track_mode(department) -> str:
     d = department or {}
     rule = credit_mode(d)
     v = d.get("track_mode") or d.get("test_mode")
-    if v in TRACK_MODES_ALL and (v == "flow") == (rule == "flow"):
+    if v in TRACK_MODES_ALL and mode_rule(v) == ("flow" if rule == "flow" else "ugc"):
         return v
     return "flow" if rule == "flow" else "ugc"
 
@@ -1428,9 +1448,12 @@ def slot_kind(mode) -> dict:
     one, its label ("Minor 1"), the annexure its courses go to, and whether
     they sit under Tracks and Sub-tracks."""
     if mode == "flow":
-        return {"category": DSE, "label": "Track Specialisation", "section": "dse_basket", "tracks": True}
+        return {"category": DSE, "label": "Track Specialisation", "section": "dse_basket", "tracks": True,
+                "word": "Track"}
+    if mode == "flow_plain":
+        return {"category": DSE, "label": "DSE", "section": "minors", "tracks": False, "word": "DSE stream"}
     return {"category": "Minor Stream", "label": "Minor", "tracks": mode == "ugc_tracks",
-            "section": "dse_basket" if mode == "ugc_tracks" else "minors"}
+            "section": "dse_basket" if mode == "ugc_tracks" else "minors", "word": "Minor"}
 
 
 def slot_rows(structure, mode):
@@ -1524,6 +1547,8 @@ def with_slots(stage: dict, mode: str) -> dict:
         return stage
     kind = slot_kind(mode)
     s = copy.deepcopy(stage)
+    if mode == "flow_plain":
+        _dse_list(s)
     if kind["section"] not in [sec["key"] for sec in s["sections"]]:
         return s
     s["slots"] = {**kind, "mode": mode}
@@ -1540,6 +1565,34 @@ def with_slots(stage: dict, mode: str) -> dict:
             sec["columns"].insert(at, {"name": "slot", "label": "Slot", "type": "readonly", "width": "150px",
                                        "help": "The programme structure's row these courses are offered in."})
     return s
+
+
+def _dse_list(s: dict) -> None:
+    """Non-UGC — no track: the Minors annexure comes back as the DSE list —
+    its streams under Programme details, a column each in "DSE — Annexure I"."""
+    import copy
+    base = STAGE_BY_KEY["prog_curriculum"]
+    keys = [sec["key"] for sec in s["sections"]]
+    if "minors" not in keys:
+        sec = copy.deepcopy(next(x for x in base["sections"] if x["key"] == "minors"))
+        at = keys.index("curriculum_file") if "curriculum_file" in keys else len(keys)
+        s["sections"].insert(at, sec)
+    for sec in s["sections"]:
+        if sec["key"] == "minors":
+            sec["title"] = "DSE — Annexure I"
+            for c in sec["columns"]:
+                if c["name"] == "minor_title":
+                    c["label"], c["help"] = "DSE stream", "One of the DSE streams under Programme details."
+        elif sec["key"] == "details":
+            fs = sec["fields"]
+            f = next((x for x in fs if x["name"] == "minor_streams"), None)
+            if f is None:
+                f = copy.deepcopy(next(x for x in next(y for y in base["sections"] if y["key"] == "details")["fields"]
+                                       if x["name"] == "minor_streams"))
+                fs.insert(next((i for i, x in enumerate(fs) if x["name"] == "batch"), len(fs)), f)
+            f.update({"label": "DSE streams", "item": "DSE stream", "placeholder": "For example: Data Science",
+                      "help": "Each DSE stream the programme offers. Each DSE row in the programme structure "
+                              "(DSE 1, DSE 2 …) lists a course for each stream in DSE — Annexure I."})
 
 
 def _num_or_none(v):

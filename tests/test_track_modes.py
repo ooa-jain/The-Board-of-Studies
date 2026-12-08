@@ -23,7 +23,7 @@ def _set(app, code, mode):
     from app.db import get_db
     with app.app_context():
         get_db().departments.update_one({"dept_code": code}, {"$set": {
-            "track_mode": mode, "credit_rules": "flow" if mode == "flow" else "ugc"}})
+            "track_mode": mode, "credit_rules": "flow" if mode in ("flow", "flow_plain") else "ugc"}})
 
 
 def _row(sem, cat, code, title, **extra):
@@ -135,3 +135,47 @@ def test_word_annexure_heading_and_slot_column_follow_the_mode(app, client):
     text = "\n".join(c.text for t in Document(io.BytesIO(out.getvalue())).tables
                      for row in t.rows for c in row.cells)
     assert "Minor Tracks" in text and "Pipelines" in text and "Slot" in text and "Minor 1" in text
+
+
+def test_non_ugc_no_track_is_dse_slots_and_a_dse_annexure(app, client):
+    from app.schema import slot_kind, track_mode
+    assert track_mode({"credit_rules": "flow", "track_mode": "flow_plain"}) == "flow_plain"
+    assert track_mode({"credit_rules": "ugc", "track_mode": "flow_plain"}) == "ugc"
+    assert slot_kind("flow_plain")["label"] == "DSE" and slot_kind("flow_plain")["section"] == "minors"
+    make_department(app, "COM", "Department of Commerce", "School of Commerce")
+    _admin(app, client)
+    client.post("/admin/rules-tracks", data={"mode.COM": "flow_plain"})
+    from app.db import get_db
+    with app.app_context():
+        d = get_db().departments.find_one({"dept_code": "COM"})
+        assert d["track_mode"] == "flow_plain" and d["credit_rules"] == "flow"
+    assert "Non-UGC — no track" in client.get("/admin/rules-tracks").get_data(as_text=True)
+    client.get("/logout")
+    login(client, "com", "DeptPassword1!")
+    stage = _stage(client)
+    assert stage.get("flow") is True and not stage.get("tracks")
+    assert stage["slots"]["label"] == "DSE" and stage["slots"]["section"] == "minors"
+    sec = next(s for s in stage["sections"] if s["key"] == "minors")
+    assert sec["title"] == "DSE — Annexure I"
+    assert "dse_basket" not in [s["key"] for s in stage["sections"]]
+    details = next(s for s in stage["sections"] if s["key"] == "details")
+    assert next(f for f in details["fields"] if f["name"] == "minor_streams")["label"] == "DSE streams"
+
+
+def test_non_ugc_no_track_word_annexure(app, client):
+    from docx import Document
+    from app.db import get_db
+    from app.docgen import curriculum_docx
+    from app.schema import DSE
+    login(client, *make_department(app, "COM", "Department of Commerce", "School of Commerce"))
+    _set(app, "COM", "flow_plain")
+    client.post("/department/api/prog_curriculum/BCMREG/save", json={
+        "details": {"minor_streams": ["Data Science"]},
+        "semester_structure": [_row(5, DSE, "", "DSE 1", slot_id="a")],
+        "minors": [{"minor_title": "Data Science", "course_code": "DS1", "course_title": "Learning from Data",
+                    "semester": 5, "credits": 3, "slot_id": "a", "slot": "DSE 1"}]})
+    with app.app_context():
+        out = curriculum_docx(get_db(), "COM", app.config["ACADEMIC_YEAR"], "BCMREG")
+    text = "\n".join(c.text for t in Document(io.BytesIO(out.getvalue())).tables
+                     for row in t.rows for c in row.cells)
+    assert "Annexure – I – DSE" in text and "Learning from Data" in text and "DSE 1" in text

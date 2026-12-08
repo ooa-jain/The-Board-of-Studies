@@ -29,13 +29,17 @@
     <p class="small">UGC credits. <strong>Minor</strong> becomes <strong>Minor 1, Minor 2 …</strong>; its pop-up has
       Professional, Entrepreneurship and Research, their sub-tracks, and each sub-track's courses (code, title,
       credits). Fills the <strong>Minor Tracks annexure</strong>.</p></div>
+  <div class="card tr-mode"><h3>{{ labels.flow_plain }}</h3>
+    <p class="small">No UGC credit rule, semesters 1 to 8. <strong>DSE</strong> becomes
+      <strong>DSE 1, DSE 2 …</strong>; its pop-up lists each DSE stream's course for that slot (stream, code,
+      title). Fills the <strong>DSE annexure</strong>.</p></div>
   <div class="card tr-mode"><h3>{{ labels.flow }}</h3>
     <p class="small">No UGC credit rule, semesters 1 to 8. <strong>DSE</strong> becomes
       <strong>Track Specialisation 1, 2 …</strong>, with the same pop-up of tracks and sub-tracks. Fills the
       <strong>DSE Tracks annexure</strong>.</p></div>
 </div>
 <p class="small muted ru-count">{{ total }} departments ·
-  {{ counts.ugc }} {{ labels.ugc }} · {{ counts.ugc_tracks }} {{ labels.ugc_tracks }} · {{ counts.flow }} {{ labels.flow }}</p>
+  {% for key, label in labels.items() %}{{ counts[key] }} {{ label }}{{ ' · ' if not loop.last }}{% endfor %}</p>
 <form method="post" class="ru-form">
   {% for school, depts in schools %}
   <section class="card ru-school" data-school>

@@ -128,7 +128,7 @@ def create_app(config_object=Config):
                 unread = database.get_db().notifications.count_documents({"read": False, **scope_q()})
                 queries_open = database.get_db().queries.count_documents({"status": "open", **scope_q()})
                 from .workflow import batches
-                batch_info = batches()
+                batch_info = batches(dept={})          # the Office: Settings' batches only
             except Exception:
                 unread = 0
         dept_nav = dept_drive = None

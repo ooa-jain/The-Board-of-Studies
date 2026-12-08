@@ -59,21 +59,36 @@ def programme_stage_state(submission: dict, programme_code: str, stage_key: str)
             .get(stage_key) or {})
 
 
-def batches(s=None) -> dict:
+def use_department(department) -> None:
+    """Earlier batches below are this department's (an FET department has
+    2023–2024 too) for the rest of the request."""
+    from flask import g, has_app_context
+    if has_app_context():
+        g.batch_dept = department or None
+
+
+def _batch_department():
+    from flask import g, has_app_context
+    return g.get("batch_dept") if has_app_context() else None
+
+
+def batches(s=None, dept=None) -> dict:
     """The current batch, and the earlier batches whose syllabi are kept —
-    both set in Admin > Settings."""
+    both set in Admin > Settings — and, for an FET department, its faculty's
+    own (2023–2024, semester 7)."""
     from .schema import (DEFAULT_CURRENT_BATCH, DEFAULT_EXISTING_BATCHES, batch_key,
-                         batch_label, batch_start)
+                         batch_label, batch_start, faculty_batches)
     s = settings() if s is None else s
+    extra = faculty_batches(dept if dept is not None else _batch_department())
     cur = batch_start(s.get("current_batch") or DEFAULT_CURRENT_BATCH)
     raw = s.get("existing_batches")
     if raw is None:
         raw = DEFAULT_EXISTING_BATCHES
-    years = sorted({y for y in (batch_start(x) for x in raw) if y and y != cur
+    years = sorted({y for y in list(batch_start(x) for x in raw) + list(extra) if y and y != cur
                     and batch_key(y) in STAGE_BY_KEY})
     # which semesters each earlier batch's syllabus covers, as Settings says
-    # (none chosen: the whole syllabus)
-    sems = s.get("batch_semesters") or {}
+    # (none chosen: the whole syllabus); a faculty's own batch, as it says
+    sems = {**{str(y): v for y, v in extra.items()}, **(s.get("batch_semesters") or {})}
     return {"current": batch_label(cur) if cur else "",
             "existing": [{"key": batch_key(y), "label": batch_label(y), "start": y,
                           "semesters": sorted(int(n) for n in (sems.get(str(y)) or []))}
@@ -352,6 +367,8 @@ def programme_progress(submission: dict, department: dict | None = None) -> list
     if not (submission or {}).get("_id"):
         return []
     stage_def = next(s for s in STAGES if s.get("parts"))
+    if department:
+        use_department(department)
     keys = parts_for(stage_def)
     out = []
     for p in programmes_of(submission, department):

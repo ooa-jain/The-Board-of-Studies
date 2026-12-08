@@ -5275,12 +5275,13 @@ a.subm-doc:hover { border-color: var(--ink-800, #0e2a5c); }
 .de-removed form { margin: 0; }
 .ru-auto { color: var(--warn); font-weight: 600; }
 /* Track based rules */
-.tr-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 14px; }
+.tr-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 14px; }
 .tr-mode, .tr-modes > .card + .card { padding: 12px 14px; margin: 0; }
 .tr-mode h3 { margin: 0 0 4px; font-size: .95rem; }
 .tr-mode p { margin: 0; color: var(--ink-soft); }
 .tr-row[data-mode="ugc_tracks"] { background: #eef5ff; }
 .tr-row[data-mode="flow"] { background: var(--warn-bg); }
+.tr-row[data-mode="flow_plain"] { background: #f4f1fb; }
 @media (max-width: 900px) { .tr-modes { grid-template-columns: 1fr; } }
 
 /* Classification of Credits: a total outside UGC Table 2 (as the Office set it) */
@@ -5597,3 +5598,9 @@ table.sheet .bta-sel.is-auto, table.sheet .co-pick.is-auto > .co-sum { border-st
 .sg-none { color: var(--ink-faint); text-align: center !important; }
 .sg-loose { padding: 12px 14px; display: grid; gap: 6px; border-color: #f0c9a6; background: #fff8f1; }
 .sg-loose-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: .86rem; }
+.sg-summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); padding: 12px 14px; }
+.sg-sum-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sg-sum-words strong { color: #0e2a5c; }
+.sg-sum-warn { font-size: .84rem; color: var(--warn); font-weight: 600; }
+.sg-view { white-space: nowrap; }

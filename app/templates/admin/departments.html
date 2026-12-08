@@ -65,7 +65,7 @@
       <label class="small">Mode
         <select name="mode">
           {% for v, l in [('ugc', 'UGC — no track'), ('ugc_tracks', 'UGC — with track'),
-                          ('flow', 'Non-UGC — with track')] %}
+                          ('flow_plain', 'Non-UGC — no track'), ('flow', 'Non-UGC — with track')] %}
           <option value="{{ v }}" {% if v == (test_dept.test_mode or 'flow') %}selected{% endif %}>{{ l }}</option>
           {% endfor %}
         </select></label>

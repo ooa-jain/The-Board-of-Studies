@@ -838,7 +838,7 @@ TEST_CODE = "TEST"
 TEST_USERNAME = "BNG_ooa_test"
 
 
-TEST_MODES = ("ugc", "ugc_tracks", "flow")
+TEST_MODES = ("ugc", "ugc_tracks", "flow_plain", "flow")
 TEST_DEFAULT_COPY = "CSE-JGC"
 
 
@@ -856,8 +856,8 @@ def copy_test_department(db, copy_of, mode):
     from .workflow import master_programmes
     src = db.departments.find_one({"dept_code": copy_of}) if copy_of != TEST_CODE else None
     mode = mode if mode in TEST_MODES else "flow"
-    upd = {"test_mode": mode, "track_mode": mode, "credit_rules": "flow" if mode == "flow" else "ugc",
-           "updated_at": now()}
+    from .schema import mode_rule
+    upd = {"test_mode": mode, "track_mode": mode, "credit_rules": mode_rule(mode), "updated_at": now()}
     if src:
         upd.update({"test_copy_of": src["dept_code"],
                     "school": src.get("school", ""), "faculty": src.get("faculty", ""),
@@ -1102,7 +1102,9 @@ def department_page(dept_code):
     done = sum(b["status"] == "submitted" for b in board)
     sent = [stage_state(sub, b["key"]).get("submitted_at") for b in board]
     complete = done == len(board) and all(sent)
-    # every programme, UG and PG, with each part
+    # every programme, UG and PG, with each part (an FET department's 2023–2024 batch too)
+    from .workflow import use_department
+    use_department(dept)
     parts = parts_for(STAGE_BY_KEY["curriculum"])
     levels = {"UG": [], "PG": []}
     for p in programmes_of(sub, dept):
@@ -2728,7 +2730,7 @@ def rules_ugc():
 @bp.route("/rules-tracks", methods=["GET", "POST"])
 @admin_required
 def rules_tracks():
-    from .schema import TRACK_MODE_LABELS, track_mode
+    from .schema import TRACK_MODE_LABELS, mode_rule, track_mode
     db = get_db()
     q = scope_q()
     fields = {"dept_code": 1, "dept_name": 1, "school": 1, "faculty": 1, "campus": 1, "active": 1,
@@ -2739,7 +2741,7 @@ def rules_tracks():
             want = request.form.get("mode." + d["dept_code"])
             if want not in TRACK_MODE_LABELS or track_mode(d) == want:
                 continue
-            upd = {"track_mode": want, "credit_rules": "flow" if want == "flow" else "ugc", "updated_at": now()}
+            upd = {"track_mode": want, "credit_rules": mode_rule(want), "updated_at": now()}
             if d.get("test_mode"):
                 upd["test_mode"] = want          # the test login's Mode says the same
             db.departments.update_one({"_id": d["_id"]}, {"$set": upd})

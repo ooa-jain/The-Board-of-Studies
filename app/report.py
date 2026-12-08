@@ -162,6 +162,8 @@ def _documents(stage_key, data, links):
 def build(db, dept_code, year, links=None):
     links = links or NoLinks()
     dept = db.departments.find_one({"dept_code": dept_code}) or {}
+    from .workflow import use_department
+    use_department(dept)
     sub = db.submissions.find_one({"dept_code": dept_code, "academic_year": year}) or {}
     p = progress(sub)
 
@@ -238,8 +240,10 @@ def build(db, dept_code, year, links=None):
 
 
 def programme_context(db, dept, year, programme_code, links):
-    from .schema import basket_title
     """Everything the programme report page shows; None if there is no such programme."""
+    from .schema import basket_title, track_mode
+    from .workflow import use_department
+    use_department(dept)
     sub = db.submissions.find_one({"dept_code": dept["dept_code"], "academic_year": year}) or {}
     programme = next((p for p in programmes_of(sub, dept)
                       if p["programme_code"].upper() == str(programme_code).upper()), None)
@@ -289,6 +293,7 @@ def programme_context(db, dept, year, programme_code, links):
             "minors": cur.get("minors") or [],
             "dse_basket": [m for m in (cur.get("dse_basket") or []) if isinstance(m, dict)],
             "basket_title": basket_title(dept),
+            "minors_title": "DSE — Annexure I" if track_mode(dept) == "flow_plain" else "Minor / Honours — Annexure I",
             "syllabus": ((stored.get("prog_syllabus") or {}).get("data") or {}).get("courses") or [],
             "revision": ((stored.get("prog_revision") or {}).get("data") or {}).get("courses") or []}
 

@@ -114,6 +114,15 @@ def _batch_semesters(stage):
 
 
 @bp.before_request
+def _batch_department():
+    """The earlier batches on these pages are the department's own."""
+    u = _me() or {}
+    if u.get("dept_code"):
+        from .workflow import use_department
+        use_department(get_db().departments.find_one({"dept_code": u["dept_code"]}))
+
+
+@bp.before_request
 def _ask_who():
     """A department's login is shared, so each person says who they are once
     a session; their saves are kept under their name."""
@@ -517,6 +526,9 @@ def _dashboard_ctx():
 def stage(stage_key, programme_code=None):
     stage_def = STAGE_BY_KEY.get(stage_key) or abort(404)
     dept = _dept()
+    # an earlier batch the department is not asked for (Settings, or its faculty's own)
+    if stage_def.get("existing_batch") and stage_key not in [b["key"] for b in batches(dept=dept)["existing"]]:
+        abort(404)
     sub = get_or_create_submission(dept["dept_code"], _year())
 
     top_key = stage_def.get("parent") or stage_key

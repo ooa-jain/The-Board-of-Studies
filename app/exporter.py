@@ -395,7 +395,7 @@ def _programmes_sheet(wb, rep):
                              m.get("elective_subtrack"), m.get("semester"), m.get("credits"), m.get("slot")])
                 r += 1
             r += 1
-        ws.cell(row=r, column=1, value="Minor / Honours — Annexure I").font = Font(bold=True, size=11, color=NAVY)
+        ws.cell(row=r, column=1, value=ctx.get("minors_title") or "Minor / Honours — Annexure I").font = Font(bold=True, size=11, color=NAVY)
         r += 1
         if ctx["minors"]:
             _put(ws, r, ["Course code", "Course title", "Minor stream", "Sem", "Slot", "", "", "Credits"],
@@ -548,7 +548,7 @@ def _word_programmes(doc, rep):
                         [(m.get("slot"), m.get("elective_track"), m.get("elective_subtrack"), m.get("semester"),
                           m.get("course_code"), m.get("course_title"), m.get("credits"))
                          for m in ctx["dse_basket"]])
-        doc.add_heading("Minor / Honours — Annexure I", level=2)
+        doc.add_heading(ctx.get("minors_title") or "Minor / Honours — Annexure I", level=2)
         if ctx["minors"]:
             _word_table(doc, ("Slot", "Minor stream", "Sem", "Course code", "Course title", "Credits"),
                         [(m.get("slot"), m.get("minor_title"), m.get("semester"), m.get("course_code"), m.get("course_title"),

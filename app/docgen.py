@@ -328,6 +328,8 @@ def programme_record(db, dept_code, year, programme_code):
     dept = db.departments.find_one({"dept_code": dept_code})
     if not dept:
         return None
+    from .workflow import use_department
+    use_department(dept)
     sub = db.submissions.find_one({"dept_code": dept_code, "academic_year": year}) or {}
     prog = next((p for p in programmes_of(sub, dept)
                  if p["programme_code"].upper() == str(programme_code).upper()), None)
@@ -576,7 +578,7 @@ def _summary_table(doc, rows, width, title="SUMMARY"):
     _widths(t, [width * 0.13, width * 0.17, width * 0.18, width * 0.11, width * 0.11])
 
 
-def _minors_table(doc, minors, width, order=()):
+def _minors_table(doc, minors, width, order=(), word="Minor"):
     """Annexure I as the Course Matrix lays it out: a semester a row, and for
     each minor (Analytics, Digital Marketing …) its Course Code and Course
     Title side by side; two courses of one minor in a semester take two rows."""
@@ -591,7 +593,7 @@ def _minors_table(doc, minors, width, order=()):
     t = doc.add_table(rows=0, cols=1 + sl + 2 * k)
     _borders(t)
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
-    _band(t, "Annexure – I – Minor", GREEN, size=10)
+    _band(t, f"Annexure – I – {word}", GREEN, size=10)
     top = t.add_row().cells
     for j in range(1 + sl):
         _shade(top[j], GREEN)
@@ -779,11 +781,13 @@ def curriculum_docx(db, dept_code, year, programme_code):
 
     from .schema import basket_title, track_mode
     # Minors in UGC (no track); the track annexure in the two track modes
+    mode = track_mode(_dept)
     minors = [m for m in (cur.get("minors") or []) if isinstance(m, dict)] \
-        if not flow and track_mode(_dept) == "ugc" else []
+        if mode in ("ugc", "flow_plain") else []
     if minors:
         _page_break(doc)
-        _minors_table(doc, minors, width, (cur.get("details") or {}).get("minor_streams") or ())
+        _minors_table(doc, minors, width, (cur.get("details") or {}).get("minor_streams") or (),
+                      word="DSE" if mode == "flow_plain" else "Minor")
     basket = [m for m in (cur.get("dse_basket") or []) if isinstance(m, dict)]
     if basket:
         _page_break(doc)
@@ -963,6 +967,8 @@ def _course_sheet(doc, programme_name, c, width, cols=None):
 def _earlier(db, dept_code, year, prog, part):
     """An earlier batch's stored data, its label and its semesters (in words)."""
     from .workflow import batch_semesters, semester_words
+    from .workflow import use_department
+    use_department(db.departments.find_one({"dept_code": dept_code}))
     sub = db.submissions.find_one({"dept_code": dept_code, "academic_year": year}) or {}
     data = ((((sub.get("programmes") or {}).get(prog["programme_code"]) or {}).get(part) or {})
             .get("data") or {})
