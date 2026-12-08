@@ -637,42 +637,61 @@ KIND_ORDER = {"Track core": 0, "Track elective": 1}
 
 
 def _dse_basket_table(doc, rows, width, order=(), annexure="I", title="DSE Tracks — Tracks and Sub-tracks"):
-    """Annexure I of an AICTE programme (B.Tech …): the DSE basket — for each
-    Track, its Sub-tracks' track core and track elective courses."""
-    names = [str(x).strip() for x in (list(order) if isinstance(order, dict) else order) if str(x or "").strip()]
+    """The track annexure as the Course Matrix lays it out: a table for each
+    track (Professional, Entrepreneurship, Research), a column for each of its
+    sub-tracks, and a row for each slot (Track Specialisation 1 …) or semester."""
+    def txt(x):
+        return str(x or "").strip()
+    tracks = [txt(x) for x in (list(order) if isinstance(order, dict) else order) if txt(x)]
     for r in rows:
-        n = str(r.get("elective_track") or "").strip() or "Track"
-        if n not in names:
-            names.append(n)
-    sl = any(str(r.get("slot") or "").strip() for r in rows)
-    heads = ("Sub-track",) + (("Slot",) if sl else ()) + ("Semester", "Course Code", "Course Title", "Credits")
-    t = doc.add_table(rows=0, cols=len(heads))
-    _borders(t)
-    t.alignment = WD_TABLE_ALIGNMENT.CENTER
-    _band(t, f"Annexure – {annexure} – {title}", GREEN, size=10)
-    hr = t.add_row().cells
-    for i, h in enumerate(heads):
-        _write(hr[i], h, bold=True, size=8.5, align=WD_ALIGN_PARAGRAPH.CENTER)
-        _shade(hr[i], GREEN)
-    for n in names:
-        mine = [r for r in rows if (str(r.get("elective_track") or "").strip() or "Track") == n]
+        n = txt(r.get("elective_track")) or "Track"
+        if n not in tracks:
+            tracks.append(n)
+    sl = any(txt(r.get("slot")) for r in rows)
+
+    def slot_no(r):
+        m = re.search(r"(\d+)\s*$", txt(r.get("slot")))
+        return int(m.group(1)) if m else 10 ** 6
+    first = True
+    for n in tracks:
+        mine = [r for r in rows if (txt(r.get("elective_track")) or "Track") == n]
         if not mine:
             continue
-        _band(t, n.upper(), NAVY, color="FFFFFF")
-        # sub-tracks in the order named, then semester; courses keep their order within one
-        subs = [str(x).strip() for x in ((order.get(n) if isinstance(order, dict) else None) or [])]
-        mine.sort(key=lambda r: (subs.index(str(r.get("elective_subtrack") or "").strip())
-                                 if str(r.get("elective_subtrack") or "").strip() in subs else len(subs),
-                                 str(r.get("elective_subtrack") or ""), _num(r.get("semester")) or 0))
+        subs = [txt(x) for x in ((order.get(n) if isinstance(order, dict) else None) or []) if txt(x)]
         for r in mine:
+            if txt(r.get("elective_subtrack")) not in subs:
+                subs.append(txt(r.get("elective_subtrack")))
+        keys = []
+        for r in sorted(mine, key=lambda r: (slot_no(r), _num(r.get("semester")) or 0)):
+            k = (txt(r.get("slot")) if sl else "", _num(r.get("semester")))
+            if k not in keys:
+                keys.append(k)
+        lead = 1 + sl
+        t = doc.add_table(rows=0, cols=lead + len(subs))
+        _borders(t)
+        t.alignment = WD_TABLE_ALIGNMENT.CENTER
+        if first:
+            _band(t, f"Annexure – {annexure} – {title}", GREEN, size=10)
+            first = False
+        _band(t, f"{n.upper()} TRACK", NAVY, color="FFFFFF", size=10)
+        hr = t.add_row().cells
+        for i, h in enumerate((["Slot"] if sl else []) + ["Sem"] + [x.upper() for x in subs]):
+            _write(hr[i], h, bold=True, size=8.5, align=WD_ALIGN_PARAGRAPH.CENTER)
+            _shade(hr[i], GREEN)
+        for slot, sem in keys:
             c = t.add_row().cells
-            vals = (r.get("elective_subtrack"),) + ((r.get("slot"),) if sl else ()) + \
-                (_fmt(r.get("semester")), r.get("course_code"), r.get("course_title"), _fmt(r.get("credits")))
-            mid = (1 + sl, 4 + sl) + ((1,) if sl else ())
-            for i, v in enumerate(vals):
-                _write(c[i], "" if v is None else str(v), size=8.5,
-                       align=WD_ALIGN_PARAGRAPH.CENTER if i in mid else None)
-    _widths(t, [width * w for w in ((0.2, 0.14, 0.08, 0.13, 0.36, 0.09) if sl else (0.22, 0.1, 0.14, 0.44, 0.1))])
+            if sl:
+                _write(c[0], slot, size=8.5, align=WD_ALIGN_PARAGRAPH.CENTER)
+            _write(c[sl], _fmt(sem), bold=True, size=9, align=WD_ALIGN_PARAGRAPH.CENTER)
+            for i, sub in enumerate(subs):
+                here = [r for r in mine if txt(r.get("elective_subtrack")) == sub and _num(r.get("semester")) == sem
+                        and (not sl or txt(r.get("slot")) == slot)]
+                _write(c[lead + i], "\n".join(
+                    txt(r.get("course_title")) + (f" ({txt(r.get('course_code'))})" if txt(r.get("course_code")) else "")
+                    for r in here), size=8.5)
+        each = (width * (1 - 0.07 - 0.13 * sl)) / max(len(subs), 1)
+        _widths(t, [width * 0.13] * sl + [width * 0.07] + [each] * len(subs))
+        doc.add_paragraph()
 
 
 def _pg_semester_tables(doc, rows, width):

@@ -5896,10 +5896,85 @@ html[data-theme="dark"] .slot-sub {
   border: 1px solid #2b3344;
   background: #131721;
 }
+html[data-theme="dark"] .slot-sub-fixed {
+  color: #a6c1f2;
+}
+html[data-theme="dark"] .slot-fixed {
+  color: #a6c1f2;
+}
+html[data-theme="dark"] .slot-none {
+  color: #afb8ca;
+}
+html[data-theme="dark"] .slot-more {
+  border: 0;
+  background: none;
+  color: #a6c6f2;
+}
+html[data-theme="dark"] .slot-more:hover {
+  text-decoration: underline;
+}
 html[data-theme="dark"] .slot-course input,
 html[data-theme="dark"] .slot-sub-name {
   border: 1px solid #2e3542;
   background: #121519;
+}
+html[data-theme="dark"] .sg-help {
+  color: #afb8ca;
+}
+html[data-theme="dark"] .sg-card {
+  border: 1px solid #2e3542;
+  background: #121519;
+}
+html[data-theme="dark"] .sg-table th,
+html[data-theme="dark"] .sg-table td {
+  border: 1px solid #2e3646;
+}
+html[data-theme="dark"] .sg-band {
+  color: #ffffff;
+  background: #1e55b8;
+}
+html[data-theme="dark"] .sg-key {
+  background: #253618;
+}
+html[data-theme="dark"] .sg-name {
+  background: #253618;
+}
+html[data-theme="dark"] .sg-t0 .sg-band {
+  background: #e57b2e;
+}
+html[data-theme="dark"] .sg-t1 .sg-band {
+  background: #3f6fc4;
+}
+html[data-theme="dark"] .sg-t2 .sg-band {
+  background: #8fb7df;
+  color: #a6c1f2;
+}
+html[data-theme="dark"] .sg-t1 .sg-name {
+  background: #351a12;
+}
+html[data-theme="dark"] .sg-t2 .sg-name {
+  background: #55471c;
+}
+html[data-theme="dark"] .sg-sem {
+  background: #1f2b12;
+}
+html[data-theme="dark"] .sg-go {
+  border: 0;
+  background: #0e1a2a;
+  color: #a6c6f2;
+}
+html[data-theme="dark"] .sg-go:hover {
+  background: #122137;
+}
+html[data-theme="dark"] .sg-course + .sg-course {
+  border-top: 1px dashed #2e3646;
+}
+html[data-theme="dark"] .sg-none {
+  color: #aab2c1;
+}
+html[data-theme="dark"] .sg-loose {
+  border-color: #5e4732;
+  background: #281b0d;
 }
 
 /* ---- erp.css ---- */

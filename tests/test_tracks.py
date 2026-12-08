@@ -161,7 +161,7 @@ def test_the_dse_basket_is_in_the_curriculum_document(app, client):
     text = "\n".join(c.text for t in Document(io.BytesIO(out.getvalue())).tables
                      for row in t.rows for c in row.cells)
     assert "DSE Tracks" in text and "Big Data Analytics & Distributed Systems" in text
-    assert "Data Engineering" in text and "L-T-P-E" not in text
+    assert "DATA ENGINEERING" in text and "L-T-P-E" not in text
 
 
 def test_admin_chooses_what_the_test_login_copies(app, client):

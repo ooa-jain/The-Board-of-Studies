@@ -1528,6 +1528,11 @@ def with_slots(stage: dict, mode: str) -> dict:
         return s
     s["slots"] = {**kind, "mode": mode}
     for sec in s["sections"]:
+        if sec["key"] == kind["section"]:
+            # filled from the structure's pop-ups; nothing is typed in the annexure itself
+            sec["help"] = (f"Filled automatically from the programme structure: choose “{kind['category']}” as a "
+                           f"row's course category, and that row becomes {kind['label']} 1, {kind['label']} 2 …; "
+                           "enter its courses in the pop-up (→ Courses). Semester, L-T-P-E and credits are the row's.")
         if sec["key"] == kind["section"] and "slot_courses" not in sec.get("rules", []):
             sec["rules"] = list(sec.get("rules", [])) + ["slot_courses"]
         if sec["key"] == kind["section"] and not any(c["name"] == "slot" for c in sec["columns"]):
