@@ -5541,6 +5541,16 @@ body.is-intro { margin: 0; background: #060c1a; color: #fff; }
   font-size: .72rem; font-weight: 600; padding: 1px 9px; border-radius: 999px; cursor: pointer; }
 .sk-co-chip.sk-hl { border-color: transparent; }
 .sk-co-chip:disabled { cursor: default; }
+/* skill mapping: a dot at the top of a course card once its mapping is done */
+.syl-course { position: relative; }
+.sk-course-dot { position: absolute; top: 7px; right: 8px; width: 10px; height: 10px; border-radius: 50%;
+  background: #e3e7ee; border: 1px solid #cfd6e1; }
+.sk-course-dot.is-done { background: conic-gradient(#38bdf8 0 120deg, #facc15 120deg 240deg, #22c55e 240deg); border-color: transparent;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3px #22c55e; }
+.sk-nav-count.is-done { color: #2f8a55; font-weight: 600; }
+.skr-all { display: grid; gap: 22px; }
+.skr-course + .skr-course { border-top: 2px solid var(--line); padding-top: 18px; }
+.skr-course-h { margin: 0 0 8px; font-size: 1.05rem; color: var(--navy, #0e3d7c); }
 /* skill mapping on demand: the button under the modules, and its pop-up */
 .sk-gen { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .sk-gen-note { font-size: .82rem; color: var(--muted, #5f6672); }

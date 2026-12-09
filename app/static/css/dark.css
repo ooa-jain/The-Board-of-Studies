@@ -5879,6 +5879,24 @@ html[data-theme="dark"] .sk-co-chip {
 html[data-theme="dark"] .sk-co-chip.sk-hl {
   border-color: transparent;
 }
+html[data-theme="dark"] .sk-course-dot {
+  background: #1d2330;
+  border: 1px solid #323c50;
+}
+html[data-theme="dark"] .sk-course-dot.is-done {
+  background: conic-gradient(#38bdf8 0 120deg, #facc15 120deg 240deg, #22c55e 240deg);
+  border-color: transparent;
+  box-shadow: 0 0 0 2px #121519, 0 0 0 3px #22c55e;
+}
+html[data-theme="dark"] .sk-nav-count.is-done {
+  color: #8dd8ac;
+}
+html[data-theme="dark"] .skr-course + .skr-course {
+  border-top: 2px solid #2e3542;
+}
+html[data-theme="dark"] .skr-course-h {
+  color: #a6c6f2;
+}
 html[data-theme="dark"] .sk-gen {
   border-top: 1px dashed #2e3542;
 }
