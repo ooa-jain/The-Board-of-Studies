@@ -907,6 +907,39 @@ def test_settings():
     return redirect(url_for("admin.departments"))
 
 
+@bp.post("/test-sample-syllabus")
+@admin_required
+def test_sample_syllabus():
+    """Departments › Test login › Fill sample syllabus: the test department's
+    first programme gets sample syllabus courses (COs and modules written),
+    to try “Generate skill mapping” with."""
+    from . import demo_dept
+    from .workflow import get_or_create_submission, programmes_of, save_draft
+    db = get_db()
+    dept = db.departments.find_one({"dept_code": TEST_CODE})
+    if not dept:
+        flash("Create the test login first.", "error")
+        return redirect(url_for("admin.departments"))
+    year = _year()
+    sub = get_or_create_submission(TEST_CODE, year)
+    progs = programmes_of(sub, dept)
+    if not progs:
+        flash("The test login has no programmes to fill.", "error")
+        return redirect(url_for("admin.departments"))
+    prog = progs[0]
+    code = prog["programme_code"]
+    cur = ((sub.get("programmes") or {}).get(code) or {}).get("prog_curriculum", {}).get("data")
+    syl, new_cur = demo_dept.sample_syllabus(prog, cur, year)
+    if new_cur:
+        save_draft(TEST_CODE, year, "prog_curriculum", new_cur, programme_code=code)
+    save_draft(TEST_CODE, year, "prog_syllabus", syl, programme_code=code)
+    audit(_actor(), "test.sample", TEST_CODE, detail={"programme": code, "courses": len(syl.get("courses", []))})
+    flash(f"Sample syllabus filled for {prog.get('programme_name') or code}: {len(syl.get('courses', []))} courses "
+          "with COs and modules. Sign in as the test login, open its Syllabus, and use “Generate skill mapping”.",
+          "success")
+    return redirect(url_for("admin.departments"))
+
+
 @bp.post("/test-login")
 @admin_required
 def test_login_create():
@@ -2675,47 +2708,42 @@ def query_status(qid):
 
 
 # ---------------------------------------------------------------------------
-# Rules & UGC — for each department, under its school: UGC (3-year, Honours,
-# Honours with Research, checked against UGC Table 2) or No UGC (semesters
-# 1 to 8 in one flow; the credit tables total whatever is entered)
+# Rules & UGC — Honours: for each department, under its school, whether its
+# UG programmes offer Honours (3-year, then Honours and Honours with Research
+# in semesters 7–8) or not (the 3-year degree only, semesters 1–6). UGC /
+# No UGC is set on Track based rules.
 # ---------------------------------------------------------------------------
+
+HONOURS_CHOICES = {"yes": "3-year + Honours", "no": "No Honours"}
+
 
 @bp.route("/rules-ugc", methods=["GET", "POST"])
 @admin_required
 def rules_ugc():
-    from .schema import CREDIT_RULE_MODES
+    from .schema import honours_on
     db = get_db()
     q = scope_q()
     if request.method == "POST":
         changed = 0
-        from .schema import credit_mode
-        for d in db.departments.find(q, {"dept_code": 1, "credit_rules": 1, "school": 1, "faculty": 1}):
-            want = request.form.get("mode." + d["dept_code"])
-            if want not in CREDIT_RULE_MODES:
+        for d in db.departments.find(q, {"dept_code": 1, "honours": 1}):
+            want = request.form.get("honours." + d["dept_code"])
+            if want not in HONOURS_CHOICES or ("yes" if honours_on(d) else "no") == want:
                 continue
-            if credit_mode(d) != want:
-                # its Track based rules mode follows: UGC — no track, or Non-UGC — with track
-                db.departments.update_one({"_id": d["_id"]},
-                                          {"$set": {"credit_rules": want, "updated_at": now(),
-                                                    "track_mode": "flow" if want == "flow" else "ugc"}})
-                audit(_actor(), "rules_ugc." + want, d["dept_code"])
-                changed += 1
+            db.departments.update_one({"_id": d["_id"]}, {"$set": {"honours": want, "updated_at": now()}})
+            audit(_actor(), "rules_honours." + want, d["dept_code"])
+            changed += 1
         flash(f"Saved — {changed} department{'s' if changed != 1 else ''} changed." if changed
               else "Nothing changed.", "success")
         return redirect(url_for("admin.rules_ugc"))
-    from .schema import credit_mode
     depts = list(db.departments.find(q, {"dept_code": 1, "dept_name": 1, "school": 1, "faculty": 1, "campus": 1,
-                                         "credit_rules": 1, "active": 1})
+                                         "honours": 1, "active": 1})
                  .sort([("school", 1), ("dept_name", 1)]))
     schools = {}
     for d in depts:
-        # Design, Allied Healthcare, Engineering and Law are No UGC unless set otherwise
-        d["mode"] = credit_mode(d)
-        d["auto"] = d.get("credit_rules") not in CREDIT_RULE_MODES
+        d["choice"] = "yes" if honours_on(d) else "no"
         schools.setdefault(d.get("school") or "No school given", []).append(d)
-    flow_count = sum(1 for d in depts if d["mode"] == "flow")
-    return render_template("admin/rules_ugc.html", schools=sorted(schools.items()),
-                           modes=CREDIT_RULE_MODES, total=len(depts), flow_count=flow_count)
+    return render_template("admin/rules_ugc.html", schools=sorted(schools.items()), choices=HONOURS_CHOICES,
+                           total=len(depts), no_count=sum(1 for d in depts if d["choice"] == "no"))
 
 
 

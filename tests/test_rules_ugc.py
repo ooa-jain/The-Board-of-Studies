@@ -25,32 +25,58 @@ def _stage(page):
 
 
 def test_departments_are_listed_under_their_school_and_saved(app, client):
+    """Rules & UGC is now the Honours choice: 3-year + Honours, or No Honours.
+    UGC / No UGC is set on Track based rules, and not touched here."""
     from app.db import get_db
     make_department(app, "COM", "Department of Commerce", "School of Commerce")
     make_department(app, "ENG", "Department of English", "School of Humanities")
     _admin(app, client)
     page = client.get("/admin/rules-ugc").get_data(as_text=True)
-    assert "Rules &amp; UGC" in page and "School of Commerce" in page and "School of Humanities" in page
-    assert 'name="mode.COM" value="ugc" checked' in page
+    assert "Honours" in page and "School of Commerce" in page and "School of Humanities" in page
+    assert 'name="honours.COM" value="yes" checked' in page
 
-    client.post("/admin/rules-ugc", data={"mode.COM": "flow", "mode.ENG": "ugc"})
+    client.post("/admin/rules-ugc", data={"honours.COM": "no", "honours.ENG": "yes"})
     with app.app_context():
-        assert get_db().departments.find_one({"dept_code": "COM"})["credit_rules"] == "flow"
-        assert get_db().departments.find_one({"dept_code": "ENG"}).get("credit_rules") in (None, "ugc")
-        assert get_db().audit.find_one({"action": "rules_ugc.flow"})
+        com = get_db().departments.find_one({"dept_code": "COM"})
+        assert com["honours"] == "no"
+        assert "credit_rules" not in com, "UGC / No UGC is not changed here"
+        assert get_db().departments.find_one({"dept_code": "ENG"}).get("honours") in (None, "yes")
+        assert get_db().audit.find_one({"action": "rules_honours.no"})
     page = client.get("/admin/rules-ugc").get_data(as_text=True)
-    assert 'name="mode.COM" value="flow" checked' in page
+    assert 'name="honours.COM" value="no" checked' in page
     # an unknown value changes nothing
-    client.post("/admin/rules-ugc", data={"mode.COM": "nonsense"})
+    client.post("/admin/rules-ugc", data={"honours.COM": "nonsense"})
     with app.app_context():
-        assert get_db().departments.find_one({"dept_code": "COM"})["credit_rules"] == "flow"
+        assert get_db().departments.find_one({"dept_code": "COM"})["honours"] == "no"
 
 
 def test_a_department_cannot_open_rules_and_ugc(app, client):
     u, p = make_department(app)
     login(client, u, p)
     assert client.get("/admin/rules-ugc").status_code in (302, 403)
-    assert client.post("/admin/rules-ugc", data={"mode.COM": "flow"}).status_code in (302, 403)
+    assert client.post("/admin/rules-ugc", data={"honours.COM": "no"}).status_code in (302, 403)
+
+
+def test_no_honours_is_the_three_year_degree_only(app, client):
+    from app.db import get_db
+    u, p = make_department(app)
+    with app.app_context():
+        get_db().departments.update_one({"dept_code": "COM"}, {"$set": {"honours": "no"}})
+    login(client, u, p)
+    stage = _stage(client.get("/department/stage/prog_curriculum/BCMREG").get_data(as_text=True))
+    assert stage.get("no_honours") is True
+    struct = next(s for s in stage["sections"] if s["key"] == "semester_structure")
+    sem = next(c for c in struct["columns"] if c["name"] == "semester")
+    assert max(sem.get("choices") or [sem.get("max")]) <= 6
+    levels = [f for s in stage["sections"] for f in s.get("fields", []) if f.get("name") == "degree_level"]
+    if levels:
+        opts = [o if isinstance(o, str) else o.get("value") for o in levels[0].get("options", [])]
+        assert "UG - 3 Year" in opts and not any("Honours" in str(o) for o in opts)
+    body = client.post("/department/api/prog_curriculum/BCMREG/validate", json={
+        "details": {"degree_level": "UG - 3 Year"},
+        "semester_structure": [_row(1, "Major (Core)", 4, 0), _row(7, "Major (Core)", 4, 1)]}).get_json()
+    msgs = " ".join(i["message"] for i in body.get("issues", []))
+    assert "No Honours: semesters 1 – 6 only" in msgs
 
 
 def _set_flow(app):

@@ -111,14 +111,25 @@
     const items = j.items || [];
     const body = el("div", "rv");
     let filled = 0, total = 0, firstOpen = false;
-    const pending = items.filter(i => i.status !== "submitted");
-    items.forEach(it => {
+    // a programme not finished is not part of this submit: it goes on its own, later
+    const later = items.filter(i => i.later);
+    const now = items.filter(i => !i.later);
+    const pending = now.filter(i => i.status !== "submitted");
+    now.forEach(it => {
       const openIt = !firstOpen && it.status !== "submitted";
       if (openIt) firstOpen = true;
       const b = itemBlock(it, false);
       filled += b.stats.filled; total += b.stats.total;
       body.appendChild(b.el);
     });
+    if (later.length) {
+      const lg = el("div", "sa-later");
+      lg.appendChild(el("strong", null, "Not included now — submit on their own later"));
+      const names = [...new Set(later.map(i => i.title.split(" · ")[0]))];
+      lg.appendChild(el("span", "small muted",
+        names.join(", ") + ". Each can be finished and submitted from its own Course Revision, even after the record is final."));
+      body.appendChild(lg);
+    }
     const pct = total ? Math.round(filled * 100 / total) : 100;
 
     const top = el("div", "rv-stats");
@@ -127,8 +138,8 @@
     ring.appendChild(el("strong", null, pct + "%"));
     top.appendChild(ring);
     const words = el("div", "rv-stats-words");
-    const nDone = items.length - pending.length;
-    words.appendChild(el("strong", null, `${nDone} of ${items.length} submitted · ${filled} of ${total} filled`));
+    const nDone = now.length - pending.length;
+    words.appendChild(el("strong", null, `${nDone} of ${now.length} submitted · ${filled} of ${total} filled`));
     words.appendChild(el("span", null, pending.length
       ? `${pending.length} to submit: ${pending.slice(0, 3).map(i => i.title).join(", ")}${pending.length > 3 ? "…" : ""}. Open any one to see what is in it.`
       : "Everything is submitted. Open any one to see what was sent."));

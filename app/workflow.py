@@ -546,12 +546,19 @@ def save_draft(dept_code, academic_year, stage_key, data, programme_code=None, s
                   f"{path}.status": status,
                   f"{path}.updated_at": now(),
                   "updated_at": now(),
-                  "status": "in_progress",
                   **moved},
          # the first time anything was saved here: the start of "time taken"
          "$min": {f"{path}.started_at": now()}},
         upsert=True,
     )
+    _mark_in_progress(db, dept_code, academic_year)
+
+
+def _mark_in_progress(db, dept_code, academic_year):
+    """A save marks the record in progress — but a final record stays final:
+    a programme left out of it is still filled and submitted on its own."""
+    db.submissions.update_one({"dept_code": dept_code, "academic_year": academic_year,
+                               "status": {"$ne": "sealed"}}, {"$set": {"status": "in_progress"}})
 
 
 def apply_defaults(stage_key, data, programme=None, flow=False):
@@ -645,7 +652,6 @@ def submit_stage(dept_code, academic_year, stage_key, data, programme=None, acto
         f"{path}.status": status,
         f"{path}.updated_at": now(),
         "updated_at": now(),
-        "status": "in_progress",
     }
     if status == "submitted":
         update[f"{path}.submitted_at"] = now()
@@ -653,6 +659,7 @@ def submit_stage(dept_code, academic_year, stage_key, data, programme=None, acto
     db.submissions.update_one({"dept_code": dept_code, "academic_year": academic_year},
                               {"$set": update, "$unset": {f"{path}.returned_note": ""},
                                "$min": {f"{path}.started_at": now()}})
+    _mark_in_progress(db, dept_code, academic_year)
 
     if status == "submitted":
         seal_if_ready(dept_code, academic_year)
@@ -679,9 +686,29 @@ def approved(submission) -> bool:
     return all(k in a for k, _ in APPROVERS)
 
 
+def finished_programmes(submission, dept=None) -> list:
+    """The programmes whose own steps are all submitted (Course Revision the
+    last) — the ones the record goes with; the rest follow on their own."""
+    stage = next(s for s in STAGE_BY_KEY.values() if s.get("parts"))
+    out = []
+    for p in programmes_of(submission, dept):
+        code = p["programme_code"]
+        if all(part_status(submission, code, k) == "submitted"
+               for k in stage["parts"] if not STAGE_BY_KEY[k].get("optional")):
+            out.append(code)
+    return out
+
+
 def all_submitted(submission) -> bool:
-    return compute_status(submission, STAGE_KEYS[-1]) == "submitted" and \
-        all(compute_status(submission, k) == "submitted" for k in STAGE_KEYS)
+    """Every stage submitted; for the programmes, at least one finished —
+    a programme not yet finished is submitted on its own later."""
+    for k in STAGE_KEYS:
+        if STAGE_BY_KEY[k].get("parts"):
+            if not finished_programmes(submission):
+                return False
+        elif compute_status(submission, k) != "submitted":
+            return False
+    return True
 
 
 def seal_if_ready(dept_code, academic_year):

@@ -79,6 +79,10 @@
   <div class="spacer flex flex-wrap">
     {% if test_dept %}
     <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.submission_detail', dept_code=test_dept.dept_code) }}">Open it</a>
+    {# sample syllabus courses (COs and modules written), to try the skill mapping #}
+    <form method="post" action="{{ url_for('admin.test_sample_syllabus') }}"
+          onsubmit="return confirm('Fill the test login’s first programme with a sample syllabus? Its own syllabus there is replaced.')">
+      <button class="btn btn-ghost btn-sm">Fill sample syllabus</button></form>
     <form method="post" action="{{ url_for('admin.generate_credentials', dept_code=test_dept.dept_code) }}"
           onsubmit="return confirm('Make a new password for the test login?')">
       <button class="btn btn-ghost btn-sm">New password</button></form>

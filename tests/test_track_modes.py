@@ -42,6 +42,10 @@ def test_mode_defaults_follow_the_ugc_rule():
     assert slot_kind("ugc")["label"] == "Minor" and not slot_kind("ugc")["tracks"]
     assert slot_kind("ugc_tracks")["label"] == "Minor" and slot_kind("ugc_tracks")["tracks"]
     assert slot_kind("flow")["label"] == "Track Specialisation"
+    # School of Design: No UGC, and no tracks — DSE slots — unless the Office sets one
+    design = {"credit_rules": "flow", "school": "School of Design", "faculty": "Faculty of Design"}
+    assert track_mode(design) == "flow_plain"
+    assert track_mode({**design, "track_mode": "flow"}) == "flow"
 
 
 def test_slot_rows_are_numbered_in_order():

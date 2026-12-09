@@ -512,7 +512,7 @@ def _dashboard_ctx():
                            board=stage_board(sub), progress=progress(sub),
                            programmes=programmes_of(sub, dept), year=_year(),
                            next_step=next_action(sub), resume=_resume(sub, dept),
-                           all_revisions_done=_all_revisions_done(sub, dept),
+                           programmes_done=_programmes_done(sub, dept),
                            level_counts=_level_counts(prog_rows))
 
 
@@ -748,6 +748,10 @@ def stage(stage_key, programme_code=None):
             data["details"]["dse_tracks"] = track_tree(data["details"].get("dse_tracks"))
     if stage_key == "prog_curriculum" and page_stage.get("level") != "PG":
         page_stage = with_slots(page_stage, mode)
+        # Admin › Rules & UGC: no Honours — the 3-year degree only
+        from .schema import honours_on, without_honours
+        if not honours_on(dept):
+            page_stage = without_honours(page_stage)
     if stage_key == "prog_curriculum" and dept.get("dept_code") in SKILL_TAGS_FOR:
         from .schema import plain_specialisation
         page_stage = plain_specialisation(page_stage)
@@ -790,7 +794,7 @@ def stage(stage_key, programme_code=None):
                                       else stage_def.get("batch") or ""),
                            parts=_parts_nav(sub, stage_def, programme),
                            prog_tree=_programme_tree(sub, dept, programme),
-                           all_revisions_done=_all_revisions_done(sub, dept),
+                           programmes_done=_programmes_done(sub, dept),
                            suggest_phrases=_suggest_phrases(sub, dept),
                            skill_tags=_skill_tags(dept, stage_key, programme),
                            board=board, groups=grouped_board(board))
@@ -1434,12 +1438,12 @@ def _resume(sub, dept):
     return None
 
 
-def _all_revisions_done(sub, dept):
-    """Every programme's Course Revision submitted — the point at which the
-    whole record can be reviewed and submitted."""
+def _programmes_done(sub, dept):
+    """(finished, total) programmes. The whole record can be reviewed and
+    submitted once one programme is finished; the others go on their own."""
+    from .workflow import finished_programmes
     progs = programmes_of(sub, dept)
-    return bool(progs) and all(part_status(sub, p["programme_code"], "prog_revision") == "submitted"
-                               for p in progs)
+    return len(finished_programmes(sub, dept)), len(progs)
 
 
 def _step_label(key, cfg=None):
@@ -1550,6 +1554,12 @@ def api_record():
         name = next((p.get("programme_name") for p in programmes_of(sub, dept)
                      if p["programme_code"] == only), only)
         return jsonify({"ok": True, "dept_name": name, "items": items})
+    from .workflow import finished_programmes
+    ready = set(finished_programmes(sub, dept))
+    empty = {i["programme"] for i in items if i["programme"] and not i["optional"] and not i["data"]}
+    for i in items:
+        # a programme not finished, with parts still empty, goes on its own later
+        i["later"] = bool(i["programme"]) and i["programme"] not in ready and i["programme"] in empty
     return jsonify({"ok": True, "dept_name": name, "items": items, "signoff": _signoff(sub, dept)})
 
 
@@ -1655,8 +1665,11 @@ def api_submit_all():
                                        "issues": [{"level": "error", "message":
                                                    "The Head of the Department and the Dean approve the record "
                                                    "before it is submitted."}]}})
+    skipped, first_fail = {}, None
     for item in _record_items(sub, dept):
         if only and item["programme"] != only:
+            continue
+        if item["programme"] in skipped:
             continue
         if item["status"] == "submitted":
             continue
@@ -1665,20 +1678,31 @@ def api_submit_all():
         if item["programme"]:
             programme = next((p for p in programmes_of(sub, dept)
                               if p.get("programme_code") == item["programme"]), None)
+        fail = None
         if not item["data"]:
-            return jsonify({"ok": False, "done": done,
-                            "failed": {"title": item["title"], "url": item["url"],
-                                       "issues": [{"level": "error", "message": "Nothing has been filled in here yet."}]}})
-        if compute_status(sub, item["key"] if not item["programme"] else STAGE_BY_KEY[item["key"]]["parent"]) == "locked":
-            return jsonify({"ok": False, "done": done,
-                            "failed": {"title": item["title"], "url": item["url"],
-                                       "issues": [{"level": "error", "message": "This stage is still locked."}]}})
-        res = _submit_one(dept, sub, item["key"], programme, item["data"])
-        if not res["ok"]:
-            return jsonify({"ok": False, "done": done,
-                            "failed": {"title": item["title"], "url": item["url"],
-                                       "issues": [i for i in res.get("issues", []) if i.get("level") == "error"][:8]}})
+            fail = [{"level": "error", "message": "Nothing has been filled in here yet."}]
+        elif compute_status(sub, item["key"] if not item["programme"] else STAGE_BY_KEY[item["key"]]["parent"]) == "locked":
+            fail = [{"level": "error", "message": "This stage is still locked."}]
+        else:
+            res = _submit_one(dept, sub, item["key"], programme, item["data"])
+            if not res["ok"]:
+                fail = [i for i in res.get("issues", []) if i.get("level") == "error"][:8]
+        if fail is not None:
+            failed = {"title": item["title"], "url": item["url"], "issues": fail}
+            if only or not item["programme"]:
+                return jsonify({"ok": False, "done": done, "failed": failed})
+            # the whole record: a programme not ready stays out of it, to be
+            # submitted on its own later
+            skipped[item["programme"]] = (programme or {}).get("programme_name") or item["programme"]
+            first_fail = first_fail or failed
+            continue
         done.append(item["title"])
+    if not only and skipped:
+        from .workflow import finished_programmes
+        sub = get_or_create_submission(dept["dept_code"], _year())
+        if not finished_programmes(sub, dept):
+            # not one programme is ready: say what holds the first one back
+            return jsonify({"ok": False, "done": done, "failed": first_fail})
     if only:
         sub = get_or_create_submission(dept["dept_code"], _year())
         nxt = _next_programme(sub, dept, only)
@@ -1689,8 +1713,11 @@ def api_submit_all():
                         "redirect": nxt["url"] if nxt else url_for("dept.stage", stage_key="curriculum")})
     if done:
         flash(f"Submitted {len(done)} stage{'s' if len(done) != 1 else ''} and parts. "
-              "Your Board of Studies record is with the Office of Academic Affairs.", "success")
-    return jsonify({"ok": True, "done": done, "redirect": url_for("dept.dashboard")})
+              "Your Board of Studies record is with the Office of Academic Affairs."
+              + (f" Not included yet: {', '.join(skipped.values())} — submit each on its own when ready."
+                 if skipped else ""), "success")
+    return jsonify({"ok": True, "done": done, "later": list(skipped.values()),
+                    "redirect": url_for("dept.dashboard")})
 
 
 @bp.post("/api/upload")

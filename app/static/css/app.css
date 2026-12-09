@@ -4233,6 +4233,8 @@ button.pmap-pill:disabled { cursor: default; opacity: .55; box-shadow: none; }
 .sa-item { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .sa-item.is-submitted { border-left: 3px solid #2f8a55; }
 .sa-item.is-returned { border-left: 3px solid #c2412f; }
+.sa-later { display: grid; gap: 4px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 12px; background: var(--paper, #fbfaf6); }
+.dash-all .small { margin-left: 10px; }
 .sa-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; list-style: none; font-size: .9rem; }
 .sa-head::-webkit-details-marker { display: none; }
 .sa-head:hover { background: #f8fafc; }
@@ -5539,6 +5541,33 @@ body.is-intro { margin: 0; background: #060c1a; color: #fff; }
   font-size: .72rem; font-weight: 600; padding: 1px 9px; border-radius: 999px; cursor: pointer; }
 .sk-co-chip.sk-hl { border-color: transparent; }
 .sk-co-chip:disabled { cursor: default; }
+/* skill mapping on demand: the button under the modules, and its pop-up */
+.sk-gen { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.sk-gen-note { font-size: .82rem; color: var(--muted, #5f6672); }
+.sk-gen-note.is-ready { color: #2f8a55; font-weight: 600; }
+.skr { display: grid; gap: 10px; }
+.skr-legend { display: flex; gap: 6px; flex-wrap: wrap; }
+.sk-hl.skr-none { background: #eef1f5; color: #5f6672; }
+.skr-tally { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.skr-count { display: flex; align-items: baseline; gap: 8px; padding: 8px 12px; border-radius: 10px; }
+.skr-count strong { font-size: 1.3rem; }
+.skr-count.sk-employability { background: #a5e4f7; color: #0c3d57; }
+.skr-count.sk-entrepreneurship { background: #fde968; color: #5b4300; }
+.skr-count.sk-skill_development { background: #86efac; color: #0f4a26; }
+.skr-h { margin: 6px 0 0; font-size: .95rem; color: var(--navy, #0e3d7c); }
+.skr-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.skr-table th, .skr-table td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+.skr-table th { background: #eef3fa; }
+.skr-co { white-space: nowrap; font-weight: 600; }
+.skr-co-text.sk-co-employability { background: #d8f3fc; }
+.skr-co-text.sk-co-entrepreneurship { background: #fef6c3; }
+.skr-co-text.sk-co-skill_development { background: #d3f9e0; }
+.skr-mod { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff; }
+.skr-mod-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.skr-meta, .skr-tags { font-size: .78rem; color: var(--muted, #5f6672); }
+.skr-text { margin: 6px 0; line-height: 1.7; }
+.skr-text .sk-hl { border-radius: 4px; padding: 1px 2px; }
+@media (max-width: 600px) { .skr-tally { grid-template-columns: 1fr; } }
 table.sheet .bta-sel.is-auto, table.sheet .co-pick.is-auto > .co-sum { border-style: dashed; border-color: #f5c26b; background: #fffaf0; }
 
 

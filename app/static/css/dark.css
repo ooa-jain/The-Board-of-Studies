@@ -3917,6 +3917,10 @@ html[data-theme="dark"] .sa-item.is-submitted {
 html[data-theme="dark"] .sa-item.is-returned {
   border-left: 3px solid #c2412f;
 }
+html[data-theme="dark"] .sa-later {
+  border: 1px dashed #2e3542;
+  background: #252110;
+}
 html[data-theme="dark"] .sa-head:hover {
   background: #0f1924;
 }
@@ -5874,6 +5878,58 @@ html[data-theme="dark"] .sk-co-chip {
 }
 html[data-theme="dark"] .sk-co-chip.sk-hl {
   border-color: transparent;
+}
+html[data-theme="dark"] .sk-gen {
+  border-top: 1px dashed #2e3542;
+}
+html[data-theme="dark"] .sk-gen-note {
+  color: #a9b0be;
+}
+html[data-theme="dark"] .sk-gen-note.is-ready {
+  color: #8dd8ac;
+}
+html[data-theme="dark"] .sk-hl.skr-none {
+  background: #181d28;
+  color: #a9b0be;
+}
+html[data-theme="dark"] .skr-count.sk-employability {
+  background: #1d4a58;
+  color: #a6d8f2;
+}
+html[data-theme="dark"] .skr-count.sk-entrepreneurship {
+  background: #fde968;
+  color: #ffd766;
+}
+html[data-theme="dark"] .skr-count.sk-skill_development {
+  background: #86efac;
+  color: #80e5a7;
+}
+html[data-theme="dark"] .skr-h {
+  color: #a6c6f2;
+}
+html[data-theme="dark"] .skr-table th,
+html[data-theme="dark"] .skr-table td {
+  border: 1px solid #2e3542;
+}
+html[data-theme="dark"] .skr-table th {
+  background: #0f1b2d;
+}
+html[data-theme="dark"] .skr-co-text.sk-co-employability {
+  background: #132f38;
+}
+html[data-theme="dark"] .skr-co-text.sk-co-entrepreneurship {
+  background: #433d16;
+}
+html[data-theme="dark"] .skr-co-text.sk-co-skill_development {
+  background: #143d22;
+}
+html[data-theme="dark"] .skr-mod {
+  border: 1px solid #2e3542;
+  background: #121519;
+}
+html[data-theme="dark"] .skr-meta,
+html[data-theme="dark"] .skr-tags {
+  color: #a9b0be;
 }
 html[data-theme="dark"] table.sheet .bta-sel.is-auto,
 html[data-theme="dark"] table.sheet .co-pick.is-auto > .co-sum {

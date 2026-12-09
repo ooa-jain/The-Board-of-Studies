@@ -31,19 +31,18 @@ def test_design_healthcare_engineering_and_law_are_no_ugc_automatically():
 
 
 def test_rules_page_marks_the_automatic_ones(app, client):
+    """UGC / No UGC is set on Track based rules: Law is No UGC by its rule
+    (tracks), Commerce UGC; Rules & UGC itself is only the Honours choice."""
     from app.db import get_db
     make_department(app, "LAW", "Department of Law", "School of Law")
     make_department(app, "COM", "Department of Commerce", "School of Commerce")
     login(client, app.config["ADMIN_USERNAME"], app.config["ADMIN_PASSWORD"])
-    page = client.get("/admin/rules-ugc").get_data(as_text=True)
-    assert 'name="mode.LAW" value="flow" checked' in page and "No UGC automatically" in page
+    page = client.get("/admin/rules-tracks").get_data(as_text=True)
+    assert 'name="mode.LAW" value="flow" checked' in page and "by its UGC rule" in page
     assert 'name="mode.COM" value="ugc" checked' in page
-    # saving as shown changes nothing and stores nothing
-    client.post("/admin/rules-ugc", data={"mode.LAW": "flow", "mode.COM": "ugc"})
-    with app.app_context():
-        assert "credit_rules" not in get_db().departments.find_one({"dept_code": "LAW"})
+    assert 'name="mode.LAW"' not in client.get("/admin/rules-ugc").get_data(as_text=True)
     # the Office can still put one back on UGC
-    client.post("/admin/rules-ugc", data={"mode.LAW": "ugc", "mode.COM": "ugc"})
+    client.post("/admin/rules-tracks", data={"mode.LAW": "ugc", "mode.COM": "ugc"})
     with app.app_context():
         assert get_db().departments.find_one({"dept_code": "LAW"})["credit_rules"] == "ugc"
 
@@ -59,7 +58,8 @@ def test_no_ugc_curriculum_categories_and_no_credit_rule(app, client):
     page = client.get("/department/stage/prog_curriculum/BCMREG").get_data(as_text=True)
     stage = json.loads(page.split('id="stage-def" type="application/json">')[1].split("</script>")[0])
     assert stage.get("flow") is True
-    assert not any(s["key"] == "minors" for s in stage["sections"])
+    # Design is No UGC with no tracks: DSE slots, never Minors
+    assert not any("Minor" in s.get("title", "") for s in stage["sections"])
     struct = next(s for s in stage["sections"] if s["key"] == "semester_structure")
     cat = next(c for c in struct["columns"] if c["name"] == "nep_category")
     assert "Minor Stream" not in cat["options"] and "Discipline Specific Elective (DSE)" in cat["options"]

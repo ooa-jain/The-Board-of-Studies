@@ -182,13 +182,18 @@
     </div>
     {% endif %}
 
-    {% if all_revisions_done %}
-    {# every programme's Course Revision is in: the whole record can go #}
+    {% if programmes_done and programmes_done[0] %}
+    {# a programme is finished: the record can go with the finished ones #}
     <section class="panel submit-all-panel">
       <div class="submit-all-body">
         <div>
+          {% if programmes_done[0] < programmes_done[1] %}
+          <strong>{{ programmes_done[0] }} of {{ programmes_done[1] }} programmes submitted.</strong>
+          <p class="small muted">Submit the record with these; the others can be submitted on their own later.</p>
+          {% else %}
           <strong>Every Course Revision is submitted.</strong>
           <p class="small muted">Review every stage and programme part in one place, then submit the whole record.</p>
+          {% endif %}
         </div>
         <button class="btn btn-gold" type="button" id="btn-all">Review &amp; submit all stages →</button>
       </div>

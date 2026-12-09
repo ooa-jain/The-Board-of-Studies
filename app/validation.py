@@ -876,6 +876,22 @@ def r_dse_basket_matches_structure(data, ctx, sk):
     return out
 
 
+def r_no_honours_semesters(data, ctx, sk):
+    """A department with no Honours (Admin › Rules & UGC): semesters 1 to 6 only."""
+    out = []
+    for i, r in enumerate(data.get(sk) or []):
+        if not isinstance(r, dict):
+            continue
+        try:
+            sem = int(float(r.get("semester")))
+        except (TypeError, ValueError):
+            continue
+        if sem > 6:
+            out.append(issue("error", f"No Honours: semesters 1 – 6 only — “{r.get('course_title') or r.get('course_code') or 'this course'}” "
+                                      f"is in semester {sem}.", section=sk, row=i, field="semester"))
+    return out
+
+
 def r_slot_courses(data, ctx, sk):
     """Each slot of the programme structure (Minor 1, Track Specialisation 1 …)
     has its courses in this annexure; each course here belongs to a slot that
@@ -949,6 +965,9 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
     if stage_key == "prog_curriculum" and ctx.get("track_mode"):
         from .schema import with_slots
         stage = with_slots(stage, ctx["track_mode"])
+    if stage_key == "prog_curriculum" and ctx.get("no_honours"):
+        from .schema import without_honours
+        stage = without_honours(stage)
     # an upload box the Office has made not mandatory
     from .keyword_match import relax
     stage = relax(stage)
@@ -1021,12 +1040,14 @@ def build_context(submission: dict, programme: dict | None = None, rules_doc: di
             from .schema import is_flow, is_pg
             dept = get_db().departments.find_one({"dept_code": submission.get("dept_code")},
                                                  {"credit_rules": 1, "school": 1, "faculty": 1, "dept_code": 1, "test_mode": 1,
-                                                  "track_mode": 1}) \
+                                                  "track_mode": 1, "honours": 1}) \
                 if submission.get("dept_code") else None
             ctx["flow"] = is_flow(dept) and not is_pg(deg)
             from .schema import has_tracks, track_mode
             ctx["tracks"] = has_tracks(dept) and not is_pg(deg)
             ctx["track_mode"] = track_mode(dept) if not is_pg(deg) else None
+            from .schema import honours_on
+            ctx["no_honours"] = not honours_on(dept) and not is_pg(deg)
         except Exception:
             ctx["flow"] = False
         ctx["track"] = U.get_track(deg)

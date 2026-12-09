@@ -1435,7 +1435,39 @@ def track_mode(department) -> str:
     v = d.get("track_mode") or d.get("test_mode")
     if v in TRACK_MODES_ALL and mode_rule(v) == ("flow" if rule == "flow" else "ugc"):
         return v
-    return "flow" if rule == "flow" else "ugc"
+    if rule == "flow":
+        # Design: Non-UGC with no tracks, unless the Office chooses otherwise
+        where = " ".join(str(d.get(k) or "") for k in ("school", "faculty"))
+        return "flow_plain" if re.search(r"design", where, re.I) else "flow"
+    return "ugc"
+
+
+def honours_on(department) -> bool:
+    """Admin › Rules & UGC: does the department's UG offer Honours (semesters
+    7–8, Honours and Honours with Research)? Yes unless the Office says No."""
+    return (department or {}).get("honours") != "no"
+
+
+def without_honours(stage: dict) -> dict:
+    """A UG Curriculum with no Honours: the 3-year degree only, semesters 1 to 6."""
+    import copy
+    if not stage or stage.get("key") != "prog_curriculum" or stage.get("level") == "PG":
+        return stage
+    s = copy.deepcopy(stage)
+    s["no_honours"] = True
+    for sec in s["sections"]:
+        for c in sec.get("columns") or []:
+            if c.get("name") == "semester":
+                c["max"], c["choices"] = 6, [n for n in (c.get("choices") or SEMESTERS) if int(n) <= 6]
+        for f in sec.get("fields") or []:
+            if f.get("name") == "degree_level" and isinstance(f.get("options"), list):
+                f["options"] = [o for o in f["options"] if o == "UG - 3 Year" or not str(o).startswith("UG")]
+        if sec["key"] == "semester_structure":
+            sec["help"] = ("Enter one course per row. Semesters 1 – 6 make the 3-year degree "
+                           "(this department offers no Honours).")
+            if "no_honours_semesters" not in sec.get("rules", []):
+                sec["rules"] = list(sec.get("rules", [])) + ["no_honours_semesters"]
+    return s
 
 
 def has_tracks(department) -> bool:

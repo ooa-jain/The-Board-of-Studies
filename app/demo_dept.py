@@ -299,6 +299,21 @@ def _syllabus_row(c, batch_year, previous=False, objectives="", bca=False):
             objectives)
 
 
+def sample_syllabus(programme, curriculum=None, year="2027-28", limit=6):
+    """Sample syllabus courses for a programme — COs and five written modules
+    each, no skill colours yet — to try the skill mapping with. Built from
+    the programme's own Curriculum courses where it has some (the first
+    `limit`), else from the sample course list (the Curriculum filled too)."""
+    rows = [r for r in ((curriculum or {}).get("semester_structure") or [])
+            if isinstance(r, dict) and str(r.get("course_code") or "").strip()
+            and str(r.get("course_title") or "").strip()]
+    if rows:
+        return {"courses": [_syllabus_row(c, year[:4], bca=True) for c in rows[:limit]]}, None
+    cur = sample("prog_curriculum", programme, year=year)
+    syl = sample("prog_syllabus", programme, year=year)
+    return syl, cur
+
+
 def sample(stage_key, programme=None, files=None, year="2027-28"):
     """Sample answers for one stage or programme part, valid as they stand."""
     files = files or {}

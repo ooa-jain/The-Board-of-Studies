@@ -86,9 +86,10 @@
   </ul>
 </div>
 {% endif %}
-{% if all_revisions_done %}
+{% if programmes_done and programmes_done[0] %}
 <div class="dash-all">
   <button class="btn btn-all" type="button" id="btn-all">Review &amp; submit all stages</button>
+  {% if programmes_done[0] < programmes_done[1] %}<span class="small muted">{{ programmes_done[0] }} of {{ programmes_done[1] }} programmes submitted — the others can be submitted on their own later.</span>{% endif %}
 </div>
 {% endif %}
 {% endblock %}

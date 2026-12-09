@@ -1528,11 +1528,11 @@
     }
     function check() {
       const t = text();
-      if (CTX.readonly || !CTX.skills.ai || t.trim().length < 15 || skillBusy.has(m)) return;
-      if (m.skills_text === t && !(opts.needed && opts.needed())) return;
+      if (CTX.readonly || !CTX.skills.ai || t.trim().length < 15 || skillBusy.has(m)) return skillQueue;
+      if (m.skills_text === t && !(opts.needed && opts.needed())) return Promise.resolve();
       skillBusy.add(m);
       note.textContent = "Checking skills…";
-      skillQueue = skillQueue.then(() => fetch(CTX.skills.ai, {
+      return skillQueue = skillQueue.then(() => fetch(CTX.skills.ai, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(Object.assign({ course_title: row.course_title || "", module_title: m.title || "", text: t },
@@ -1558,6 +1558,7 @@
     paint();
     return {
       box,
+      paint,
       typed() { paint(); clearTimeout(wait); wait = setTimeout(check, 2000); },
       left() { clearTimeout(wait); check(); },
       check
@@ -1570,7 +1571,7 @@
     SKILLS.forEach(([k, label]) => legend.appendChild(el("span", `sk-hl sk-${k} sk-static`, label)));
     bar.appendChild(legend);
     bar.appendChild(el("span", "sk-note", CTX.readonly ? "" : CTX.skills.ai
-      ? "Each CO and module is marked by AI against the course title once written — click a colour to change it."
+      ? "Once every module is written, “Generate skill mapping” marks the COs and modules — click a colour to change it."
       : "AI check unavailable — click a phrase to set its colour."));
     return bar;
   }
@@ -2894,6 +2895,8 @@
          { track: "Honours", label: "4-Year UG (Honours)", sub: "Semesters 7 – 8", sems: [7, 8], optional: true },
          { track: "Honours with Research", label: "4-Year UG (Honours with Research)",
            sub: "Semesters 7 – 8", sems: [7, 8], optional: true }]
+        // no Honours (Admin › Rules & UGC): the 3-year degree only
+        .filter((g, i) => !STAGE.no_honours || i === 0)
       : null;
     if (GROUPS && splitHonours(rows(section.key)) && !CTX.readonly) touch();
     if (synced) {
@@ -5053,9 +5056,146 @@
       return sel;
     }
 
+    /* Skill mapping on demand (the test department): once every module of a
+       course and its COs are written, one button marks them all — the
+       phrases of each module coloured, the COs tagged, the COs and BTL of
+       each module filled — and shows the result, to save as a PDF. */
+    const modText = m => String((m && m.revised) || "").trim();
+    function skillReady(row) {
+      const mods = Array.isArray(row.modules) ? row.modules : [];
+      const cos = Array.isArray(row.co_table) ? row.co_table : [];
+      return mods.length > 0 && mods.every(m => String(m.title || "").trim() && modText(m).length >= 15) &&
+        cos.some(c => String((c && c.text) || "").trim());
+    }
+    function generateSkills(row, btn) {
+      const label = btn.textContent;
+      const views = moduleChecks.get(row) || [];
+      const co = coChecks.get(row);
+      let run = Promise.resolve();
+      if (!CTX.readonly && CTX.skills.ai) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="loader-one is-light" aria-hidden="true"><i></i><i></i><i></i></span>Generating…';
+        run = Promise.resolve(co ? co.check() : null)
+          .then(() => Promise.all(views.map(v => v.check())))
+          .then(() => skillQueue);
+      }
+      run.catch(() => {}).then(() => {
+        btn.disabled = false;
+        btn.textContent = label;
+        views.forEach(v => v.paint());
+        skillReport(row);
+      });
+    }
+    // a module's phrases with their colours (none for text changed since it was marked)
+    const phrasesOf = m => (Array.isArray(m.skill_spans) && m.skills_text === String(m.revised || ""))
+      ? m.skill_spans : splitPhrases(String(m.revised || "")).map(t => ({ t, k: "" }));
+    function skillReportBody(row) {
+      const body = el("div", "skr");
+      const legend = el("div", "skr-legend");
+      SKILLS.forEach(([k, label]) => legend.appendChild(el("span", `sk-hl sk-${k} sk-static`, label)));
+      legend.appendChild(el("span", "sk-hl sk-static skr-none", "No skill"));
+      body.appendChild(legend);
+      // totals: how much of the course is each skill
+      const count = { employability: 0, entrepreneurship: 0, skill_development: 0 };
+      const mods = Array.isArray(row.modules) ? row.modules : [];
+      mods.forEach(m => phrasesOf(m).forEach(x => { if (x.k in count) count[x.k] += 1; }));
+      const cos = (Array.isArray(row.co_table) ? row.co_table : []).filter(c => String((c && c.text) || "").trim());
+      cos.forEach(c => { const k = c.skill_text === c.text ? c.skill : ""; if (k in count) count[k] += 1; });
+      const tally = el("div", "skr-tally");
+      SKILLS.forEach(([k, label]) => {
+        const t = el("div", `skr-count sk-${k}`);
+        t.appendChild(el("strong", null, String(count[k])));
+        t.appendChild(el("span", null, label));
+        tally.appendChild(t);
+      });
+      body.appendChild(tally);
+
+      body.appendChild(el("h4", "skr-h", "Course Outcomes"));
+      const ct = el("table", "skr-table");
+      const ch = el("tr");
+      ["CO", "Description", "BTL", "Skill"].forEach(x => ch.appendChild(el("th", null, x)));
+      ct.appendChild(ch);
+      cos.forEach((c, k) => {
+        const tr = el("tr");
+        const tag = c.skill_text === c.text ? (c.skill || "") : "";
+        tr.appendChild(el("td", "skr-co", `CO ${k + 1}`));
+        tr.appendChild(el("td", tag ? `skr-co-text sk-co-${tag}` : "skr-co-text", c.text));
+        tr.appendChild(el("td", null, c.bloom ? `BTL ${c.bloom}` : "—"));
+        const td = el("td");
+        td.appendChild(el("span", "sk-hl sk-static" + (tag ? " sk-" + tag : " skr-none"), tag ? SKILL_LABEL[tag] : "No skill"));
+        tr.appendChild(td);
+        ct.appendChild(tr);
+      });
+      body.appendChild(ct);
+
+      body.appendChild(el("h4", "skr-h", "Course Content"));
+      mods.forEach((m, k) => {
+        const box = el("div", "skr-mod");
+        const head = el("div", "skr-mod-head");
+        head.appendChild(el("strong", null, `Module ${k + 1}: ${m.title || ""}`));
+        const meta = [];
+        if ((m.cos || []).length) meta.push(m.cos.join(", "));
+        if (m.bta) meta.push(String(m.bta).replace(/\s*\(.*\)$/, ""));
+        if (m.hours !== undefined && m.hours !== "") meta.push(`${m.hours} hours`);
+        head.appendChild(el("span", "skr-meta", meta.join(" · ")));
+        box.appendChild(head);
+        const p = el("p", "skr-text");
+        phrasesOf(m).forEach(x => p.appendChild(el("span", "sk-hl" + (x.k ? " sk-" + x.k : ""), x.t)));
+        box.appendChild(p);
+        box.appendChild(el("div", "skr-tags", (m.skills || []).length
+          ? "Skills: " + m.skills.map(k => SKILL_LABEL[k]).join(", ") : "Skills: none marked"));
+        body.appendChild(box);
+      });
+      return body;
+    }
+    function skillReport(row) {
+      const name = [row.course_code, row.course_title].filter(Boolean).join(" — ") || "Course";
+      const body = skillReportBody(row);
+      const foot = el("div", "rv-actions");
+      foot.appendChild(el("span", "small muted",
+        CTX.readonly ? "" : "Click a coloured phrase in the module to change its skill; generate again to see it here."));
+      foot.appendChild(el("span", "spacer"));
+      const pdf = el("button", "btn btn-gold", "Download PDF");
+      pdf.type = "button";
+      pdf.addEventListener("click", () => skillPdf(`Skill mapping — ${name}`, body));
+      foot.appendChild(pdf);
+      Review.modal({ title: `Skill mapping — ${name}`, sub: PAGE_SUB(), body, foot });
+    }
+    const PAGE_SUB = () => [CTX.programme_name || CTX.programme, "Syllabus"].filter(Boolean).join(" · ");
+    // a print-ready page with the colours kept; the browser's "Save as PDF" makes the file
+    function skillPdf(title, body) {
+      const w = window.open("", "_blank");
+      if (!w) { window.print(); return; }
+      const css = `body{font:13px/1.55 Roboto,Segoe UI,Arial,sans-serif;color:#1d3c6e;margin:28px;
+        -webkit-print-color-adjust:exact;print-color-adjust:exact}
+        h1{font-size:19px;margin:0 0 2px;color:#0e3d7c} .sub{color:#5f6672;margin:0 0 16px}
+        .sk-hl{border-radius:4px;padding:1px 2px} .sk-static{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600;margin-right:6px}
+        .sk-employability{background:#a5e4f7;color:#0c3d57} .sk-entrepreneurship{background:#fde968;color:#5b4300}
+        .sk-skill_development{background:#86efac;color:#0f4a26} .skr-none{background:#eef1f5;color:#5f6672}
+        .sk-co-employability{background:#d8f3fc} .sk-co-entrepreneurship{background:#fef6c3} .sk-co-skill_development{background:#d3f9e0}
+        .skr-legend{margin:0 0 10px} .skr-tally{display:flex;gap:10px;margin:0 0 14px}
+        .skr-count{border-radius:8px;padding:6px 12px;display:flex;gap:8px;align-items:baseline}
+        .skr-h{font-size:14px;color:#0e3d7c;margin:14px 0 6px}
+        table{border-collapse:collapse;width:100%;font-size:12px} th,td{border:1px solid #dde3ea;padding:5px 7px;text-align:left;vertical-align:top}
+        th{background:#eef3fa} .skr-mod{border:1px solid #dde3ea;border-radius:8px;padding:9px 11px;margin:0 0 9px;page-break-inside:avoid}
+        .skr-mod-head{display:flex;justify-content:space-between;gap:12px} .skr-meta,.skr-tags{color:#5f6672;font-size:11px}
+        .skr-text{margin:6px 0} .foot{margin-top:22px;font-size:11px;color:#5f6672}`;
+      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title></title><style>${css}</style></head><body>
+        <h1></h1><p class="sub"></p><div id="b"></div>
+        <p class="foot">BoS Academic Portal · JAIN (Deemed-to-be University) · printed ${new Date().toLocaleString()}</p></body></html>`);
+      w.document.close();
+      w.document.title = title;
+      w.document.querySelector("h1").textContent = title;
+      w.document.querySelector(".sub").textContent = PAGE_SUB();
+      w.document.getElementById("b").appendChild(w.document.importNode(body.cloneNode(true), true));
+      w.focus();
+      setTimeout(() => w.print(), 300);
+    }
+
     function modulesRows(row, i, tbody) {
       if (!Array.isArray(row.modules)) row.modules = [];
       const mods = row.modules;
+      let paintGen = () => {};
       if (!mods.length && !CTX.readonly) mods.push({});
       const head = el("tr", "sh-syl-head");
       head.appendChild(cell("th", "sh-left", ["Course Content:"]));
@@ -5077,7 +5217,7 @@
         const tr = el("tr", "sh-mod");
         const t = el("input", "sh-mod-title");
         t.type = "text"; t.value = m.title ?? ""; t.placeholder = "Title of the module";
-        t.addEventListener("input", () => { m.title = t.value; touch(); });
+        t.addEventListener("input", () => { m.title = t.value; touch(); paintGen(); });
         const lab = el("div", "sh-mod-line");
         lab.appendChild(el("strong", null, `Module ${k + 1}:`));
         lab.appendChild(t);
@@ -5105,7 +5245,7 @@
         const ta = el("textarea", "sh-mod-content");
         ta.rows = 4; ta.value = m.revised ?? ""; ta.placeholder = "Content of the module";
         let sv = null;
-        ta.addEventListener("input", () => { m.revised = ta.value; touch(); if (sv) sv.typed(); });
+        ta.addEventListener("input", () => { m.revised = ta.value; touch(); if (sv) sv.paint(); paintGen(); });
         if (CTX.readonly) t.disabled = h.disabled = ta.disabled = true;
         const td2 = cell("td", null, [ta], 4);
         if (CTX.skills) {
@@ -5129,11 +5269,9 @@
             }
           });
           td2.appendChild(sv.box);
-          ta.addEventListener("blur", () => sv.left());
-          // written before and never marked: marked now
-          setTimeout(() => sv.check(), 300);
+          // marked on demand: "Generate skill mapping" below, once every module is written
           if (k === 0) moduleChecks.set(row, []);
-          moduleChecks.get(row).push(sv.check);
+          moduleChecks.get(row).push(sv);
         }
         tr2.appendChild(td2);
         tbody.appendChild(tr2);
@@ -5146,6 +5284,25 @@
         add.addEventListener("click", () => { mods.push({}); draw(); touch(); });
         td.appendChild(add);
       }
+      // the skill mapping, once every module of the course is written
+      const gen = el("div", "sk-gen");
+      if (CTX.skills) td.appendChild(gen);
+      paintGen = () => {
+        if (!CTX.skills) return;
+        gen.textContent = "";
+        const ready = skillReady(row);
+        if (!ready) {
+          gen.appendChild(el("span", "sk-gen-note", CTX.readonly ? "" :
+            "Write every module and the COs — then generate the skill mapping."));
+          return;
+        }
+        gen.appendChild(el("span", "sk-gen-note is-ready", "All modules entered — generate the skill mapping."));
+        const b = el("button", "btn btn-gold btn-sm sk-gen-btn", CTX.readonly ? "View skill mapping" : "Generate skill mapping");
+        b.type = "button";
+        b.addEventListener("click", () => generateSkills(row, b));
+        gen.appendChild(b);
+      };
+      paintGen();
       td.appendChild(sum);
       foot.appendChild(td);
       tbody.appendChild(foot);
@@ -5205,14 +5362,16 @@
        CO is edited. */
     // each course's module checks: run again once its COs are written
     const moduleChecks = new WeakMap();
+    // each course's CO marking, for the same button
+    const coChecks = new WeakMap();
     function coSkills(row, cos) {
       const painters = [];
       const stale = c => String(c.text || "").trim().length >= 10 && c.skill_text !== c.text;
       function check() {
-        if (CTX.readonly || !CTX.skills.ai || !cos.some(stale) || skillBusy.has(cos)) return;
+        if (CTX.readonly || !CTX.skills.ai || !cos.some(stale) || skillBusy.has(cos)) return skillQueue;
         const sent = cos.map(c => String(c.text || ""));
         skillBusy.add(cos);
-        skillQueue = skillQueue.then(() => fetch(CTX.skills.ai, {
+        return skillQueue = skillQueue.then(() => fetch(CTX.skills.ai, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ course_title: row.course_title || "", lines: sent })
@@ -5229,9 +5388,9 @@
           if (any) { touch(); painters.forEach(p => p()); }
         }).catch(() => {}).finally(() => { skillBusy.delete(cos); }));
       }
-      let wait = null;
-      setTimeout(check, 300);          // written before and never marked: marked now
-      return {
+      // marked on demand only — "Generate skill mapping" under the modules
+      const api = {
+        check,
         attach(c, td) {
           const chip = el("button", "sk-co-chip");
           chip.type = "button";
@@ -5254,9 +5413,11 @@
           paint();
           td.appendChild(chip);
         },
-        typed() { painters.forEach(p => p()); clearTimeout(wait); wait = setTimeout(check, 2000); },
-        left() { clearTimeout(wait); check(); }
+        typed() { painters.forEach(p => p()); },
+        left() {}
       };
+      coChecks.set(row, api);
+      return api;
     }
 
     function coBlock(row, i, part) {
@@ -5304,10 +5465,7 @@
         const tdText = cell("td", "sh-co-desc", [ta]);
         if (coSkill) {
           coSkill.attach(c, tdText);
-          ta.addEventListener("blur", () => {
-            coSkill.left();
-            (moduleChecks.get(row) || []).forEach(f => f());
-          });
+          ta.addEventListener("blur", () => coSkill.left());
         }
         const tdLevel = cell("td", "sh-co-lv", [sel]);
         if (!CTX.readonly && cos.length > 1) {
