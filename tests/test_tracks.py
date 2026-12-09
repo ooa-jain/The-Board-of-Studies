@@ -191,12 +191,12 @@ def test_admin_chooses_what_the_test_login_copies(app, client):
 
 
 def test_other_no_ugc_departments_have_dse_tracks_too(app, client):
-    u, p = make_department(app, "COM", "Department of Commerce", "School of Design, Media and Creative Arts")
+    u, p = make_department(app, "COM", "Department of Commerce", "School of Law")
     login(client, u, p)
     stage, _ = _stage(client)
     spec = [f for s in stage["sections"] if s["key"] == "details" for f in s["fields"] if f["name"] == "specialisation"]
     assert spec[0]["label"] == "Specialisation (Major)"
-    # every No UGC department is "Non-UGC — with track" unless the Office chooses otherwise
+    # every No UGC department (Design aside: no track) is "Non-UGC — with track" unless the Office chooses otherwise
     assert stage.get("flow") is True and stage.get("tracks") is True
     assert stage["slots"]["label"] == "Track Specialisation"
     struct = next(s for s in stage["sections"] if s["key"] == "semester_structure")

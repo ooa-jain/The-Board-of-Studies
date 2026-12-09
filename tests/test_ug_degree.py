@@ -58,3 +58,16 @@ def test_without_courses_there_is_no_degree_to_work_out_and_none_is_asked():
     pg = for_level(STAGE_BY_KEY["prog_curriculum"], "PG - 2 Year")
     field = next(f for s in pg["sections"] if s["key"] == "details" for f in s["fields"] if f["name"] == "degree_level")
     assert field["required"]
+
+
+def test_a_three_year_degree_still_offers_semesters_seven_and_eight():
+    """A 3-year UG programme lists semesters 1 – 8 (7 and 8 for the Honours
+    year); only a No Honours department stops at 6."""
+    from app.schema import STAGE_BY_KEY, for_level, without_honours
+    stage = for_level(STAGE_BY_KEY["prog_curriculum"], "UG - 3 Year")
+    struct = next(s for s in stage["sections"] if s["key"] == "semester_structure")
+    sem = next(c for c in struct["columns"] if c["name"] == "semester")
+    assert 7 in sem["choices"] and 8 in sem["choices"]
+    capped = without_honours(stage)
+    struct = next(s for s in capped["sections"] if s["key"] == "semester_structure")
+    assert max(next(c for c in struct["columns"] if c["name"] == "semester")["choices"]) == 6

@@ -1135,20 +1135,15 @@ def for_level(stage: dict, degree_level) -> dict:
                 continue
             for c in sec["columns"]:
                 if c["name"] == "semester":
-                    n = 4 if is_pg(degree_level) else 6
+                    n = 4 if is_pg(degree_level) else 8
                     c["max"], c["choices"] = n, list(range(1, n + 1))
         return s
     if not stage or stage.get("key") != "prog_curriculum":
         return stage
     if degree_level == "UG - 3 Year":
-        # a 3-year degree runs for six semesters
-        s = copy.deepcopy(stage)
-        for sec in s["sections"]:
-            if sec["key"] == "semester_structure":
-                for c in sec["columns"]:
-                    if c["name"] == "semester":
-                        c["max"], c["choices"] = 6, list(range(1, 7))
-        return s
+        # a 3-year degree: semesters 1 – 6, with 7 and 8 open for the Honours
+        # year (a No Honours department keeps 1 – 6: without_honours)
+        return stage
     if not is_pg(degree_level):
         return stage
     s = without_minors(stage)               # a PG programme has no minors
