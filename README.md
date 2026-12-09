@@ -170,3 +170,14 @@ in the section's `rules`.
 - Uploads live outside the repository, under `UPLOAD_ROOT`. Back that up with the database.
 - Changing the academic year in Settings starts a fresh cycle; prior years stay intact.
 
+
+## Frontend (skill-mapping loader)
+
+The loader shown by "Extract skill mapping" is a small React + Tailwind component
+(`frontend/src/components/ui/modern-loader.tsx`, shadcn layout). It is built into
+`app/static/dist/skill-loader.{js,css}`, and those built files are committed, so the
+server needs no Node. To change it:
+
+```bash
+cd frontend && npm install && npm run build
+```

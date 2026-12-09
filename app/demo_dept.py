@@ -299,18 +299,93 @@ def _syllabus_row(c, batch_year, previous=False, objectives="", bca=False):
             objectives)
 
 
+# The Office's skill-mapped example (22BMTH6D22), word for word — the first
+# course "Fill sample syllabus" gives the test login, its skills not yet mapped
+EVENT_MANAGEMENT_ROW = {"semester": 6, "nep_category": "Discipline Specific Elective (DSE)",
+                        "course_code": "22BMTH6D22", "course_title": "Event Management",
+                        "l": 4, "t": 0, "p": 0, "e": 0, "credits": 4, "cia": 50, "ese": 50, "total_marks": 100}
+EVENT_MANAGEMENT = {
+    "objectives": ("The objective is to provide students with a conceptual framework of Event Management, "
+                   "Event Services, Conducting Event and Managing Public Relations."),
+    "outcomes": [
+        "Recognise the role of events for promotion of tourism, types and forms of events, need of event "
+        "management and key factors for best event management.",
+        "Employ knowledge about the events, conferences, conventions and exhibitions meticulously",
+        "Infer the impacts of events on local and national communities",
+        "Identify strategies for conducting corporate events.",
+        "Employ skills to manage Registration, Seating Arrangements, Documentation, interpreting press relation, "
+        "Computer Graphics, Teleconferencing, Recording, Publishing Proceedings, Interpretation and language.",
+    ],
+    "modules": [
+        ("Introduction to Event Management",
+         "Event – Meaning – Why Event Management? – Analysis of Event, Scope of Event, Decision Makers – Event "
+         "Manager, Technical Staff – Establishing of Policies and Procedure – Developing Record Keeping Systems. "
+         "Event Management Procedure."),
+        ("Event Management Procedure",
+         "Principles for Holding an Event, General Details, Permissions – Policies, Government and Local "
+         "Authorities – Phonographic Performance, License, Utilities – Fire Brigade, Ambulance, Catering, "
+         "Electricity, Water, Taxes Applicable."),
+        ("Conduct of an Event",
+         "Preparing a Planning Schedule, Organizing Tables, Assigning Responsibility, Communication and Budget of "
+         "Event – Checklist, Computer Aided Event Management, Roles and Responsibilities of Event Managers for "
+         "Different Events."),
+        ("Public Relations",
+         "Introduction to Public Relations – Concept – Nature – Importance – Limitations – Media – Types of Media – "
+         "Media Management, Public Relation Strategy and Planning. Brainstorming Sessions – Writings for Public "
+         "Relations"),
+        ("Corporate Events",
+         "Planning of Corporate Event, Job Responsibility of Corporate Events Organizer, Arrangements, Budgeting, "
+         "Safety of Guests and Participants, Creating Blueprint, Need for Entertainment in Corporate Events and "
+         "Reporting."),
+    ],
+    "books": [
+        "Jepson A. & Clarke A. (2015). Managing and developing communities, festivals and events. Palgrave Macmillan.",
+        "FenichG. G. (2014). Meetings, expositions, events and conventions: An introduction to the industry. Pearson.",
+        "Allen J. (2008). Event planning: The ultimate guide to successful meetings, corporate events, fundraising "
+        "galas, conferences, conventions, incentives and other special events. Wiley.",
+        "Allen J. (2002). The business of event planning: Behind–the–scenes secrets of successful special events. "
+        "Wiley.",
+        "Hoyle, Dorf & Jones (1995). Meaning conventions & group business. Educational institute of AH & MA.",
+        "Coleman, Lee & Frankle (1991). Powerhouse Conferences. Educational Institute of AH &MAKhanka, S.S, (1999). "
+        "Entrepreneurial Development, S. Chand @ Company Ltd.",
+        "Sharma, S.V.S, Developing Entrepreneurship: Issues and problems.",
+    ],
+}
+
+
+def event_management_syllabus(year="2027-28"):
+    """22BMTH6D22 Event Management as a syllabus course: 4 credits, 60 hours,
+    five modules of 12 hours, five COs — no skill colours yet."""
+    from .schema import course_info
+    from .workflow import complete_syllabus
+    em = EVENT_MANAGEMENT
+    row = EVENT_MANAGEMENT_ROW
+    return complete_syllabus({
+        "course_code": row["course_code"], "course_title": row["course_title"], **course_info(row),
+        "year_latest": year[:4], "objectives": em["objectives"],
+        "outcomes": "\n".join(em["outcomes"]),
+        "modules": [{"title": t, "revised": text, "hours": 12, "previous": "", "pct": None} for t, text in em["modules"]],
+        "books": "\n".join(em["books"]),
+        "pedagogy": "Lectures, case studies of events, a planned mock event and guest talks by event managers.",
+        "skill_activities": "Plan and run a small campus event in teams: schedule, budget, checklist and report."})
+
+
 def sample_syllabus(programme, curriculum=None, year="2027-28", limit=6):
     """Sample syllabus courses for a programme — COs and five written modules
-    each, no skill colours yet — to try the skill mapping with. Built from
+    each, no skill colours yet — to try the skill mapping with. The first is
+    the Office's example, 22BMTH6D22 Event Management. Built from
     the programme's own Curriculum courses where it has some (the first
     `limit`), else from the sample course list (the Curriculum filled too)."""
     rows = [r for r in ((curriculum or {}).get("semester_structure") or [])
             if isinstance(r, dict) and str(r.get("course_code") or "").strip()
             and str(r.get("course_title") or "").strip()]
+    first = event_management_syllabus(year)
+    rows = [r for r in rows if str(r["course_code"]).strip().upper() != EVENT_MANAGEMENT_ROW["course_code"]]
     if rows:
-        return {"courses": [_syllabus_row(c, year[:4], bca=True) for c in rows[:limit]]}, None
+        return {"courses": [first] + [_syllabus_row(c, year[:4], bca=True) for c in rows[:limit - 1]]}, None
     cur = sample("prog_curriculum", programme, year=year)
     syl = sample("prog_syllabus", programme, year=year)
+    syl["courses"] = [first] + syl["courses"]
     return syl, cur
 
 

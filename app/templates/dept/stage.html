@@ -267,6 +267,8 @@
       validate: {{ (url_for('dept.api_validate', stage_key=stage.key, programme_code=programme.programme_code) if programme else url_for('dept.api_validate', stage_key=stage.key))|tojson }},
       submit:   {{ (url_for('dept.api_submit', stage_key=stage.key, programme_code=programme.programme_code) if programme else url_for('dept.api_submit', stage_key=stage.key, back=('curriculum' if back_to else None)))|tojson }},
       upload:   {{ url_for('dept.api_upload')|tojson }},
+      // the React loader (frontend/ → app/static/dist), loaded when the skill mapping is extracted
+      skill_loader: {{ {'js': url_for('static', filename='dist/skill-loader.js'), 'css': url_for('static', filename='dist/skill-loader.css')}|tojson }},
       static:   {{ url_for('static', filename='')|tojson }},
       record:   {{ url_for('dept.api_record')|tojson }},
       submit_all: {{ url_for('dept.api_submit_all')|tojson }},

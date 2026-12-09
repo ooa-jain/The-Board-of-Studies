@@ -5912,42 +5912,9 @@ html[data-theme="dark"] .sk-top-bar {
 html[data-theme="dark"] .sk-top-bar i {
   background: linear-gradient(90deg, #38bdf8, #facc15, #22c55e);
 }
-html[data-theme="dark"] .skl-scene {
-  background: linear-gradient(180deg, #0e1a2a 0%, #121519 75%);
-}
-html[data-theme="dark"] .skl-ground {
-  background: linear-gradient(180deg, #142031, #0e1726);
-}
-html[data-theme="dark"] .skl-mast {
-  background: repeating-linear-gradient(45deg, #f28c28 0 4px, #c46410 4px 6px);
-}
-html[data-theme="dark"] .skl-base {
-  background: #e07a1f;
-}
-html[data-theme="dark"] .skl-jib {
-  background: repeating-linear-gradient(-45deg, #f28c28 0 4px, #c46410 4px 6px);
-}
-html[data-theme="dark"] .skl-cable {
-  background: #636f88;
-}
-html[data-theme="dark"] .skl-hook {
-  border: 2px solid #636f88;
-  border-top: 0;
-}
-html[data-theme="dark"] .skl-letter {
-  color: transparent;
-}
-html[data-theme="dark"] .skl-letter.is-on {
-  color: #a6c5f2;
-  text-shadow: 2px 2px 0 #134a99, 4px 4px 0 #0e3d7c, 0 10px 14px rgba(14, 61, 124, 0.25);
-}
-html[data-theme="dark"] .skl-cone {
-  border-left: 7px solid transparent;
-  border-right: 7px solid transparent;
-  border-bottom: 18px solid #f97316;
-}
-html[data-theme="dark"] .skl-cone::after {
-  background: #121519;
+html[data-theme="dark"] .skl-fallback {
+  border: 4px solid #28374b;
+  border-top-color: #2f7de1;
 }
 html[data-theme="dark"] .skl-pct {
   color: #a6c6f2;

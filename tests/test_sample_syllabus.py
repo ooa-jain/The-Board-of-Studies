@@ -26,6 +26,16 @@ def test_fill_sample_syllabus_for_the_test_login(app, client):
     # the syllabus courses are the curriculum's own
     cur = {r["course_code"] for r in parts["prog_curriculum"]["data"]["semester_structure"]}
     assert all(c["course_code"] in cur for c in courses)
+    # the first is the Office's example, 22BMTH6D22 Event Management, word for word
+    em = courses[0]
+    assert em["course_code"] == "22BMTH6D22" and em["course_title"] == "Event Management"
+    assert em["credits"] == 4 and em["teaching_hours"] == 60
+    assert [m["title"] for m in em["modules"]] == ["Introduction to Event Management", "Event Management Procedure",
+                                                   "Conduct of an Event", "Public Relations", "Corporate Events"]
+    assert all(m["hours"] == 12 for m in em["modules"])
+    assert em["modules"][2]["revised"].startswith("Preparing a Planning Schedule, Organizing Tables")
+    assert len(em["co_table"]) == 5 and em["co_table"][1]["text"].startswith("Employ knowledge about the events")
+    assert len(em["books"].splitlines()) == 7
 
 
 def test_the_syllabus_page_offers_the_skill_mapping_button(app, client):

@@ -5118,29 +5118,47 @@
       top.appendChild(acts);
     }
 
-    /* The loader while the skills are mapped: a crane lowers the letters of
-       SKILLS one by one as the course is worked through, a progress bar, and
-       each step — the COs, then every module — ticked as it is done. */
+    /* The React loader (frontend/src/components/ui/modern-loader.tsx, built
+       into app/static/dist): loaded the first time the skill mapping is
+       extracted. Without it (not loaded), a plain spinner stands in. */
+    let loaderBundle = null;
+    function loadSkillLoader() {
+      if (window.SkillLoader) return Promise.resolve(window.SkillLoader);
+      const u = (CTX.urls || {}).skill_loader;
+      if (!u) return Promise.reject(new Error("no loader"));
+      if (!loaderBundle) {
+        loaderBundle = new Promise((ok, fail) => {
+          const css = document.createElement("link");
+          css.rel = "stylesheet";
+          css.href = u.css;
+          document.head.appendChild(css);
+          const js = document.createElement("script");
+          js.src = u.js;
+          js.onload = () => window.SkillLoader ? ok(window.SkillLoader) : fail(new Error("no loader"));
+          js.onerror = () => { loaderBundle = null; fail(new Error("no loader")); };
+          document.head.appendChild(js);
+        });
+      }
+      return loaderBundle;
+    }
+
+    /* While the skills are mapped: the loader, its title typing the step in
+       hand; under it a percentage and bar, and each step — the COs, then
+       every module — ticked as it is done. */
     function skillLoader(row, steps) {
       const body = el("div", "skl");
-      const scene = el("div", "skl-scene");
-      scene.setAttribute("aria-hidden", "true");
-      const crane = el("div", "skl-crane");
-      crane.appendChild(el("span", "skl-mast"));
-      const jib = el("span", "skl-jib");
-      const cable = el("span", "skl-cable");
-      cable.appendChild(el("span", "skl-hook"));
-      jib.appendChild(cable);
-      crane.appendChild(jib);
-      crane.appendChild(el("span", "skl-base"));
-      scene.appendChild(crane);
-      const word = el("div", "skl-word");
-      const letters = ["S", "K", "I", "L", "L", "S"].map(ch => { const b = el("span", "skl-letter", ch); word.appendChild(b); return b; });
-      scene.appendChild(word);
-      scene.appendChild(el("span", "skl-cone skl-cone-a"));
-      scene.appendChild(el("span", "skl-cone skl-cone-b"));
-      scene.appendChild(el("span", "skl-ground"));
-      body.appendChild(scene);
+      const host = el("div", "skl-react");
+      host.setAttribute("aria-hidden", "true");
+      host.appendChild(el("div", "skl-fallback"));
+      body.appendChild(host);
+      let current = steps[0] ? "Reading the course outcomes…" : "Getting ready…";
+      let mounted = false;
+      loadSkillLoader().then(L => {
+        if (!host.isConnected) return;
+        host.textContent = "";
+        L.mount(host, { words: [current] });
+        mounted = true;
+      }).catch(() => {});
       const status = el("div", "skl-status");
       const pct = el("strong", "skl-pct", "0%");
       const now = el("span", "skl-now", "Getting ready…");
@@ -5158,18 +5176,24 @@
       SKILLS.forEach(([k, label]) => legend.appendChild(el("span", `sk-hl sk-${k} sk-static`, label)));
       body.appendChild(legend);
       const name = [row.course_code, row.course_title].filter(Boolean).join(" — ") || "Course";
-      const ctl = Review.modal({ title: "Extracting the skill mapping…", sub: name, body });
+      const ctl = Review.modal({ title: "Extracting the skill mapping…", sub: name, body,
+        onClose: () => { if (mounted && window.SkillLoader) window.SkillLoader.unmount(host); } });
       ctl.panel.classList.add("skl-panel");
+      // the words the loader types: the step in hand
+      const typed = k => k === 0 ? "Reading the course outcomes…"
+        : k < steps.length - 1 ? `Mapping ${steps[k].split(" — ")[0]}…`
+          : k === steps.length - 1 ? "Putting the skill mapping together…" : "Done";
       const set = (done, label) => {
         const p = Math.round(100 * done / steps.length);
         pct.textContent = p + "%";
         fill.style.width = p + "%";
-        letters.forEach((b, k) => b.classList.toggle("is-on", k < Math.round(6 * done / steps.length)));
         lis.forEach((li, k) => {
           li.classList.toggle("is-done", k < done);
           li.classList.toggle("is-now", k === done);
         });
         if (label) now.textContent = label;
+        current = typed(done);
+        if (mounted && window.SkillLoader) window.SkillLoader.update(host, { words: [current] });
       };
       set(0, steps[0] ? "Working on: " + steps[0] : "");
       return { set, close: ctl.close, panel: ctl.panel };
@@ -5293,7 +5317,7 @@
       foot.appendChild(el("span", "spacer"));
       const pdf = el("button", "btn btn-gold", "Download PDF");
       pdf.type = "button";
-      pdf.addEventListener("click", () => skillPdf("Skill mapping — all courses", body));
+      pdf.addEventListener("click", () => skillPdf("Skill mapping — all courses", rows));
       foot.appendChild(pdf);
       Review.modal({ title: "Skill mapping — all courses", sub: PAGE_SUB(), body, foot });
     }
@@ -5306,38 +5330,82 @@
       foot.appendChild(el("span", "spacer"));
       const pdf = el("button", "btn btn-gold", "Download PDF");
       pdf.type = "button";
-      pdf.addEventListener("click", () => skillPdf(`Skill mapping — ${name}`, body));
+      pdf.addEventListener("click", () => skillPdf(`Skill mapping — ${name}`, [row]));
       foot.appendChild(pdf);
       Review.modal({ title: `Skill mapping — ${name}`, sub: PAGE_SUB(), body, foot });
     }
     const PAGE_SUB = () => [CTX.programme_name || CTX.programme, "Syllabus"].filter(Boolean).join(" · ");
-    // a print-ready page with the colours kept; the browser's "Save as PDF" makes the file
-    function skillPdf(title, body) {
+    /* The PDF, laid out as the Office's skill-mapped syllabus (22BMTH6D22):
+       Course Name, Code, Credits and classes; Objectives; the COs, each in its
+       skill's colour; Part A, each module with its hours, title and coloured
+       phrases; Part B, the reference books. Word's highlight colours —
+       turquoise Employability, yellow Entrepreneurship, bright green Skill
+       Development. A print-ready page; the browser's "Save as PDF" makes the file. */
+    function skillPdf(title, rows) {
       const w = window.open("", "_blank");
       if (!w) { window.print(); return; }
-      const css = `body{font:13px/1.55 Roboto,Segoe UI,Arial,sans-serif;color:#1d3c6e;margin:28px;
-        -webkit-print-color-adjust:exact;print-color-adjust:exact}
-        h1{font-size:19px;margin:0 0 2px;color:#0e3d7c} .sub{color:#5f6672;margin:0 0 16px}
-        .sk-hl{border-radius:4px;padding:1px 2px} .sk-static{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600;margin-right:6px}
-        .sk-employability{background:#a5e4f7;color:#0c3d57} .sk-entrepreneurship{background:#fde968;color:#5b4300}
-        .sk-skill_development{background:#86efac;color:#0f4a26} .skr-none{background:#eef1f5;color:#5f6672}
-        .sk-co-employability{background:#d8f3fc} .sk-co-entrepreneurship{background:#fef6c3} .sk-co-skill_development{background:#d3f9e0}
-        .skr-legend{margin:0 0 10px} .skr-tally{display:flex;gap:10px;margin:0 0 14px}
-        .skr-count{border-radius:8px;padding:6px 12px;display:flex;gap:8px;align-items:baseline}
-        .skr-h{font-size:14px;color:#0e3d7c;margin:14px 0 6px}
-        table{border-collapse:collapse;width:100%;font-size:12px} th,td{border:1px solid #dde3ea;padding:5px 7px;text-align:left;vertical-align:top}
-        th{background:#eef3fa} .skr-mod{border:1px solid #dde3ea;border-radius:8px;padding:9px 11px;margin:0 0 9px;page-break-inside:avoid}
-        .skr-mod-head{display:flex;justify-content:space-between;gap:12px} .skr-meta,.skr-tags{color:#5f6672;font-size:11px}
-        .skr-text{margin:6px 0} .foot{margin-top:22px;font-size:11px;color:#5f6672}
-        .skr-course-h{font-size:16px;color:#0e3d7c;margin:18px 0 8px} .skr-course+.skr-course{page-break-before:always}`;
-      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title></title><style>${css}</style></head><body>
-        <h1></h1><p class="sub"></p><div id="b"></div>
-        <p class="foot">BoS Academic Portal · JAIN (Deemed-to-be University) · printed ${new Date().toLocaleString()}</p></body></html>`);
+      const css = `@page{size:A4;margin:18mm 16mm}
+        body{font:12pt/1.45 "Times New Roman",Times,serif;color:#000;margin:0;
+          -webkit-print-color-adjust:exact;print-color-adjust:exact}
+        .course{page-break-after:always;padding:6px 0} .course:last-child{page-break-after:auto}
+        p{margin:0 0 6px} .lab{font-weight:bold} .line{display:flex;justify-content:space-between;gap:20px}
+        h3{font-size:12pt;margin:12px 0 4px} .part{text-align:center;font-weight:bold;margin:14px 0 6px}
+        .mod-head{display:flex;justify-content:space-between;font-weight:bold;margin:10px 0 2px}
+        .mod-title{font-weight:bold;margin:0 0 3px} .mod-text{text-align:justify}
+        .co{margin:0 0 4px;text-align:justify} ol{margin:0;padding-left:22px} li{margin:0 0 3px}
+        .hl-employability{background:#00FFFF} .hl-entrepreneurship{background:#FFFF00} .hl-skill_development{background:#00FF00}
+        .legend{font:9pt Arial,sans-serif;color:#333;margin:0 0 12px;display:flex;gap:10px;align-items:center}
+        .legend span{padding:1px 6px} .foot{font:8pt Arial,sans-serif;color:#666;margin-top:16px}`;
+      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title></title><style>${css}</style></head><body></body></html>`);
       w.document.close();
       w.document.title = title;
-      w.document.querySelector("h1").textContent = title;
-      w.document.querySelector(".sub").textContent = PAGE_SUB();
-      w.document.getElementById("b").appendChild(w.document.importNode(body.cloneNode(true), true));
+      const D = w.document;
+      const mk = (tag, cls, text) => { const e = D.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+      const lines = v => String(v || "").split("\n").map(x => x.trim()).filter(Boolean);
+      const two = n => (n === undefined || n === null || n === "") ? "—" : String(n).padStart(2, "0");
+      rows.forEach(row => {
+        const c = mk("section", "course");
+        const legend = mk("div", "legend");
+        legend.appendChild(mk("strong", null, "Skills:"));
+        SKILLS.forEach(([k, label]) => legend.appendChild(mk("span", "hl-" + k, label)));
+        c.appendChild(legend);
+        const labelled = (lab, val) => { const p = mk("p"); p.appendChild(mk("span", "lab", lab + " ")); p.appendChild(D.createTextNode(val)); return p; };
+        c.appendChild(labelled("Course Name:", String(row.course_title || "").toUpperCase()));
+        c.appendChild(labelled("Course Code:", String(row.course_code || "")));
+        const cr = mk("p", "line");
+        const a = mk("span"); a.appendChild(mk("span", "lab", "Syllabus with Credits: ")); a.appendChild(D.createTextNode(two(row.credits)));
+        cr.appendChild(a);
+        cr.appendChild(mk("span", "lab", `Total No of classes – ${row.teaching_hours || "—"} Hrs.`));
+        c.appendChild(cr);
+        c.appendChild(mk("h3", null, "Course Objectives:"));
+        lines(row.objectives).forEach(t => c.appendChild(mk("p", "mod-text", t)));
+        c.appendChild(mk("h3", null, "Course Outcomes (COs)"));
+        (Array.isArray(row.co_table) ? row.co_table : []).filter(x => String((x && x.text) || "").trim()).forEach((co, k) => {
+          const p = mk("p", "co");
+          const tag = co.skill_text === co.text ? (co.skill || "") : "";
+          const span = mk("span", tag ? "hl-" + tag : null, `CO${k + 1}: ${co.text}`);
+          p.appendChild(span);
+          c.appendChild(p);
+        });
+        c.appendChild(mk("p", "part", "Part A"));
+        (Array.isArray(row.modules) ? row.modules : []).forEach((m, k) => {
+          const h = mk("div", "mod-head");
+          h.appendChild(mk("span", null, `Module - ${k + 1}`));
+          h.appendChild(mk("span", null, m.hours !== undefined && m.hours !== "" ? `${m.hours} Hours` : ""));
+          c.appendChild(h);
+          if (String(m.title || "").trim()) c.appendChild(mk("p", "mod-title", m.title));
+          const p = mk("p", "mod-text");
+          phrasesOf(m).forEach(x => p.appendChild(mk("span", x.k ? "hl-" + x.k : null, x.t)));
+          c.appendChild(p);
+        });
+        c.appendChild(mk("p", "part", "Part B"));
+        c.appendChild(mk("h3", null, "Reference Books:"));
+        const ol = mk("ol");
+        lines(row.books || row.text_books).forEach(b => ol.appendChild(mk("li", null, b)));
+        c.appendChild(ol);
+        c.appendChild(mk("p", "foot", `BoS Academic Portal · JAIN (Deemed-to-be University) · skill mapping · printed ${new Date().toLocaleString()}`));
+        D.body.appendChild(c);
+      });
       w.focus();
       setTimeout(() => w.print(), 300);
     }

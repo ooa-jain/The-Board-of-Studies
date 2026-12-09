@@ -930,6 +930,13 @@ def test_sample_syllabus():
     code = prog["programme_code"]
     cur = ((sub.get("programmes") or {}).get(code) or {}).get("prog_curriculum", {}).get("data")
     syl, new_cur = demo_dept.sample_syllabus(prog, cur, year)
+    # its courses in the Curriculum structure too, Event Management among them
+    cur_data = dict(new_cur or cur or {})
+    struct = [r for r in (cur_data.get("semester_structure") or []) if isinstance(r, dict)]
+    if not any(str(r.get("course_code") or "").strip().upper() == demo_dept.EVENT_MANAGEMENT_ROW["course_code"]
+               for r in struct):
+        cur_data["semester_structure"] = struct + [dict(demo_dept.EVENT_MANAGEMENT_ROW)]
+        new_cur = cur_data
     if new_cur:
         save_draft(TEST_CODE, year, "prog_curriculum", new_cur, programme_code=code)
     save_draft(TEST_CODE, year, "prog_syllabus", syl, programme_code=code)
