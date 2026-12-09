@@ -226,3 +226,31 @@ def test_the_route_maps_a_module_to_its_cos(app, client, monkeypatch):
                           "cos": ["Apply ledger rules", "Plan a venture"], "levels": ["", ""]})
     j = r.get_json()
     assert r.status_code == 200 and j["cos"] == ["CO2"] and j["btl"] == "BTL 3 (Applying)"
+
+
+def test_phrase_answers_with_markdown_or_words_are_read():
+    from app.skills import parse_phrases
+    assert parse_phrases("**1**: S\nPhrase 2 – E\n3) N\n- 4: S", 4) == [
+        "skill_development", "employability", "entrepreneurship", ""]
+
+
+def test_a_module_answered_all_blank_takes_one_skill_for_the_whole_module(app, monkeypatch):
+    """The model left every phrase blank: a second short call gives the module
+    one skill, and every phrase with words takes it (as the Office's sample)."""
+    from app import skills
+    answers = iter(["1:-\n2:-\n3:-\nCOs: 2\nBTL: 3", "1:S"])
+    calls = []
+
+    def create(**kw):
+        calls.append(kw)
+        return SimpleNamespace(content=[SimpleNamespace(type="text", text=next(answers))], stop_reason="end_turn")
+    monkeypatch.setattr(skills, "_client", lambda: SimpleNamespace(messages=SimpleNamespace(create=create)))
+    app.config["ANTHROPIC_API_KEY"] = "test"
+    with app.app_context():
+        got = skills.map_module("Event Management", "Event – Meaning – Why Event Management?",
+                                "Introduction", ["Recognise events", "Employ knowledge"], ["", ""])
+    assert len(calls) == 2
+    assert {s["k"] for s in got["spans"]} == {"skill_development"}
+    assert got["cos"] == ["CO2"]
+    # room for the whole answer
+    assert calls[0]["max_tokens"] >= 2048

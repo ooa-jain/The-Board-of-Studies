@@ -6027,6 +6027,12 @@ html[data-theme="dark"] .skr-meta,
 html[data-theme="dark"] .skr-tags {
   color: #a9b0be;
 }
+html[data-theme="dark"] .skr-tags.skr-warn {
+  color: #ed8078;
+}
+html[data-theme="dark"] .skr-mod.is-unmapped {
+  border-color: #58332f;
+}
 html[data-theme="dark"] table.sheet .bta-sel.is-auto,
 html[data-theme="dark"] table.sheet .co-pick.is-auto > .co-sum {
   border-color: #f5c26b;

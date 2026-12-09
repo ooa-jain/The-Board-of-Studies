@@ -93,8 +93,8 @@ _KINDS = (
 PHRASES_SYSTEM = (
     "You mark the topics of one module of a university course syllabus, as the Office highlights a syllabus. "
     "For each numbered phrase, say which it develops: " + _KINDS +
-    "Give one letter per phrase, or - for a phrase that is only a heading, joining words, or that you are "
-    "unsure of. Reply with one line per phrase and nothing else, like:\n1:E\n2:S\n3:-"
+    "Give one letter (E, N or S) to every phrase that names a topic; use - only for a phrase that is a bare "
+    "heading or joining words. Reply with one line per phrase and nothing else, like:\n1:E\n2:S\n3:-"
 )
 LINES_SYSTEM = (
     "You mark the course outcomes (COs) of a university course syllabus, as the Office highlights a syllabus. "
@@ -103,6 +103,7 @@ LINES_SYSTEM = (
     "outcome and nothing else, like:\n1:S\n2:E"
 )
 MAX_PHRASES = 40
+ANSWER_TOKENS = 2048   # billed as used: room enough that an answer is never cut off
 PHRASE_CHARS = 160     # of each phrase's text sent
 _CUT = re.compile(r"(\s[–—-]\s|[;\n]|[,.](?=\s|$))")   # not inside Node.js or 1,000
 
@@ -139,7 +140,9 @@ def parse_phrases(text, n):
     """'1:E\n2:-\n3:S' → ["employability", "", "skill_development"] for n phrases."""
     out = [""] * n
     for line in str(text or "").splitlines():
-        m = re.match(r"\s*(\d+)\s*[:.)-]\s*([A-Za-z-])", line)
+        line = re.sub(r"[*_`#>]", "", line)                       # markdown around the numbers
+        line = re.sub(r"^\s*(?:phrase|item|topic|no\.?)\s*", "", line, flags=re.I)
+        m = re.match(r"\s*(\d+)\s*[:.)=–—-]\s*([A-Za-z-])", line)
         if not m:
             continue
         i = int(m.group(1)) - 1
@@ -148,7 +151,7 @@ def parse_phrases(text, n):
     return out
 
 
-def _ask(system, course_title, items, context="", raw=False):
+def _ask(system, course_title, items, context="", raw=False, chars=PHRASE_CHARS):
     """One short Claude Haiku call: a letter for each numbered item, as tags
     (raw: the answer's text as well); None when the check cannot run."""
     if not available() or not items:
@@ -157,12 +160,12 @@ def _ask(system, course_title, items, context="", raw=False):
     if context:
         lines.append(context)
     for i, p in enumerate(items, 1):
-        lines.append(f"{i}. {' '.join(str(p).split())[:PHRASE_CHARS] or '(blank)'}")
+        lines.append(f"{i}. {' '.join(str(p).split())[:chars] or '(blank)'}")
     try:
         import anthropic
         reply = _client().messages.create(
             model=MODEL,
-            max_tokens=min(1024, 320 + 8 * len(items)),
+            max_tokens=ANSWER_TOKENS,
             output_config={"effort": EFFORT},
             system=system,
             messages=[{"role": "user", "content": "\n".join(lines)}],
@@ -175,6 +178,9 @@ def _ask(system, course_title, items, context="", raw=False):
         return None
     answer = "".join(b.text for b in reply.content if getattr(b, "type", "") == "text")
     tags = parse_phrases(answer, len(items))
+    if not any(tags):
+        current_app.logger.warning("Skill tags: no tag read (stop %s): %r",
+                                   getattr(reply, "stop_reason", ""), answer[:300])
     return (tags, answer) if raw else tags
 
 
@@ -233,6 +239,11 @@ def map_module(course_title, text, module_title="", cos=None, levels=None):
     if got is None:
         return None
     tags, answer = got
+    if not any(tags):
+        whole = _ask(LINES_SYSTEM, course_title, [str(text)],
+                     f"Module: {title}" if title else "", chars=1200)
+        if whole and whole[0]:
+            tags = ["" if not re.search(r"\w\w", p) else whole[0] for p in phrases]
     out = {"spans": [{"t": p, "k": k} for p, k in zip(phrases, tags)], "cos": [], "btl": ""}
     if any(cos):
         chosen, btl = parse_map(answer, len(cos))

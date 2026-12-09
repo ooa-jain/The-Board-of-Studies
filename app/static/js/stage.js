@@ -1480,6 +1480,7 @@
   // one check at a time on the page
   let skillQueue = Promise.resolve();
   const skillBusy = new WeakSet();
+  const skillErrors = new WeakMap();      // module → why it could not be mapped just now
   // opts (the Syllabus's modules): extra() adds the COs to the check,
   // needed() asks for a check the text alone would not, onResult(j) uses the COs and BTL found
   function skillView(m, row, commit, opts) {
@@ -1529,7 +1530,9 @@
     function check() {
       const t = text();
       if (CTX.readonly || !CTX.skills.ai || t.trim().length < 15 || skillBusy.has(m)) return skillQueue;
-      if (m.skills_text === t && !(opts.needed && opts.needed())) return Promise.resolve();
+      // marked for this text with at least one colour: nothing to ask (all blank: asked again)
+      const marked = m.skills_text === t && (m.skill_spans || []).some(x => x && x.k);
+      if (marked && !(opts.needed && opts.needed())) return Promise.resolve();
       skillBusy.add(m);
       note.textContent = "Checking skills…";
       return skillQueue = skillQueue.then(() => fetch(CTX.skills.ai, {
@@ -1539,10 +1542,11 @@
                                            opts.extra ? opts.extra() : {}))
       }).then(r => r.json()).then(j => {
         note.textContent = "";
-        if (!j.ok) { note.textContent = j.error || "The AI check is unavailable just now."; return; }
+        if (!j.ok) { note.textContent = j.error || "The AI check is unavailable just now."; skillErrors.set(m, note.textContent); return; }
+        skillErrors.delete(m);
         if (text() !== t) return;            // changed meanwhile: checked again when it settles
         // a colour set by hand for this text stays
-        if (m.skills_text !== t) {
+        if (m.skills_text !== t || !(m.skill_spans || []).some(x => x && x.k)) {
           m.skill_spans = j.spans;
           m.skills_text = t;
           m.skills = skillTags(j.spans);
@@ -1553,6 +1557,7 @@
         document.dispatchEvent(new Event("skills:changed"));
       }).catch(() => {
         note.textContent = "The AI check is unavailable just now. Click a phrase to set its colour.";
+        skillErrors.set(m, "The AI check did not answer.");
       }).finally(() => { skillBusy.delete(m); }));
     }
     let wait = null;
@@ -5291,8 +5296,16 @@
         const p = el("p", "skr-text");
         phrasesOf(m).forEach(x => p.appendChild(el("span", "sk-hl" + (x.k ? " sk-" + x.k : ""), x.t)));
         box.appendChild(p);
-        box.appendChild(el("div", "skr-tags", (m.skills || []).length
-          ? "Skills: " + m.skills.map(k => SKILL_LABEL[k]).join(", ") : "Skills: none marked"));
+        const fresh = Array.isArray(m.skill_spans) && m.skills_text === String(m.revised || "");
+        const err = skillErrors.get(m);
+        if (!fresh || err) {
+          box.classList.add("is-unmapped");
+          box.appendChild(el("div", "skr-tags skr-warn",
+            `Not mapped${err ? " — " + err.replace(/[.\s]+$/, "") : ""}. Click “Extract again” to map this module.`));
+        } else {
+          box.appendChild(el("div", "skr-tags", (m.skills || []).length
+            ? "Skills: " + m.skills.map(k => SKILL_LABEL[k]).join(", ") : "Skills: no skill found in this module"));
+        }
         body.appendChild(box);
       });
       return body;

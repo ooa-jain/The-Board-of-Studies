@@ -1116,7 +1116,7 @@ def api_skills(programme_code):
     Body: {"course_title", "text", "module_title", "cos": [CO text …], "levels": [Bloom …]}
     → {"ok", "spans": [{"t", "k"} …], "cos": ["CO1" …], "btl": "BTL 3 (Applying)"},
     or {"course_title", "lines": [CO …]} → {"ok", "tags": [tag or "" …]}.
-    The page asks on its own as each part is written: 120 in 15 minutes."""
+    Asked by "Extract skill mapping": 600 in 15 minutes."""
     from . import skills, throttle
     dept = _dept()
     if dept.get("dept_code") not in SKILL_TAGS_FOR:
@@ -1151,7 +1151,7 @@ def api_skills(programme_code):
     return jsonify({"ok": True, **got})
 
 
-SKILL_CHECKS = 120          # automatic skill checks a department may make in 15 minutes
+SKILL_CHECKS = 600          # skill checks a department may make in 15 minutes (a course is 1 + one a module)
 
 
 @bp.post("/api/<stage_key>/sample")

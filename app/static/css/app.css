@@ -5625,6 +5625,8 @@ body.is-intro { margin: 0; background: #060c1a; color: #fff; }
 .skr-mod { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff; }
 .skr-mod-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .skr-meta, .skr-tags { font-size: .78rem; color: var(--muted, #5f6672); }
+.skr-tags.skr-warn { color: #b42318; font-weight: 600; }
+.skr-mod.is-unmapped { border-color: #f3b8b2; }
 .skr-text { margin: 6px 0; line-height: 1.7; }
 .skr-text .sk-hl { border-radius: 4px; padding: 1px 2px; }
 @media (max-width: 600px) { .skr-tally { grid-template-columns: 1fr; } }
