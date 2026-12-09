@@ -5541,6 +5541,70 @@ body.is-intro { margin: 0; background: #060c1a; color: #fff; }
   font-size: .72rem; font-weight: 600; padding: 1px 9px; border-radius: 999px; cursor: pointer; }
 .sk-co-chip.sk-hl { border-color: transparent; }
 .sk-co-chip:disabled { cursor: default; }
+/* skill mapping at the top of a course: its progress and the Map skills button */
+.sk-top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 10px 0 14px; padding: 14px 16px;
+  border: 1px solid #d7e2f3; border-radius: 14px; background: linear-gradient(135deg, #f3f7fd, #fff 60%); }
+.sk-top.is-ready { border-color: #f2c94c; background: linear-gradient(135deg, #fff8dc, #fff 60%); }
+.sk-top.is-mapped { border-color: #86efac; background: linear-gradient(135deg, #eafbf0, #fff 60%); }
+.sk-top-icon { display: flex; gap: 3px; }
+.sk-top-block { width: 22px; height: 26px; display: grid; place-items: center; border-radius: 4px; font: 800 .9rem/1 Arial, sans-serif;
+  color: #9fb0c8; background: #e9eef6; transition: background .3s, color .3s, transform .3s; }
+.sk-top-block.is-on { color: #fff; background: linear-gradient(180deg, #2f7de1, #1550a8); transform: translateY(-2px);
+  box-shadow: 0 3px 0 #0e3d7c; }
+.sk-top-words { flex: 1 1 280px; display: grid; gap: 4px; }
+.sk-top-words strong { color: var(--navy, #0e3d7c); }
+.sk-top-words span { font-size: .84rem; color: var(--muted, #5f6672); }
+.sk-top-bar { height: 6px; border-radius: 999px; background: #e3e9f2; overflow: hidden; }
+.sk-top-bar i { display: block; height: 100%; background: linear-gradient(90deg, #38bdf8, #facc15, #22c55e); transition: width .4s; }
+.sk-top-acts { display: flex; gap: 8px; }
+.sk-top-go { animation: sk-pulse 1.6s ease-in-out infinite; }
+@keyframes sk-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(242, 177, 52, .55); } 50% { box-shadow: 0 0 0 8px rgba(242, 177, 52, 0); } }
+
+/* the loader: a crane lowers S-K-I-L-L-S as the course is mapped */
+.skl { display: grid; gap: 14px; }
+.skl-scene { position: relative; height: 190px; border-radius: 14px; overflow: hidden;
+  background: linear-gradient(180deg, #eef5ff 0%, #fff 75%); }
+.skl-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; background: linear-gradient(180deg, #e7edf5, #f7f9fc); }
+.skl-crane { position: absolute; left: 6%; bottom: 26px; width: 40%; height: 160px; }
+.skl-mast { position: absolute; left: 18px; bottom: 0; width: 12px; height: 150px;
+  background: repeating-linear-gradient(45deg, #f28c28 0 4px, #c46410 4px 6px); border-radius: 2px; }
+.skl-base { position: absolute; left: 0; bottom: 0; width: 48px; height: 14px; border-radius: 4px; background: #e07a1f; }
+.skl-jib { position: absolute; left: 24px; top: 6px; width: 100%; height: 8px; transform-origin: left center;
+  background: repeating-linear-gradient(-45deg, #f28c28 0 4px, #c46410 4px 6px); border-radius: 2px;
+  animation: skl-swing 3.2s ease-in-out infinite; }
+.skl-cable { position: absolute; right: 8px; top: 8px; width: 2px; height: 40px; background: #6b7280; animation: skl-lower 1.6s ease-in-out infinite; }
+.skl-hook { position: absolute; left: -5px; bottom: -8px; width: 12px; height: 10px; border: 2px solid #6b7280; border-top: 0; border-radius: 0 0 8px 8px; }
+@keyframes skl-swing { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(3deg); } }
+@keyframes skl-lower { 0%, 100% { height: 30px; } 50% { height: 70px; } }
+.skl-word { position: absolute; left: 43%; bottom: 26px; display: flex; gap: 4px; align-items: flex-end; }
+.skl-letter { font: 900 52px/1 Arial Black, Arial, sans-serif; color: transparent; -webkit-text-stroke: 2px #c9d6ea;
+  transform: translateY(-120px); opacity: .25; transition: transform .6s cubic-bezier(.3, 1.5, .5, 1), opacity .4s, color .4s; }
+.skl-letter.is-on { color: #1d63c9; -webkit-text-stroke: 0; transform: none; opacity: 1;
+  text-shadow: 2px 2px 0 #134a99, 4px 4px 0 #0e3d7c, 0 10px 14px rgba(14, 61, 124, .25); }
+.skl-cone { position: absolute; bottom: 20px; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent;
+  border-bottom: 18px solid #f97316; }
+.skl-cone::after { content: ""; position: absolute; left: -5px; top: 7px; width: 10px; height: 3px; background: #fff; }
+.skl-cone-a { left: 36%; } .skl-cone-b { right: 6%; }
+.skl-status { display: flex; align-items: baseline; gap: 12px; }
+.skl-pct { font-size: 1.6rem; color: var(--navy, #0e3d7c); min-width: 64px; }
+.skl-now { color: var(--muted, #5f6672); font-size: .9rem; }
+.skl-bar { height: 10px; border-radius: 999px; background: #e3e9f2; overflow: hidden; }
+.skl-bar i { display: block; height: 100%; width: 0; transition: width .5s ease;
+  background: repeating-linear-gradient(45deg, #38bdf8 0 12px, #22c55e 12px 24px, #facc15 24px 36px); background-size: 200% 100%;
+  animation: skl-stripes 1.2s linear infinite; }
+@keyframes skl-stripes { to { background-position: -72px 0; } }
+.skl-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 210px; overflow: auto; }
+.skl-step { display: flex; align-items: center; gap: 10px; font-size: .86rem; color: #9aa3b2; }
+.skl-tick { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #d3dbe7; flex: none; }
+.skl-step.is-now { color: var(--navy, #0e3d7c); font-weight: 600; }
+.skl-step.is-now .skl-tick { border-color: #2f7de1; border-top-color: transparent; animation: skl-spin .8s linear infinite; }
+.skl-step.is-done { color: #2f8a55; }
+.skl-step.is-done .skl-tick { border-color: #22c55e; background: #22c55e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='white' stroke-width='2.2'/%3E%3C/svg%3E") center/14px no-repeat; }
+@keyframes skl-spin { to { transform: rotate(360deg); } }
+.skl-legend { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .skl-jib, .skl-cable, .skl-bar i, .sk-top-go, .skl-step.is-now .skl-tick { animation: none; } }
+@media (max-width: 600px) { .skl-letter { font-size: 34px; } .skl-crane { width: 30%; } }
+
 /* skill mapping: a dot at the top of a course card once its mapping is done */
 .syl-course { position: relative; }
 .sk-course-dot { position: absolute; top: 7px; right: 8px; width: 10px; height: 10px; border-radius: 50%;

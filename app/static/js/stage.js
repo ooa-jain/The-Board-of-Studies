@@ -5068,23 +5068,144 @@
       return mods.length > 0 && mods.every(m => modText(m).length >= 15) &&
         cos.some(c => String((c && c.text) || "").trim());
     }
-    function generateSkills(row, btn) {
-      const label = btn.textContent;
+    const skillTops = new WeakMap();
+    function paintSkillTop(row) {
+      const top = skillTops.get(row);
+      if (!top) return;
+      top.textContent = "";
+      const mods = Array.isArray(row.modules) ? row.modules : [];
+      const written = mods.filter(m => modText(m).length >= 15).length;
+      const ready = skillReady(row), mapped = skillMapped(row);
+      top.className = "sk-top" + (mapped ? " is-mapped" : ready ? " is-ready" : "");
+      const icon = el("div", "sk-top-icon");
+      ["S", "K", "I", "L", "L", "S"].forEach((ch, k) => {
+        const b = el("span", "sk-top-block" + (mapped || k < Math.round(6 * written / Math.max(mods.length, 1)) ? " is-on" : ""), ch);
+        icon.appendChild(b);
+      });
+      top.appendChild(icon);
+      const words = el("div", "sk-top-words");
+      words.appendChild(el("strong", null, "Skill mapping"));
+      words.appendChild(el("span", null, mapped
+        ? "Done — every module and CO is mapped to Employability, Entrepreneurship and Skill Development."
+        : ready ? "All modules entered — map the skills of this course."
+          : `${written} of ${mods.length || 0} module${mods.length === 1 ? "" : "s"} written. Write every module and the COs, then map the skills.`));
+      const bar = el("div", "sk-top-bar");
+      const fill = el("i");
+      fill.style.width = (mapped ? 100 : Math.round(100 * written / Math.max(mods.length, 1))) + "%";
+      bar.appendChild(fill);
+      words.appendChild(bar);
+      top.appendChild(words);
+      const acts = el("div", "sk-top-acts");
+      if (mapped) {
+        const v = el("button", "btn btn-gold btn-sm", "View skill mapping");
+        v.type = "button";
+        v.addEventListener("click", () => skillReport(row));
+        acts.appendChild(v);
+        if (!CTX.readonly && CTX.skills.ai) {
+          const again = el("button", "btn btn-ghost btn-sm", "Map again");
+          again.type = "button";
+          again.addEventListener("click", () => generateSkills(row, again, true));
+          acts.appendChild(again);
+        }
+      } else if (ready) {
+        const go = el("button", "btn btn-gold sk-top-go", CTX.readonly ? "View skill mapping" : "Map skills");
+        go.type = "button";
+        go.addEventListener("click", () => CTX.readonly ? skillReport(row) : generateSkills(row, go));
+        acts.appendChild(go);
+      }
+      top.appendChild(acts);
+    }
+
+    /* The loader while the skills are mapped: a crane lowers the letters of
+       SKILLS one by one as the course is worked through, a progress bar, and
+       each step — the COs, then every module — ticked as it is done. */
+    function skillLoader(row, steps) {
+      const body = el("div", "skl");
+      const scene = el("div", "skl-scene");
+      scene.setAttribute("aria-hidden", "true");
+      const crane = el("div", "skl-crane");
+      crane.appendChild(el("span", "skl-mast"));
+      const jib = el("span", "skl-jib");
+      const cable = el("span", "skl-cable");
+      cable.appendChild(el("span", "skl-hook"));
+      jib.appendChild(cable);
+      crane.appendChild(jib);
+      crane.appendChild(el("span", "skl-base"));
+      scene.appendChild(crane);
+      const word = el("div", "skl-word");
+      const letters = ["S", "K", "I", "L", "L", "S"].map(ch => { const b = el("span", "skl-letter", ch); word.appendChild(b); return b; });
+      scene.appendChild(word);
+      scene.appendChild(el("span", "skl-cone skl-cone-a"));
+      scene.appendChild(el("span", "skl-cone skl-cone-b"));
+      scene.appendChild(el("span", "skl-ground"));
+      body.appendChild(scene);
+      const status = el("div", "skl-status");
+      const pct = el("strong", "skl-pct", "0%");
+      const now = el("span", "skl-now", "Getting ready…");
+      status.appendChild(pct);
+      status.appendChild(now);
+      body.appendChild(status);
+      const bar = el("div", "skl-bar");
+      const fill = el("i");
+      bar.appendChild(fill);
+      body.appendChild(bar);
+      const list = el("ol", "skl-steps");
+      const lis = steps.map(t => { const li = el("li", "skl-step"); li.appendChild(el("span", "skl-tick")); li.appendChild(el("span", null, t)); list.appendChild(li); return li; });
+      body.appendChild(list);
+      const legend = el("div", "skl-legend");
+      SKILLS.forEach(([k, label]) => legend.appendChild(el("span", `sk-hl sk-${k} sk-static`, label)));
+      body.appendChild(legend);
+      const name = [row.course_code, row.course_title].filter(Boolean).join(" — ") || "Course";
+      const ctl = Review.modal({ title: "Mapping skills…", sub: name, body });
+      ctl.panel.classList.add("skl-panel");
+      const set = (done, label) => {
+        const p = Math.round(100 * done / steps.length);
+        pct.textContent = p + "%";
+        fill.style.width = p + "%";
+        letters.forEach((b, k) => b.classList.toggle("is-on", k < Math.round(6 * done / steps.length)));
+        lis.forEach((li, k) => {
+          li.classList.toggle("is-done", k < done);
+          li.classList.toggle("is-now", k === done);
+        });
+        if (label) now.textContent = label;
+      };
+      set(0, steps[0] ? "Working on: " + steps[0] : "");
+      return { set, close: ctl.close, panel: ctl.panel };
+    }
+
+    function generateSkills(row, btn, again) {
       const views = moduleChecks.get(row) || [];
       const co = coChecks.get(row);
-      let run = Promise.resolve();
-      if (!CTX.readonly && CTX.skills.ai) {
-        btn.disabled = true;
-        btn.innerHTML = '<span class="loader-one is-light" aria-hidden="true"><i></i><i></i><i></i></span>Generating…';
-        run = Promise.resolve(co ? co.check() : null)
-          .then(() => Promise.all(views.map(v => v.check())))
-          .then(() => skillQueue);
+      if (CTX.readonly || !CTX.skills.ai) { skillReport(row); return; }
+      if (again) {
+        // mapped again from the start: the colours set for each text are cleared
+        (row.modules || []).forEach(m => { delete m.skills_text; });
+        (row.co_table || []).forEach(c => { delete c.skill_text; });
       }
-      run.catch(() => {}).then(() => {
+      const mods = Array.isArray(row.modules) ? row.modules : [];
+      const steps = ["Course outcomes — skill of each CO"]
+        .concat(views.map((v, k) => `Module ${k + 1}${mods[k] && mods[k].title ? ": " + mods[k].title : ""} — phrases, COs and BTL`))
+        .concat(["Putting the skill mapping together"]);
+      const ld = skillLoader(row, steps);
+      btn.disabled = true;
+      let done = 0;
+      const step = f => () => Promise.resolve(f()).catch(() => {}).then(() => {
+        done += 1;
+        ld.set(done, steps[done] ? "Working on: " + steps[done] : "Done");
+      });
+      let chain = Promise.resolve().then(step(() => co ? co.check() : null));
+      views.forEach(v => { chain = chain.then(step(() => v.check())); });
+      chain = chain.then(() => skillQueue).then(step(() => new Promise(r => setTimeout(r, 500))));
+      chain.then(() => {
         btn.disabled = false;
-        btn.textContent = label;
         views.forEach(v => v.paint());
-        skillReport(row);
+        touch();
+        setTimeout(() => {
+          ld.close();
+          paintSkillTop(row);
+          document.dispatchEvent(new Event("skills:changed"));
+          skillReport(row);
+        }, 450);
       });
     }
     // a module's phrases with their colours (none for text changed since it was marked)
@@ -5295,10 +5416,8 @@
             }
           });
           td2.appendChild(sv.box);
-          // each module is marked once written and left (no calls while typing);
-          // one written before and never marked is marked as the course opens
-          ta.addEventListener("blur", () => { sv.check(); paintGen(); });
-          setTimeout(() => sv.check(), 300);
+          // marked by "Map skills" at the top of the course, once every module is written
+          ta.addEventListener("blur", () => paintGen());
           if (k === 0) moduleChecks.set(row, []);
           moduleChecks.get(row).push(sv);
         }
@@ -5318,6 +5437,7 @@
       if (CTX.skills) td.appendChild(gen);
       paintGen = () => {
         if (!CTX.skills) return;
+        paintSkillTop(row);
         gen.textContent = "";
         const ready = skillReady(row);
         if (!ready) {
@@ -5417,9 +5537,7 @@
           if (any) { touch(); painters.forEach(p => p()); document.dispatchEvent(new Event("skills:changed")); }
         }).catch(() => {}).finally(() => { skillBusy.delete(cos); }));
       }
-      // marked once a CO is written and left, and by "Generate skill mapping";
-      // COs written before and never marked are marked as the course opens
-      setTimeout(check, 300);
+      // marked by "Map skills" at the top of the course, with the modules
       const api = {
         check,
         attach(c, td) {
@@ -5445,7 +5563,7 @@
           td.appendChild(chip);
         },
         typed() { painters.forEach(p => p()); },
-        left() { check(); }
+        left() {}
       };
       coChecks.set(row, api);
       return api;
@@ -5639,6 +5757,13 @@
         cap.appendChild(rm);
       }
       wrap.appendChild(cap);
+      if (CTX.skills) {
+        // skill mapping, at the top of the course: once every module is written
+        const top = el("div", "sk-top");
+        skillTops.set(row, top);
+        wrap.appendChild(top);
+        paintSkillTop(row);
+      }
 
       const stack = el("div", "sh-stack");
       wrap.appendChild(stack);

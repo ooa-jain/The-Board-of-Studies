@@ -5879,6 +5879,108 @@ html[data-theme="dark"] .sk-co-chip {
 html[data-theme="dark"] .sk-co-chip.sk-hl {
   border-color: transparent;
 }
+html[data-theme="dark"] .sk-top {
+  border: 1px solid #28364b;
+  background: linear-gradient(135deg, #0d1828, #121519 60%);
+}
+html[data-theme="dark"] .sk-top.is-ready {
+  border-color: #f2c94c;
+  background: linear-gradient(135deg, #342d11, #121519 60%);
+}
+html[data-theme="dark"] .sk-top.is-mapped {
+  border-color: #86efac;
+  background: linear-gradient(135deg, #102f1a, #121519 60%);
+}
+html[data-theme="dark"] .sk-top-block {
+  color: #9fadc8;
+  background: #131e2f;
+}
+html[data-theme="dark"] .sk-top-block.is-on {
+  color: #ffffff;
+  background: linear-gradient(180deg, #2f7de1, #1550a8);
+  box-shadow: 0 3px 0 #0e3d7c;
+}
+html[data-theme="dark"] .sk-top-words strong {
+  color: #a6c6f2;
+}
+html[data-theme="dark"] .sk-top-words span {
+  color: #a9b0be;
+}
+html[data-theme="dark"] .sk-top-bar {
+  background: #172233;
+}
+html[data-theme="dark"] .sk-top-bar i {
+  background: linear-gradient(90deg, #38bdf8, #facc15, #22c55e);
+}
+html[data-theme="dark"] .skl-scene {
+  background: linear-gradient(180deg, #0e1a2a 0%, #121519 75%);
+}
+html[data-theme="dark"] .skl-ground {
+  background: linear-gradient(180deg, #142031, #0e1726);
+}
+html[data-theme="dark"] .skl-mast {
+  background: repeating-linear-gradient(45deg, #f28c28 0 4px, #c46410 4px 6px);
+}
+html[data-theme="dark"] .skl-base {
+  background: #e07a1f;
+}
+html[data-theme="dark"] .skl-jib {
+  background: repeating-linear-gradient(-45deg, #f28c28 0 4px, #c46410 4px 6px);
+}
+html[data-theme="dark"] .skl-cable {
+  background: #636f88;
+}
+html[data-theme="dark"] .skl-hook {
+  border: 2px solid #636f88;
+  border-top: 0;
+}
+html[data-theme="dark"] .skl-letter {
+  color: transparent;
+}
+html[data-theme="dark"] .skl-letter.is-on {
+  color: #a6c5f2;
+  text-shadow: 2px 2px 0 #134a99, 4px 4px 0 #0e3d7c, 0 10px 14px rgba(14, 61, 124, 0.25);
+}
+html[data-theme="dark"] .skl-cone {
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 18px solid #f97316;
+}
+html[data-theme="dark"] .skl-cone::after {
+  background: #121519;
+}
+html[data-theme="dark"] .skl-pct {
+  color: #a6c6f2;
+}
+html[data-theme="dark"] .skl-now {
+  color: #a9b0be;
+}
+html[data-theme="dark"] .skl-bar {
+  background: #172233;
+}
+html[data-theme="dark"] .skl-bar i {
+  background: repeating-linear-gradient(45deg, #38bdf8 0 12px, #22c55e 12px 24px, #facc15 24px 36px);
+}
+html[data-theme="dark"] .skl-step {
+  color: #a2aab9;
+}
+html[data-theme="dark"] .skl-tick {
+  border: 2px solid #2c3850;
+}
+html[data-theme="dark"] .skl-step.is-now {
+  color: #a6c6f2;
+}
+html[data-theme="dark"] .skl-step.is-now .skl-tick {
+  border-color: #2f7de1;
+  border-top-color: transparent;
+}
+html[data-theme="dark"] .skl-step.is-done {
+  color: #8dd8ac;
+}
+html[data-theme="dark"] .skl-step.is-done .skl-tick {
+  border-color: #22c55e;
+  background: #22c55e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='white' stroke-width='2.2'/%3E%3C/svg%3E") center/14px no-repeat;
+}
 html[data-theme="dark"] .sk-course-dot {
   background: #1d2330;
   border: 1px solid #323c50;
