@@ -6000,13 +6000,22 @@ html[data-theme="dark"] .skr-course-h {
   color: #a6c6f2;
 }
 html[data-theme="dark"] .sk-gen {
-  border-top: 1px dashed #2e3542;
+  border: 1px dashed #2c3b52;
+  background: #0d1726;
 }
-html[data-theme="dark"] .sk-gen-note {
+html[data-theme="dark"] .sk-gen.is-ready {
+  border: 1px solid #f2c94c;
+  background: #2c270f;
+}
+html[data-theme="dark"] .sk-gen.is-mapped {
+  border: 1px solid #86efac;
+  background: #0e2b19;
+}
+html[data-theme="dark"] .sk-gen-msg strong {
+  color: #a6c6f2;
+}
+html[data-theme="dark"] .sk-gen-msg span {
   color: #a9b0be;
-}
-html[data-theme="dark"] .sk-gen-note.is-ready {
-  color: #8dd8ac;
 }
 html[data-theme="dark"] .sk-hl.skr-none {
   background: #181d28;

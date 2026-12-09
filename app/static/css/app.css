@@ -5616,9 +5616,14 @@ body.is-intro { margin: 0; background: #060c1a; color: #fff; }
 .skr-course + .skr-course { border-top: 2px solid var(--line); padding-top: 18px; }
 .skr-course-h { margin: 0 0 8px; font-size: 1.05rem; color: var(--navy, #0e3d7c); }
 /* skill mapping on demand: the button under the modules, and its pop-up */
-.sk-gen { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
-.sk-gen-note { font-size: .82rem; color: var(--muted, #5f6672); }
-.sk-gen-note.is-ready { color: #2f8a55; font-weight: 600; }
+.sk-gen { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding: 12px 14px;
+  border: 1px dashed #cfd8e6; border-radius: 12px; background: #f8fafd; }
+.sk-gen.is-ready { border: 1px solid #f2c94c; background: #fffbea; }
+.sk-gen.is-mapped { border: 1px solid #86efac; background: #f0fbf4; }
+.sk-gen-msg { flex: 1 1 240px; display: grid; gap: 2px; }
+.sk-gen-msg strong { color: var(--navy, #0e3d7c); font-size: .92rem; }
+.sk-gen-msg span { color: var(--muted, #5f6672); font-size: .8rem; }
+.sk-gen-btn { animation: sk-pulse 1.6s ease-in-out infinite; }
 .skr { display: grid; gap: 10px; }
 .skr-legend { display: flex; gap: 6px; flex-wrap: wrap; }
 .sk-hl.skr-none { background: #eef1f5; color: #5f6672; }

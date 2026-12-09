@@ -1499,7 +1499,7 @@
     };
     function paint() {
       box.textContent = "";
-      if (!text().trim()) { box.hidden = true; return; }
+      if (!text().trim() || (opts.onlyMapped && !fresh())) { box.hidden = true; return; }
       box.hidden = false;
       box.classList.toggle("is-stale", !fresh());
       const spans = current();
@@ -5065,10 +5065,12 @@
     function skillReady(row) {
       const mods = Array.isArray(row.modules) ? row.modules : [];
       const cos = Array.isArray(row.co_table) ? row.co_table : [];
-      return mods.length > 0 && mods.every(m => modText(m).length >= 15) &&
+      return mods.length > 0 && mods.every(m => String(m.title || "").trim() && modText(m).length >= 15) &&
         cos.some(c => String((c && c.text) || "").trim());
     }
     const skillTops = new WeakMap();
+    // each course's bar under its modules, repainted once the mapping is extracted
+    const genPainters = new WeakMap();
     function paintSkillTop(row) {
       const top = skillTops.get(row);
       if (!top) return;
@@ -5087,8 +5089,8 @@
       words.appendChild(el("strong", null, "Skill mapping"));
       words.appendChild(el("span", null, mapped
         ? "Done — every module and CO is mapped to Employability, Entrepreneurship and Skill Development."
-        : ready ? "All modules entered — map the skills of this course."
-          : `${written} of ${mods.length || 0} module${mods.length === 1 ? "" : "s"} written. Write every module and the COs, then map the skills.`));
+        : ready ? "Every module has a title and content — extract the skill mapping."
+          : `${written} of ${mods.length || 0} module${mods.length === 1 ? "" : "s"} written. Give every module a title and content, and write the COs.`));
       const bar = el("div", "sk-top-bar");
       const fill = el("i");
       fill.style.width = (mapped ? 100 : Math.round(100 * written / Math.max(mods.length, 1))) + "%";
@@ -5102,13 +5104,13 @@
         v.addEventListener("click", () => skillReport(row));
         acts.appendChild(v);
         if (!CTX.readonly && CTX.skills.ai) {
-          const again = el("button", "btn btn-ghost btn-sm", "Map again");
+          const again = el("button", "btn btn-ghost btn-sm", "Extract again");
           again.type = "button";
           again.addEventListener("click", () => generateSkills(row, again, true));
           acts.appendChild(again);
         }
       } else if (ready) {
-        const go = el("button", "btn btn-gold sk-top-go", CTX.readonly ? "View skill mapping" : "Map skills");
+        const go = el("button", "btn btn-gold sk-top-go", CTX.readonly ? "View skill mapping" : "Extract skill mapping");
         go.type = "button";
         go.addEventListener("click", () => CTX.readonly ? skillReport(row) : generateSkills(row, go));
         acts.appendChild(go);
@@ -5156,7 +5158,7 @@
       SKILLS.forEach(([k, label]) => legend.appendChild(el("span", `sk-hl sk-${k} sk-static`, label)));
       body.appendChild(legend);
       const name = [row.course_code, row.course_title].filter(Boolean).join(" — ") || "Course";
-      const ctl = Review.modal({ title: "Mapping skills…", sub: name, body });
+      const ctl = Review.modal({ title: "Extracting the skill mapping…", sub: name, body });
       ctl.panel.classList.add("skl-panel");
       const set = (done, label) => {
         const p = Math.round(100 * done / steps.length);
@@ -5203,6 +5205,7 @@
         setTimeout(() => {
           ld.close();
           paintSkillTop(row);
+          (genPainters.get(row) || (() => {}))();
           document.dispatchEvent(new Event("skills:changed"));
           skillReport(row);
         }, 450);
@@ -5398,6 +5401,7 @@
         if (CTX.skills) {
           const coTexts = () => (Array.isArray(row.co_table) ? row.co_table : []).map(c => String((c && c.text) || ""));
           sv = skillView(m, row, touch, {
+            onlyMapped: true,            // the coloured text shows once mapped, not a grey copy before
             extra: () => ({ cos: coTexts(), levels: (row.co_table || []).map(c => String((c && c.bloom) || "")) }),
             // the COs and BTL not yet found for this text, and COs to find them from
             needed: () => m.map_text !== String(m.revised || "") && coTexts().some(x => x.trim()),
@@ -5416,7 +5420,7 @@
             }
           });
           td2.appendChild(sv.box);
-          // marked by "Map skills" at the top of the course, once every module is written
+          // marked by "Extract skill mapping", once every module has a title and content
           ta.addEventListener("blur", () => paintGen());
           if (k === 0) moduleChecks.set(row, []);
           moduleChecks.get(row).push(sv);
@@ -5439,18 +5443,36 @@
         if (!CTX.skills) return;
         paintSkillTop(row);
         gen.textContent = "";
-        const ready = skillReady(row);
-        if (!ready) {
-          gen.appendChild(el("span", "sk-gen-note", CTX.readonly ? "" :
-            "Write every module and the COs — then generate the skill mapping."));
-          return;
+        const list = Array.isArray(row.modules) ? row.modules : [];
+        const done = list.filter(m => String(m.title || "").trim() && modText(m).length >= 15).length;
+        const ready = skillReady(row), mapped = skillMapped(row);
+        gen.className = "sk-gen" + (mapped ? " is-mapped" : ready ? " is-ready" : "");
+        const msg = el("div", "sk-gen-msg");
+        msg.appendChild(el("strong", null, mapped ? "Skill mapping done" : ready ? "Ready to extract the skill mapping"
+          : `${done} of ${list.length} modules complete`));
+        msg.appendChild(el("span", null, mapped ? "Every module and CO is mapped."
+          : ready ? "Every module has a title and content."
+            : "Give every module a title and content, and write the COs."));
+        gen.appendChild(msg);
+        if (mapped) {
+          const v = el("button", "btn btn-gold", "View skill mapping");
+          v.type = "button";
+          v.addEventListener("click", () => skillReport(row));
+          gen.appendChild(v);
+          if (!CTX.readonly && CTX.skills.ai) {
+            const again = el("button", "btn btn-ghost", "Extract again");
+            again.type = "button";
+            again.addEventListener("click", () => generateSkills(row, again, true));
+            gen.appendChild(again);
+          }
+        } else if (ready) {
+          const b = el("button", "btn btn-gold sk-gen-btn", CTX.readonly ? "View skill mapping" : "Extract skill mapping");
+          b.type = "button";
+          b.addEventListener("click", () => generateSkills(row, b));
+          gen.appendChild(b);
         }
-        gen.appendChild(el("span", "sk-gen-note is-ready", "All modules entered — generate the skill mapping."));
-        const b = el("button", "btn btn-gold btn-sm sk-gen-btn", CTX.readonly ? "View skill mapping" : "Generate skill mapping");
-        b.type = "button";
-        b.addEventListener("click", () => generateSkills(row, b));
-        gen.appendChild(b);
       };
+      genPainters.set(row, paintGen);
       paintGen();
       td.appendChild(sum);
       foot.appendChild(td);
@@ -5537,7 +5559,7 @@
           if (any) { touch(); painters.forEach(p => p()); document.dispatchEvent(new Event("skills:changed")); }
         }).catch(() => {}).finally(() => { skillBusy.delete(cos); }));
       }
-      // marked by "Map skills" at the top of the course, with the modules
+      // marked by "Extract skill mapping", with the modules
       const api = {
         check,
         attach(c, td) {
