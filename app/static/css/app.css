@@ -5850,7 +5850,7 @@ table.sheet .bta-sel.is-auto, table.sheet .co-pick.is-auto > .co-sum { border-st
   .pf-step.pf-step-in { opacity: 1; }
 }
 
-/* Replicate from another programme, with the speaking mascot (replicate.js) */
+/* Replicate from another programme, with the folder mascot — text only (replicate.js) */
 .pf-confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: inherit; }
 .pf-confetti i { position: absolute; top: -14px; left: var(--x); width: 9px; height: 14px; border-radius: 2px; background: var(--c);
   transform: rotate(var(--r)); animation: pf-fall 2.6s cubic-bezier(.3, .6, .5, 1) var(--d) forwards; }
@@ -5858,21 +5858,13 @@ table.sheet .bta-sel.is-auto, table.sheet .co-pick.is-auto > .co-sum { border-st
 .rp-guide { position: relative; display: flex; align-items: flex-start; gap: 14px; margin: 12px 0 16px; padding: 14px 16px;
   background: linear-gradient(135deg, #f3f8ff, #fffbea); border: 2px solid #c9dafb; border-radius: 18px;
   box-shadow: 0 10px 28px rgba(16, 38, 84, .10); overflow: hidden; }
-.rp-guide.rp-yay { border-color: #22c08a; background: linear-gradient(135deg, #ecfff6, #fffbea); }
 .rp-mascot { width: 86px; height: auto; flex: none; transform-origin: 50% 90%; animation: pf-bob 3s ease-in-out infinite; }
-.rp-mascot.is-talking { animation: rp-talk .35s ease-in-out 6; }
 .rp-mascot.is-working { animation: rp-work .6s ease-in-out infinite; }
-@keyframes rp-talk { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.05, .95) rotate(-3deg); } }
 @keyframes rp-work { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
 .rp-bubble { flex: 1; min-width: 0; position: relative; background: #fff; border: 1px solid #dbe5f6; border-radius: 14px; padding: 12px 14px; }
 .rp-bubble::before { content: ""; position: absolute; left: -9px; top: 22px; width: 16px; height: 16px; background: #fff;
   border-left: 1px solid #dbe5f6; border-bottom: 1px solid #dbe5f6; transform: rotate(45deg); }
-.rp-bubble-top { display: flex; align-items: flex-start; gap: 10px; }
 .rp-say { margin: 0; flex: 1; font-weight: 600; color: #12305e; line-height: 1.45; font-size: 15px; }
-.rp-tools { display: flex; gap: 6px; flex: none; }
-.rp-icon { width: 32px; height: 32px; border-radius: 50%; border: 1px solid #c9dafb; background: #f3f8ff; cursor: pointer;
-  font-size: 14px; line-height: 1; color: #2d63c8; }
-.rp-icon:hover { background: #e4eeff; }
 .rp-body { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
 .rp-body:empty { display: none; }
 .rp-row, .rp-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; width: 100%; }
@@ -5896,9 +5888,6 @@ table.sheet .bta-sel.is-auto, table.sheet .co-pick.is-auto > .co-sum { border-st
 .rp-from, .rp-from-one { font-size: 12px; color: #5b6b85; flex: none; }
 .rp-none { padding: 8px 10px; color: #5b6b85; font-size: 13px; }
 .rp-show { margin: 8px 0 12px; }
-.rp-float { position: fixed; right: 18px; bottom: 18px; z-index: 1300; width: min(460px, calc(100vw - 32px)); margin: 0;
-  transform: translateY(30px); opacity: 0; transition: transform .35s ease, opacity .35s ease; border-color: #22c08a; }
-.rp-float.is-in { transform: none; opacity: 1; }
 @media (max-width: 760px) {
   .rp-guide { flex-direction: column; }
   .rp-mascot { width: 64px; }
@@ -5927,8 +5916,22 @@ table.sheet .bta-sel.is-auto, table.sheet .co-pick.is-auto > .co-sum { border-st
 .rv-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .rv-title { font-size: 15px; color: #12305e; }
 .rv-meta, .rv-say { font-size: 13px; color: #5b6b85; }
-.rv-q { margin: 10px 0 8px; font-weight: 600; color: #33415c; }
-.rv-bands { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rv-acts { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 10px; }
+.rv-go { font-size: 15px; }
+.rv-go:disabled { opacity: .45; cursor: not-allowed; filter: grayscale(.6); }
+.rv-box.is-locked { border-color: #d5deec; background: #f7f8fb; }
+.rv-chip { padding: 4px 12px; border-radius: 999px; background: #12305e; color: #fff; font-size: 13px; }
+.rv-box.is-major .rv-chip { background: #c2620f; }
+.rv-box.is-minor .rv-chip { background: #2d63c8; }
+.rv-ask-win { max-width: 760px; width: calc(100vw - 32px); padding: 30px 32px 24px; text-align: center; }
+.rv-ask-kicker { margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #5b6b85; }
+.rv-ask-q { margin: 0 0 8px; font-size: clamp(22px, 3vw, 30px); line-height: 1.25; color: #12305e; }
+.rv-ask-prev { margin: 0 0 18px; color: #5b6b85; }
+.rv-ask-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 18px 0 14px; }
+.rv-ask-picks .rv-band { padding: 20px 18px; align-items: center; text-align: center; }
+.rv-ask-picks .rv-band strong { font-size: 22px; }
+.rv-ask-picks .rv-band[data-band="major"] strong { color: #c2620f; }
+.rv-ask-picks .rv-band[data-band="minor"] strong { color: #2d63c8; }
 .rv-band { text-align: left; display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 12px; cursor: pointer;
   border: 2px solid #d5deec; background: #fff; color: #33415c; font: inherit; transition: border-color .15s, box-shadow .15s; }
 .rv-band strong { font-size: 15px; color: #12305e; }
@@ -5959,10 +5962,34 @@ table.sheet .bta-sel.is-auto, table.sheet .co-pick.is-auto > .co-sum { border-st
 #btn-submit.rv-wait { opacity: .65; }
 #btn-submit.rv-ready { box-shadow: 0 0 0 0 rgba(34, 192, 138, .6); animation: rv-pulse 1.8s ease-out 3; }
 @keyframes rv-pulse { to { box-shadow: 0 0 0 14px rgba(34, 192, 138, 0); } }
-@media (max-width: 760px) { .rv-bands { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .rv-ask-picks { grid-template-columns: 1fr; } }
+
+/* The big screen (replicate.js): the whole window, a few large words —
+   "Replicate the Curriculum?", "The Curriculum has been filled." */
+html.rp-screen-open { overflow: hidden; }
+.rp-screen { position: fixed; inset: 0; z-index: 1400; display: grid; place-items: center; padding: 16px; overflow: auto;
+  background: rgba(10, 28, 60, .82); backdrop-filter: blur(4px); opacity: 0; transition: opacity .25s ease; }
+.rp-screen.is-in { opacity: 1; }
+.rp-screen-card { width: min(820px, 100%); background: #fff; border-radius: 24px; padding: clamp(24px, 5vw, 52px);
+  text-align: center; box-shadow: 0 30px 80px rgba(0, 0, 0, .35); transform: translateY(16px) scale(.98);
+  transition: transform .3s ease; }
+.rp-screen.is-in .rp-screen-card { transform: none; }
+.rp-screen-mascot { width: 104px; height: auto; margin: 0 auto 8px; display: block; }
+.rp-screen-tick { width: 92px; height: 92px; margin: 0 auto 14px; border-radius: 50%; display: grid; place-items: center;
+  background: #22c08a; color: #fff; font-size: 52px; font-weight: 800; line-height: 1; }
+.rp-screen-title { margin: 0 0 12px; font-size: clamp(28px, 4.4vw, 44px); line-height: 1.15; color: #12305e; }
+.rp-screen-line { margin: 0 auto 10px; max-width: 640px; font-size: clamp(16px, 2vw, 19px); line-height: 1.5; color: #45526b; }
+.rp-screen-line.is-big { font-size: clamp(20px, 2.8vw, 27px); font-weight: 700; color: #12305e; }
+.rp-screen-body { display: flex; flex-direction: column; gap: 12px; align-items: stretch; margin: 18px auto 0; max-width: 640px; text-align: left; }
+.rp-screen-body:empty { display: none; }
+.rp-screen-pick { display: flex; flex-direction: column; gap: 6px; font-weight: 700; color: #33415c; }
+.rp-screen-pick .rp-select { max-width: none; width: 100%; font-size: 17px; padding: 12px 14px; }
+.rp-screen-note { min-height: 1em; margin: 12px 0 0; color: #b42318; font-weight: 600; }
+.rp-screen-note:empty { display: none; }
+.rp-screen-acts { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 22px; }
 @media (prefers-reduced-motion: reduce) {
-  .rp-mascot, .rp-mascot.is-talking, .rp-mascot.is-working, .pf-confetti i, #btn-submit.rv-ready { animation: none; }
-  .rp-float { transition: none; }
+  .rp-mascot, .rp-mascot.is-working, .pf-confetti i, #btn-submit.rv-ready { animation: none; }
+  .rp-screen, .rp-screen-card { transition: none; }
 }
 
 /* Department Information, the test login only: choose the test programme */

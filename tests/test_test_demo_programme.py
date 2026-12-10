@@ -45,7 +45,7 @@ def test_the_demo_programme_has_every_part(app, client):
         assert PF.curriculum_sources(sub, dept, other)[0]["code"] == "TDEMOBCA"
 
 
-def test_the_test_login_chooses_its_test_programme_and_deletes_all_its_data(app, client):
+def test_the_test_login_has_its_test_programme_filled_and_deletes_all_its_data(app, client):
     import re
     from app.db import get_db
     from app.workflow import programmes_of
@@ -54,14 +54,14 @@ def test_the_test_login_chooses_its_test_programme_and_deletes_all_its_data(app,
     user, pw = re.search(r"username (\S+), password (\S+?)\.", r).groups()
     with app.app_context():
         sub = get_db().submissions.find_one({"dept_code": "TEST"}) or {}
-        assert "TDEMOBCA" not in (sub.get("programmes") or {}), "not added until it is chosen"
+        assert sub["programmes"]["TDEMOBCA"]["prog_syllabus"]["data"]["courses"], "filled by itself"
     client.get("/logout")
     login(client, user, pw)
     with app.app_context():
         get_db().submissions.update_one({"dept_code": "TEST"}, {"$set": {"terms": {"accepted": True}}})
-    # Department Information offers it; the sidebar has Delete all data
+    # Department Information fills it again; the sidebar has Delete all data
     page = client.get("/department/stage/dept_info").get_data(as_text=True)
-    assert "Choose the test programme — fill all its data" in page and "Delete all data" in page
+    assert "Fill it again" in page and "Delete all data" in page
     r = client.post("/department/test/programme")
     assert r.status_code == 302 and r.headers["Location"].endswith("/department/stage/prog_curriculum/TDEMOBCA")
     with app.app_context():
@@ -72,16 +72,17 @@ def test_the_test_login_chooses_its_test_programme_and_deletes_all_its_data(app,
         assert sub["programmes"]["TDEMOBCA"]["prog_syllabus"]["data"]["courses"]
     page = client.get("/department/stage/dept_info").get_data(as_text=True)
     assert "Fill it again" in page
-    # Delete all data: everything gone, and the programme is not added back by itself
+    # Delete all data: everything the login typed is gone; the test
+    # programme comes back, every part filled
+    with app.app_context():
+        get_db().submissions.update_one({"dept_code": "TEST"}, {"$set": {
+            "programmes.OTHER1.prog_curriculum": {"data": {"x": 1}, "status": "draft"}}})
     assert client.post("/department/test/clear", data={"confirm": "DELETE"}).status_code == 302
     with app.app_context():
         sub = get_db().submissions.find_one({"dept_code": "TEST"}) or {}
-        assert not (sub.get("programmes") or {}) and not (sub.get("stages") or {})
+        assert list(sub.get("programmes") or {}) == ["TDEMOBCA"]
+        assert sub["programmes"]["TDEMOBCA"]["prog_syllabus"]["data"]["courses"]
         assert get_db().audit.find_one({"action": "test.cleared"})
-    client.get("/department/")
-    with app.app_context():
-        sub = get_db().submissions.find_one({"dept_code": "TEST"}) or {}
-        assert "TDEMOBCA" not in (sub.get("programmes") or {})
 
 
 def test_only_the_test_login_has_the_test_buttons(app, client):

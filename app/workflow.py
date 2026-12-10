@@ -1309,27 +1309,42 @@ def previous_courses(submission, programme_code) -> dict:
     """Each course's previous version, for its revision in the Syllabus:
     the same course (same_course) in the latest earlier batch that has it.
     {COURSE CODE: {year, code, title, modules: ["Title (N Hrs) — content", …]}},
-    keyed by the current syllabus's (or curriculum's) course codes. A course
-    with no earlier version is a new course: nothing to revise."""
-    progs = (submission.get("programmes") or {}).get(programme_code, {})
+    keyed by the current syllabus's (or curriculum's) course codes. Not in
+    this programme's earlier batches, a course also taught in another
+    programme takes its version there (with "programme"). A course with no
+    earlier version anywhere is a new course: nothing to revise."""
+    allp = submission.get("programmes") or {}
+    progs = allp.get(programme_code, {})
     cur = [c for c in ((progs.get("prog_syllabus") or {}).get("data") or {}).get("courses") or []
            if isinstance(c, dict) and str(c.get("course_code") or "").strip()]
     cur += course_fill_source(submission, programme_code)
-    older = []
-    for b in reversed(batches()["existing"]):
-        bd = (progs.get(b["key"]) or {}).get("data") or {}
-        rows = bd.get("courses") or bd.get("batch_courses") or []
-        older.append((b["label"][:4], [c for c in rows if isinstance(c, dict)]))
+
+    def older_of(p):
+        out = []
+        for b in reversed(batches()["existing"]):
+            bd = (p.get(b["key"]) or {}).get("data") or {}
+            rows = bd.get("courses") or bd.get("batch_courses") or []
+            out.append((b["label"][:4], [c for c in rows if isinstance(c, dict)]))
+        return out
+    # this programme's earlier batches first; then — a course also taught in
+    # another programme of the department — that programme's earlier batches
+    sources = [(None, older_of(progs))] + [(code, older_of(p)) for code, p in sorted(allp.items())
+                                            if code != programme_code and isinstance(p, dict)]
     out = {}
     for c in cur:
         code = str(c["course_code"]).strip().upper()
         if code in out:
             continue
-        for y, courses in older:
-            prev = same_course(courses, code, c.get("course_title", ""))
-            if prev:
-                out[code] = {"year": y, "code": prev.get("course_code", ""), "title": prev.get("course_title", ""),
-                             "modules": [_module_text(m) for m in prev.get("modules") or []]}
+        for other, older in sources:
+            for y, courses in older:
+                prev = same_course(courses, code, c.get("course_title", ""))
+                if prev:
+                    out[code] = {"year": y, "code": prev.get("course_code", ""), "title": prev.get("course_title", ""),
+                                 "modules": [_module_text(m) for m in prev.get("modules") or []]}
+                    if other:
+                        out[code]["programme"] = other
+                    break
+            if code in out:
                 break
     return out
 

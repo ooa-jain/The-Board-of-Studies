@@ -141,6 +141,12 @@ def test_syllabus_lists_new_and_shared_courses_and_replicates_them(app, client):
     page = client.get(f"/department/stage/prog_syllabus/{B}").get_data(as_text=True)
     assert "Same course in other programmes" not in page          # (drawn by replicate.js)
     assert f"/department/api/programme/{B}/replicate/syllabus" in page
+    with app.app_context():   # A answered its own revision of Accounting
+        get_db().submissions.update_one({"dept_code": "COM"}, {"$set": {
+            f"programmes.{A}.prog_syllabus.data.courses.0.rev_band": "major",
+            f"programmes.{A}.prog_syllabus.data.courses.0.modules.0.pct": 50,
+            f"programmes.{A}.prog_syllabus.data.courses.0.modules.0.skills_text": "Journal",
+            f"programmes.{A}.prog_syllabus.data.courses.0.co_table.0.skill_text": "Apply ledger rules"}})
     r = client.post(f"/department/api/programme/{B}/replicate/syllabus",
                     json={"courses": "all"}).get_json()
     assert r["ok"] and r["result"] == "copied" and r["courses"] == ["27COM1C01"] and r["seconds"] > 0
@@ -150,6 +156,10 @@ def test_syllabus_lists_new_and_shared_courses_and_replicates_them(app, client):
     assert acc["modules"][0]["revised"] == "Journal, ledger, trial balance"
     assert acc["credits"] == 5 and acc["ltpe"] == "5-0-0-0" and acc["semester"] == 2
     assert "co_po" not in acc and "articulation" not in acc
+    # its revision is this programme's to answer: no band, no % of change copied
+    assert "rev_band" not in acc and all("pct" not in m for m in acc["modules"])
+    # and its skill mapping is extracted here (that opens its revision)
+    assert not any(k.startswith("skill") for m in acc["modules"] + acc["co_table"] for k in m)
     # a course already written is kept, unless start over
     r = client.post(f"/department/api/programme/{B}/replicate/syllabus",
                     json={"courses": [{"course_code": "27COM1C01", "source": A}]}).get_json()
@@ -199,6 +209,21 @@ def test_course_revision_is_done_in_the_syllabus(app, client):
             == "draft"
 
 
+def test_a_course_with_no_earlier_batch_here_takes_its_version_in_another_programme(app):
+    """A has no earlier batch, but B taught Accounting in its earlier batch:
+    A's Accounting is revised against that version; Economics, taught
+    nowhere before, is a new course."""
+    from app.workflow import batches, previous_courses
+    u, p, year = _setup(app, with_b_curriculum=True)
+    with app.app_context():
+        if not batches()["existing"]:
+            return
+        prev = previous_courses(_sub(app, year), A)
+    assert prev["26COM1C01"]["programme"] == B and prev["26COM1C01"]["code"] == "25COM1C01"
+    assert prev["26COM1C01"]["modules"][0].startswith("Ledgers (12 Hrs) — Old ledger text")
+    assert "26COM1C02" not in prev
+
+
 def test_course_revision_is_no_longer_a_step():
     from app.schema import STAGE_BY_KEY
     from app.workflow import parts_for
@@ -208,25 +233,26 @@ def test_course_revision_is_no_longer_a_step():
     assert STAGE_BY_KEY["prog_revision"]["sections"][1]["threshold"] == 30
 
 
-def test_the_pages_carry_the_steps_the_voice_and_the_bands():
+def test_the_pages_carry_the_steps_and_the_bands_with_no_voice():
     import pathlib
     root = pathlib.Path(__file__).parent.parent
     js = (root / "app/static/js/replicate.js").read_text()
     stage = (root / "app/static/js/stage.js").read_text()
     css = (root / "app/static/css/app.css").read_text()
     assert not (root / "app/static/js/programme-fill.js").exists()
-    # the mascot asks, and speaks
-    assert "Do you want to replicate the Curriculum from a previous programme?" in js
-    assert "Yay! You saved" in js and "Go to the Syllabus" in js
-    assert "speechSynthesis" in js and "SpeechSynthesisUtterance" in js and "bos-voice" in js
+    # the big screen asks; text only — no voice anywhere
+    assert "Replicate the Curriculum?" in js and "Go to the Syllabus" in js
+    for voice in ("speechSynthesis", "SpeechSynthesisUtterance", "bos-voice", "BosVoice", "rp-hear", "rp-mute"):
+        assert voice not in js and voice not in stage and voice not in css
     assert "Newly added courses" in js and "Same course in other programmes" in js and "Replicate all" in js
     # each course: content, skill mapping, revision, next
     assert "Changed more than 30%" in stage and "Changed less than 30%" in stage
     assert "function openRevision" in stage and "% change" in stage and "Next course →" in stage
-    assert "All courses done — Submit the Syllabus" in stage and "window.BosVoice" in stage
-    for cls in (".rp-guide", ".rv-steps", ".rv-band", ".rv-table", ".rv-pct"):
+    assert "All courses done — Submit the Syllabus" in stage and "window.BosScreen" in stage
+    assert "Every course is done." in js
+    for cls in (".rp-guide", ".rv-steps", ".rv-band", ".rv-table", ".rv-pct", ".rp-screen", ".rv-ask-win"):
         assert cls in css
-    assert "prefers-reduced-motion" in css.split("/* Replicate from another programme, with the speaking mascot")[1]
+    assert "prefers-reduced-motion" in css.split("/* Replicate from another programme, with the folder mascot")[1]
 
 
 def test_the_ask_always_comes_and_the_syllabus_only_extracts_the_skill_mapping():
@@ -239,10 +265,18 @@ def test_the_ask_always_comes_and_the_syllabus_only_extracts_the_skill_mapping()
     # "No thanks", a way back to the question
     assert "No other programme has its Curriculum filled yet" in js and "Choose the test programme" in js
     assert "⇄ Replicate the Curriculum from another programme" in js
-    # the Syllabus: the skill mapping extracted, not shown; then on to the revision
+    assert "No, I'll fill it myself" in js
+    # the Syllabus: the skill mapping extracted (at the bottom of the modules),
+    # not shown; it opens "Go to the course revision", which asks less or
+    # greater than 30%
     assert '"sheet-wrap" + (REV ? " rv-mode" : "")' in stage
-    assert "✓ Skill mapping extracted" in stage and "Go to the revision →" in stage
-    assert "if (REV) { toRevision(row, true); return; }" in stage
+    assert "✓ Skill mapping extracted" in stage and "Go to the course revision →" in stage
+    assert "if (!open) go.disabled = true;" in stage
+    assert "Extract the skill mapping above first — then this opens." in stage
+    assert "Is there any change in your course — less than 30% or greater than 30%?" in stage
+    assert "Less than 30%" in stage and "Greater than 30%" in stage
+    assert 'if (v === "major") { openRevision(row); return; }' in stage
+    assert "if (REV) { toRevision(row); return; }" in stage
     assert ".sheet-wrap.rv-mode .sk-view" in css
 
 
@@ -264,11 +298,12 @@ def test_the_curriculum_copy_walks_box_by_box_in_place():
     js = (root / "app/static/js/replicate.js").read_text()
     stage = (root / "app/static/js/stage.js").read_text()
     css = (root / "app/static/css/app.css").read_text()
-    # the copy shown in place (no reload, so the mascot can still speak), box by box
+    # the copy shown in place (no reload), box by box
     assert "window.__stageLoad = d =>" in stage
     assert "function walk(from)" in js and "box by box" in js and "Finish now" in js
     assert 'id="stage-data"' in js           # what the page would open with, read from the page
-    # then: saved time, and check for courses missing or to add
-    assert "is any course missing, or one that should be added for this programme?" in js
+    # then the big screen: filled, the time saved, and check it
+    assert "The Curriculum has been filled." in js and "You have saved ${duration(saved)}." in js
+    assert "Please check the Curriculum if you need to edit, add or delete some of the courses." in js
     for cls in (".rp-walker", ".rp-walkbar", ".rp-blank", ".rp-filled"):
         assert cls in css

@@ -25,8 +25,9 @@ _COURSE_INFO = ("course_code", "course_title", "semester", "ltpe", "credits", "h
                 "ca_ese", "track", "year_latest")
 # its CO-PO-PSO mapping: the other programme's POs are not this one's
 _MAPPING = ("co_po", "articulation")
-# its revision compares it with this programme's own earlier batch
-_PREVIOUS = ("year_previous", "prev_code", "prev_title")
+# its revision: compared with its own previous version, and answered by this
+# programme (less or greater than 30%, each module's % of change)
+_PREVIOUS = ("year_previous", "prev_code", "prev_title", "rev_band")
 
 
 def _data(sub, code, key):
@@ -179,14 +180,21 @@ def syllabus_matches(sub, dept, target):
 
 def _replicated_course(src_row, own):
     """A course from another programme, made this programme's: its own
-    Course Information, no CO-PO mapping (its POs are its own), and its
-    revision against its own earlier batch."""
+    Course Information, no CO-PO mapping (its POs are its own), its skill
+    mapping to extract and its revision to answer here."""
     row = copy.deepcopy(src_row)
     for f in _MAPPING + _PREVIOUS:
         row.pop(f, None)
     for m in row.get("modules") or []:
         if isinstance(m, dict):
             m.pop("previous", None)
+            m.pop("pct", None)
+            m.pop("pct_manual", None)
+    # its skill mapping is extracted here, course by course — that opens its revision
+    for m in (row.get("modules") or []) + (row.get("co_table") or []):
+        if isinstance(m, dict):
+            for k in [k for k in m if k.startswith("skill")]:
+                m.pop(k)
     for f in _COURSE_INFO:
         if own.get(f) not in (None, ""):
             row[f] = own[f]

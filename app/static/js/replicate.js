@@ -1,12 +1,12 @@
-/* Replicate from another programme, a page at a time — with the folder
-   mascot, who says each line aloud (the 🔊 button turns the voice off).
+/* Replicate from another programme, a page at a time — text only, no voice.
 
-   Curriculum: "Do you want to replicate the Curriculum from a previous
-   programme?" — one is chosen, only the Curriculum is copied, then "Yay! You
-   saved 2 minutes… please check the Curriculum suits this programme."
+   Curriculum: on entering, a big screen asks "Replicate the Curriculum?" — a
+   programme filled before is chosen, only its Curriculum is copied, box by
+   box, then the big screen says "The Curriculum has been filled. You have
+   saved 2 minutes. Please check the Curriculum…"
    Syllabus: the newly added courses, and the courses also taught in another
    programme — replicate one, or all. Then each course, step by step (its
-   content, skill mapping and revision, in stage.js).
+   content, Extract skill mapping, then Go to the course revision — stage.js).
 
    Server: app/programme_fill.py, /department/api/programme/<code>/replicate/… */
 (function () {
@@ -26,10 +26,6 @@
   const post = (url, body) => fetch(url, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {})
   }).then(r => r.json());
-  const local = {
-    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private window */ } }
-  };
   const session = {
     get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* blocked */ } }
@@ -41,91 +37,20 @@
     : Promise.resolve();
   const shortName = n => String(n || "").replace(/\s*\(.*$/, "").slice(0, 70);
 
-  /* ---------- the voice ---------- */
-  const VOICE_KEY = "bos-voice";
-  const canSpeak = "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
-  const voiceOn = () => canSpeak && local.get(VOICE_KEY) !== "off";
-  function pickVoice() {
-    const all = canSpeak ? speechSynthesis.getVoices() : [];
-    return all.find(v => /en[-_]IN/i.test(v.lang)) || all.find(v => /^en/i.test(v.lang)) || null;
-  }
-  // words a voice reads better spelt out
-  const spoken = t => String(t || "").replace(/%/g, " per cent").replace(/→/g, "").replace(/·/g, ",")
-    .replace(/\s+/g, " ").trim();
-  function say(text, force) {
-    if (!canSpeak || (!voiceOn() && !force)) return false;
-    try {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(spoken(text));
-      const v = pickVoice();
-      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-IN";
-      u.rate = 1;
-      speechSynthesis.speak(u);
-      return true;
-    } catch (e) { return false; }
-  }
-  // the browser lets a page speak once it has been clicked
-  const mayTalk = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
-
-  /* The mascot and what it says: a speech bubble, a 🔊 toggle, and — when
-     the page has not been clicked yet, so the browser keeps it quiet — a
-     "Hear it" button. */
+  /* The mascot and its words (the Syllabus panel): a speech bubble, text only. */
   function guide(cls, text) {
     const box = el("section", "rp-guide " + (cls || ""));
     box.setAttribute("aria-live", "polite");
     const img = el("img", "rp-mascot");
     img.src = MASCOT; img.alt = "";
     const bubble = el("div", "rp-bubble");
-    const top = el("div", "rp-bubble-top");
     const words = el("p", "rp-say", text);
-    top.appendChild(words);
-    const tools = el("div", "rp-tools");
-    if (canSpeak) {
-      const hear = el("button", "rp-icon rp-hear", "▶");
-      hear.type = "button"; hear.title = "Hear it"; hear.setAttribute("aria-label", "Hear what the mascot says");
-      hear.addEventListener("click", () => { say(words.textContent, true); talk(img); });
-      const mute = el("button", "rp-icon rp-mute");
-      mute.type = "button";
-      const paintMute = () => {
-        mute.textContent = voiceOn() ? "🔊" : "🔇";
-        mute.title = voiceOn() ? "Voice on — click to turn it off" : "Voice off — click to turn it on";
-        mute.setAttribute("aria-pressed", voiceOn() ? "true" : "false");
-      };
-      mute.addEventListener("click", () => {
-        local.set(VOICE_KEY, voiceOn() ? "off" : "on");
-        if (!voiceOn()) speechSynthesis.cancel();
-        paintMute();
-      });
-      paintMute();
-      tools.appendChild(hear); tools.appendChild(mute);
-    }
-    top.appendChild(tools);
-    bubble.appendChild(top);
+    bubble.appendChild(words);
     const body = el("div", "rp-body");
     bubble.appendChild(body);
     box.appendChild(img);
     box.appendChild(bubble);
-    return { box, img, words, body,
-      say(t) { words.textContent = t; if (mayTalk()) { say(t); talk(img); } } };
-  }
-  function talk(img) {
-    if (reduce || !img) return;
-    img.classList.remove("is-talking"); void img.offsetWidth; img.classList.add("is-talking");
-    setTimeout(() => img.classList.remove("is-talking"), 2400);
-  }
-  function confetti(host) {
-    if (reduce) return;
-    const burst = el("div", "pf-confetti rp-confetti");
-    for (let i = 0; i < 40; i++) {
-      const p = el("i");
-      p.style.setProperty("--x", (Math.random() * 100).toFixed(1) + "%");
-      p.style.setProperty("--d", (Math.random() * 0.7).toFixed(2) + "s");
-      p.style.setProperty("--r", Math.round(Math.random() * 360) + "deg");
-      p.style.setProperty("--c", ["#2d63c8", "#22c08a", "#fde968", "#f472b6", "#a5e4f7"][i % 5]);
-      burst.appendChild(p);
-    }
-    host.appendChild(burst);
-    setTimeout(() => burst.remove(), 4000);
+    return { box, img, words, body, say(t) { words.textContent = t; } };
   }
   // "2 minutes 10 seconds"
   function duration(sec) {
@@ -135,20 +60,53 @@
     return [part(h, "hour"), part(m, "minute"), h ? "" : part(s, "second")].filter(Boolean).join(" ") || "a few seconds";
   }
 
-  // the mascot's lines in stage.js (each course's steps) go through here too
-  window.BosVoice = {
-    say(t) { if (mayTalk()) say(t); },
-    cheer(t) {
-      const g = guide("rp-float", t);
-      document.body.appendChild(g.box);
-      requestAnimationFrame(() => g.box.classList.add("is-in"));
-      confetti(g.box);
-      if (mayTalk()) { say(t); talk(g.img); }
-      const ok = btn("btn-gold btn-sm", "Submit the Syllabus");
-      ok.addEventListener("click", () => { g.box.remove(); const b = document.getElementById("btn-submit"); if (b) b.click(); });
-      const later = btn("btn-ghost btn-sm", "Later");
-      later.addEventListener("click", () => g.box.remove());
-      g.body.appendChild(ok); g.body.appendChild(later);
+  /* The big screen: the whole window, a few large words and the buttons —
+     the replicate question, "The Curriculum has been filled…", and the end
+     of the Syllabus. Text only. */
+  function screen(o) {
+    const shade = el("div", "rp-screen");
+    const card = el("div", "rp-screen-card");
+    card.setAttribute("role", "dialog");
+    card.setAttribute("aria-modal", "true");
+    card.setAttribute("aria-label", o.title);
+    if (o.tick) card.appendChild(el("div", "rp-screen-tick", "✓"));
+    else { const img = el("img", "rp-screen-mascot"); img.src = MASCOT; img.alt = ""; card.appendChild(img); }
+    card.appendChild(el("h2", "rp-screen-title", o.title));
+    (o.lines || []).forEach(([cls, t]) => card.appendChild(el("p", "rp-screen-line " + (cls || ""), t)));
+    const body = el("div", "rp-screen-body");
+    card.appendChild(body);
+    const note = el("p", "rp-screen-note");
+    note.setAttribute("role", "status");
+    card.appendChild(note);
+    const acts = el("div", "rp-screen-acts");
+    card.appendChild(acts);
+    shade.appendChild(card);
+    document.body.appendChild(shade);
+    document.documentElement.classList.add("rp-screen-open");
+    requestAnimationFrame(() => shade.classList.add("is-in"));
+    const close = () => {
+      shade.classList.remove("is-in");
+      document.documentElement.classList.remove("rp-screen-open");
+      setTimeout(() => shade.remove(), reduce ? 0 : 250);
+      document.removeEventListener("keydown", esc);
+    };
+    const esc = e => { if (e.key === "Escape" && o.escape) { close(); o.escape(); } };
+    document.addEventListener("keydown", esc);
+    return { shade, card, body, note, acts, close };
+  }
+
+  // the last course of the Syllabus done (stage.js)
+  window.BosScreen = {
+    allDone() {
+      const s = screen({ tick: true, title: "Every course is done.",
+        lines: [["is-big", "Each course has its content, skill mapping and revision."],
+                ["", "Now submit the Syllabus."]], escape: () => {} });
+      const ok = btn("btn-gold btn-lg", "Submit the Syllabus");
+      ok.addEventListener("click", () => { s.close(); const b = document.getElementById("btn-submit"); if (b) b.click(); });
+      const later = btn("btn-ghost btn-lg", "Later");
+      later.addEventListener("click", s.close);
+      s.acts.appendChild(ok); s.acts.appendChild(later);
+      setTimeout(() => ok.focus(), 60);
     }
   };
   if (!R || CTX.readonly) return;
@@ -159,16 +117,25 @@
     else document.body.prepend(node);
   };
 
-  /* ---------- after a copy: "Yay! You saved …" ---------- */
-  function yay(from, saved) {
+  /* ---------- after a copy: the big screen, "… has been filled" ---------- */
+  function yay(from, saved, n) {
     const onCur = R.page === "prog_curriculum";
-    const g = guide("rp-yay",
-      `Yay! You saved ${duration(saved)} by replicating from ${from}. ` + (onCur
-        ? "Now check the Curriculum: is any course missing, or one that should be added for this programme? " +
-          "Add only those — then go to the Syllabus."
-        : "Now each course, one by one: click Extract skill mapping, then answer its revision."));
+    if (onCur) session.set("rp-no:" + R.programme + ":" + R.page, "1");
+    const s = onCur
+      ? screen({ tick: true, title: "The Curriculum has been filled.",
+          lines: [["is-big", `You have saved ${duration(saved)}.`],
+                  ["", `Copied from ${from}. Please check the Curriculum if you need to edit, add or delete some of the courses.`]],
+          escape: () => {} })
+      : screen({ tick: true, title: `${n ? n + " course" + (n === "1" ? " has" : "s have") : "The courses have"} been filled.`,
+          lines: [["is-big", `You have saved ${duration(saved)}.`],
+                  ["", `Copied from ${from}. Now each course, one by one: check its modules, click Extract skill mapping ` +
+                       "at the bottom of the modules, then Go to the course revision."]],
+          escape: () => {} });
+    const ok = btn(onCur ? "btn-ghost btn-lg" : "btn-gold btn-lg", onCur ? "Check the Curriculum" : "OK");
+    ok.addEventListener("click", s.close);
+    s.acts.appendChild(ok);
     if (onCur) {
-      const go = el("a", "btn btn-gold btn-sm", "Go to the Syllabus →");
+      const go = el("a", "btn btn-gold btn-lg", "Go to the Syllabus →");
       go.href = R.syllabus_url;
       // save what is on the page, then go — without the browser's "Leave site?"
       go.addEventListener("click", async (e) => {
@@ -178,22 +145,17 @@
         if (window.__stageHold) window.__stageHold();
         location.href = R.syllabus_url;
       });
-      g.body.appendChild(go);
+      s.acts.appendChild(go);
     }
-    const ok = btn("btn-ghost btn-sm", "OK");
-    ok.addEventListener("click", () => g.box.remove());
-    g.body.appendChild(ok);
-    mount(g.box);
-    confetti(g.box);
-    setTimeout(() => g.say(g.words.textContent), 400);
-    return g;
+    setTimeout(() => ok.focus(), 60);
+    return s;
   }
   const q = new URLSearchParams(location.search);
   if (q.has("replicated")) {
-    const from = q.get("replicated"), saved = q.get("saved");
-    q.delete("replicated"); q.delete("saved");
+    const from = q.get("replicated"), saved = q.get("saved"), n = q.get("n");
+    q.delete("replicated"); q.delete("saved"); q.delete("n");
     history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
-    yay(from, saved);
+    yay(from, saved, n);
     return;
   }
   if (R.locked) return;
@@ -259,104 +221,103 @@
         if (at >= boxes.length) { setTimeout(finish, 350); return; }
         requestAnimationFrame(step);
       };
-      say(`Filling the Curriculum from ${from}, box by box.`);
       requestAnimationFrame(step);
     });
   }
 
   const NO = "rp-no:" + R.programme + ":" + R.page;
 
-  /* ---------- Curriculum: do you want to replicate? ---------- */
+  /* ---------- Curriculum: the big screen, "Replicate the Curriculum?" ----------
+     It comes on entering the page (not again this visit after "No" or a
+     copy); the small button above the form brings it back. */
   if (R.page === "prog_curriculum") {
-    // after "No thanks": a small way back to the question, this visit
-    const later = box => {
-      const show = btn("btn-ghost btn-sm rp-show", "⇄ Replicate the Curriculum from another programme");
-      show.addEventListener("click", () => { session.set(NO, ""); show.replaceWith(box); });
-      mount(show);
-    };
-    if (!(R.sources || []).length) {
-      // nothing to copy from yet: the question still comes, and says why
-      const g = guide("rp-ask", "Do you want to replicate the Curriculum from a previous programme? " +
-        "No other programme has its Curriculum filled yet — fill this one here" +
-        (R.test_url ? ", or choose the test programme in Department Information and replicate from it." : "."));
-      const acts = el("div", "rp-acts");
-      if (R.test_url) {
-        const t = el("a", "btn btn-gold", "Choose the test programme");
-        t.href = R.test_url;
-        acts.appendChild(t);
-      }
-      const ok = btn("btn-ghost", "Fill it here");
-      ok.addEventListener("click", () => { session.set(NO, "1"); g.box.remove(); later(g.box); });
-      acts.appendChild(ok);
-      g.body.appendChild(acts);
-      if (session.get(NO) === "1") later(g.box); else mount(g.box);
-      return;
-    }
-    const g = guide("rp-ask", "Do you want to replicate the Curriculum from a previous programme? " +
-      "Choose one — only the Curriculum is copied, and you check it after.");
-    const row = el("div", "rp-row");
-    const lab = el("label", "rp-pick");
-    lab.appendChild(el("span", null, "From"));
-    const sel = el("select", "rp-select");
-    R.sources.forEach(s => {
-      const o = el("option", null, `${s.code} · ${shortName(s.name)} — ${s.courses} course${s.courses === 1 ? "" : "s"}${s.submitted ? " · submitted" : ""}`);
-      o.value = s.code;
-      sel.appendChild(o);
-    });
-    lab.appendChild(sel);
-    row.appendChild(lab);
-    g.body.appendChild(row);
-    let mode = "keep";
-    if (R.has) {
-      const modes = el("div", "rp-modes");
-      modes.appendChild(el("p", "rp-mode-q", `${R.programme}'s Curriculum already has courses. Start over, or carry on from where you left?`));
-      [["keep", "Carry on — keep what I filled, add only the courses not here"], ["replace", "Start over — replace it with the copy"]]
-        .forEach(([v, t]) => {
-          const l = el("label", "rp-mode");
-          const r = el("input"); r.type = "radio"; r.name = "rp-mode"; r.value = v; r.checked = v === mode;
-          r.addEventListener("change", () => { mode = v; });
-          l.appendChild(r); l.appendChild(el("span", null, t));
-          modes.appendChild(l);
-        });
-      g.body.appendChild(modes);
-    }
-    const acts = el("div", "rp-acts");
-    const go = btn("btn-gold", "Replicate the Curriculum");
-    const no = btn("btn-ghost", "No thanks");
-    acts.appendChild(go); acts.appendChild(no);
-    g.body.appendChild(acts);
-    no.addEventListener("click", () => { session.set(NO, "1"); g.box.remove(); later(g.box); });
-    go.addEventListener("click", async () => {
-      go.disabled = no.disabled = true;
-      go.textContent = "Replicating…";
-      g.img.classList.add("is-working");
-      await saveFirst();
-      let r;
-      try { r = await post(R.url, { source: sel.value, mode }); }
-      catch (e) { r = { ok: false, error: "No answer from the portal. Try again." }; }
-      g.img.classList.remove("is-working");
-      if (r.ok && (r.result === "copied" || r.result === "merged")) {
-        if (window.__stageHold) window.__stageHold();
-        const from = sel.value;
-        let d = null;
-        try { d = window.__stageLoad ? await pageData() : null; } catch (e) { d = null; }
-        if (!d) {
-          location.href = location.pathname + `?replicated=${encodeURIComponent(from)}&saved=${r.seconds || 0}`;
-          return;
+    const reopen = btn("btn-ghost btn-sm rp-show", "⇄ Replicate the Curriculum from another programme");
+    reopen.addEventListener("click", () => ask());
+    mount(reopen);
+    const no = () => session.set(NO, "1");
+    function ask() {
+      const sources = R.sources || [];
+      if (!sources.length) {
+        // nothing to copy from yet: the question still comes, and says why
+        const s = screen({ title: "Replicate the Curriculum?",
+          lines: [["is-big", "No other programme has its Curriculum filled yet."],
+                  ["", R.test_url ? "Fill this one here — or choose the test programme in Department Information, then replicate from it."
+                                  : "Fill this one here — once another programme's Curriculum is filled, you can replicate from it."]],
+          escape: no });
+        if (R.test_url) {
+          const t = el("a", "btn btn-gold btn-lg", "Choose the test programme");
+          t.href = R.test_url;
+          s.acts.appendChild(t);
         }
-        g.box.remove();
-        window.__stageLoad(d);
-        window.scrollTo({ top: 0 });
-        await walk(from);
-        window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
-        yay(from, r.seconds || 0);
+        const ok = btn("btn-ghost btn-lg", "Fill it here");
+        ok.addEventListener("click", () => { no(); s.close(); });
+        s.acts.appendChild(ok);
         return;
       }
-      g.say(r.detail || r.error || "Nothing was copied.");
-      go.disabled = no.disabled = false;
-      go.textContent = "Replicate the Curriculum";
-    });
-    if (session.get(NO) === "1") later(g.box); else mount(g.box);
+      const s = screen({ title: "Replicate the Curriculum?",
+        lines: [["is-big", "Choose a programme you filled before — its Curriculum is copied here, box by box."],
+                ["", "Only the Curriculum is copied. You check it after, and change only what differs."]],
+        escape: no });
+      const lab = el("label", "rp-screen-pick");
+      lab.appendChild(el("span", null, "Replicate from"));
+      const sel = el("select", "rp-select");
+      sources.forEach(x => {
+        const o = el("option", null, `${x.code} · ${shortName(x.name)} — ${x.courses} course${x.courses === 1 ? "" : "s"}${x.submitted ? " · submitted" : ""}`);
+        o.value = x.code;
+        sel.appendChild(o);
+      });
+      lab.appendChild(sel);
+      s.body.appendChild(lab);
+      let mode = "keep";
+      if (R.has) {
+        const modes = el("div", "rp-modes");
+        modes.appendChild(el("p", "rp-mode-q", `${R.programme}'s Curriculum already has courses. Start over, or carry on from where you left?`));
+        [["keep", "Carry on — keep what I filled, add only the courses not here"], ["replace", "Start over — replace it with the copy"]]
+          .forEach(([v, t]) => {
+            const l = el("label", "rp-mode");
+            const r = el("input"); r.type = "radio"; r.name = "rp-mode"; r.value = v; r.checked = v === mode;
+            r.addEventListener("change", () => { mode = v; });
+            l.appendChild(r); l.appendChild(el("span", null, t));
+            modes.appendChild(l);
+          });
+        s.body.appendChild(modes);
+      }
+      const go = btn("btn-gold btn-lg", "Replicate the Curriculum");
+      const nope = btn("btn-ghost btn-lg", "No, I'll fill it myself");
+      s.acts.appendChild(go); s.acts.appendChild(nope);
+      setTimeout(() => sel.focus(), 60);
+      nope.addEventListener("click", () => { no(); s.close(); });
+      go.addEventListener("click", async () => {
+        go.disabled = nope.disabled = sel.disabled = true;
+        go.textContent = "Replicating…";
+        s.note.textContent = "";
+        await saveFirst();
+        let r;
+        try { r = await post(R.url, { source: sel.value, mode }); }
+        catch (e) { r = { ok: false, error: "No answer from the portal. Try again." }; }
+        if (r.ok && (r.result === "copied" || r.result === "merged")) {
+          if (window.__stageHold) window.__stageHold();
+          const from = sel.value;
+          let d = null;
+          try { d = window.__stageLoad ? await pageData() : null; } catch (e) { d = null; }
+          if (!d) {
+            location.href = location.pathname + `?replicated=${encodeURIComponent(from)}&saved=${r.seconds || 0}`;
+            return;
+          }
+          s.close();
+          window.__stageLoad(d);
+          window.scrollTo({ top: 0 });
+          await walk(from);
+          window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+          yay(from, r.seconds || 0);
+          return;
+        }
+        s.note.textContent = r.detail || r.error || "Nothing was copied.";
+        go.disabled = nope.disabled = sel.disabled = false;
+        go.textContent = "Replicate the Curriculum";
+      });
+    }
+    if (session.get(NO) !== "1") ask();
     return;
   }
 
@@ -445,6 +406,7 @@
         if (window.__stageHold) window.__stageHold();
         const from = [...new Set(list.map(x => x.source))].join(", ");
         location.href = location.pathname + `?replicated=${encodeURIComponent(from)}&saved=${r.seconds || 0}` +
+          `&n=${(r.courses || list).length}` +
           (r.courses && r.courses[0] ? "#course-" + encodeURIComponent(r.courses[0]) : "");
         return;
       }

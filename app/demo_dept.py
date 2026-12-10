@@ -745,3 +745,18 @@ def fill_test_demo(dept_code, year):
         n += 1
     return prog, n
 
+
+def ensure_test_demo(dept, year):
+    """The test login always has its test programme, every part filled: added
+    the first time its pages open each year, and again after "Delete all
+    data". Department Information can fill it again any time."""
+    if not dept or dept.get("dept_code") != "TEST":
+        return None
+    from .workflow import get_or_create_submission
+    sub = get_or_create_submission("TEST", year)
+    if sub.get("test_demo_added"):
+        return None
+    prog, _n = fill_test_demo("TEST", year)
+    get_db().submissions.update_one({"_id": sub["_id"]}, {"$set": {"test_demo_added": True}})
+    return prog
+

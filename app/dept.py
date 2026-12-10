@@ -482,6 +482,9 @@ def progress_page():
 
 def _dashboard_ctx():
     dept = _dept()
+    # the test login: its test programme, every part filled, to replicate from
+    from . import demo_dept
+    demo_dept.ensure_test_demo(dept, _year())
     sub = get_or_create_submission(dept["dept_code"], _year())
     open_comments = list(get_db().comments.find({"dept_code": dept["dept_code"], "academic_year": _year(),
                                                  "status": "open"}).sort("at", -1))
@@ -1158,13 +1161,12 @@ def test_clear():
     for year_dir in (root.iterdir() if root.is_dir() else []):
         if (year_dir / TEST_CODE).is_dir():
             shutil.rmtree(year_dir / TEST_CODE, ignore_errors=True)
-    # the test programme is chosen again from Department Information, not added back
-    get_or_create_submission(TEST_CODE, _year())
-    db.submissions.update_one({"dept_code": TEST_CODE, "academic_year": _year()},
-                              {"$set": {"test_demo_added": True}})
+    # the test programme comes back, every part filled, as the pages open
+    from . import demo_dept
+    demo_dept.ensure_test_demo(_dept(), _year())
     audit(_me()["username"], "test.cleared", TEST_CODE, counts)
     flash(f"All the test login's data is deleted ({counts['submissions']} record(s), {counts['files']} file(s)). "
-          "Start again from Department Information.", "success")
+          "The test programme is filled again — start again from there.", "success")
     return redirect(url_for("dept.dashboard"))
 
 

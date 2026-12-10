@@ -6309,10 +6309,6 @@ html[data-theme="dark"] .rp-guide {
   border: 2px solid #2a364d;
   box-shadow: 0 10px 28px rgba(16, 38, 84, 0.1);
 }
-html[data-theme="dark"] .rp-guide.rp-yay {
-  border-color: #22c08a;
-  background: linear-gradient(135deg, #0e2b1e, #2c270f);
-}
 html[data-theme="dark"] .rp-bubble {
   background: #121519;
   border: 1px solid #273348;
@@ -6324,14 +6320,6 @@ html[data-theme="dark"] .rp-bubble::before {
 }
 html[data-theme="dark"] .rp-say {
   color: #a9c5ef;
-}
-html[data-theme="dark"] .rp-icon {
-  border: 1px solid #2a364d;
-  background: #0d1827;
-  color: #acc2ec;
-}
-html[data-theme="dark"] .rp-icon:hover {
-  background: #101c30;
 }
 html[data-theme="dark"] .rp-pick {
   color: #b5c0d6;
@@ -6375,9 +6363,6 @@ html[data-theme="dark"] .rp-from-one {
 }
 html[data-theme="dark"] .rp-none {
   color: #a1abbe;
-}
-html[data-theme="dark"] .rp-float {
-  border-color: #22c08a;
 }
 html[data-theme="dark"] .rv-step {
   background: #131926;
@@ -6434,8 +6419,34 @@ html[data-theme="dark"] .rv-meta,
 html[data-theme="dark"] .rv-say {
   color: #a1abbe;
 }
-html[data-theme="dark"] .rv-q {
-  color: #b5c0d6;
+html[data-theme="dark"] .rv-box.is-locked {
+  border-color: #2a384e;
+  background: #111623;
+}
+html[data-theme="dark"] .rv-chip {
+  background: #225cb4;
+  color: #ffffff;
+}
+html[data-theme="dark"] .rv-box.is-major .rv-chip {
+  background: #c2620f;
+}
+html[data-theme="dark"] .rv-box.is-minor .rv-chip {
+  background: #2d63c8;
+}
+html[data-theme="dark"] .rv-ask-kicker {
+  color: #a1abbe;
+}
+html[data-theme="dark"] .rv-ask-q {
+  color: #a9c5ef;
+}
+html[data-theme="dark"] .rv-ask-prev {
+  color: #a1abbe;
+}
+html[data-theme="dark"] .rv-ask-picks .rv-band[data-band="major"] strong {
+  color: #f4ae71;
+}
+html[data-theme="dark"] .rv-ask-picks .rv-band[data-band="minor"] strong {
+  color: #acc2ec;
 }
 html[data-theme="dark"] .rv-band {
   border: 2px solid #2a384e;
@@ -6503,6 +6514,32 @@ html[data-theme="dark"] .rv-table td.rv-avg {
 }
 html[data-theme="dark"] #btn-submit.rv-ready {
   box-shadow: 0 0 0 0 rgba(34, 192, 138, 0.6);
+}
+html[data-theme="dark"] .rp-screen {
+  background: rgba(31, 86, 184, 0.82);
+}
+html[data-theme="dark"] .rp-screen-card {
+  background: #121519;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+}
+html[data-theme="dark"] .rp-screen-tick {
+  background: #22c08a;
+  color: #ffffff;
+}
+html[data-theme="dark"] .rp-screen-title {
+  color: #a9c5ef;
+}
+html[data-theme="dark"] .rp-screen-line {
+  color: #aeb8cb;
+}
+html[data-theme="dark"] .rp-screen-line.is-big {
+  color: #a9c5ef;
+}
+html[data-theme="dark"] .rp-screen-pick {
+  color: #b5c0d6;
+}
+html[data-theme="dark"] .rp-screen-note {
+  color: #ed8078;
 }
 html[data-theme="dark"] .test-prog {
   border: 1.5px dashed #2d63c8;
