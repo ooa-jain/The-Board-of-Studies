@@ -1112,6 +1112,11 @@ def ts(sec, sep="."):
 INTRO = ROOT / "app" / "static" / "video" / "campus.mp4"
 
 
+# the screen, as recorded: mostly still pages and text — tuned for that, and about a quarter
+# smaller than the camera's settings, with the text as sharp
+SCREEN_X264 = ("-preset", "slow", "-crf", "29", "-tune", "stillimage")
+
+
 def assemble(recs, voice=False):
     OUT.mkdir(parents=True, exist_ok=True)
     parts, chapters, vtt, at = [], [], ["WEBVTT", ""], 0.0
@@ -1139,12 +1144,12 @@ def assemble(recs, voice=False):
             mix += "".join(f"[a{i}]" for i in range(len(clips))) + \
                 f"amix=inputs={len(clips)}:normalize=0,apad,atrim=0:{length:.3f}[aout]"
             ff(*inputs, "-filter_complex", mix, "-map", "0:v", "-map", "[aout]",
-               "-vf", "fps=25,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", "26",
+               "-vf", "fps=25,format=yuv420p", "-c:v", "libx264", *SCREEN_X264,
                "-c:a", "aac", "-b:a", "96k", "-ar", "44100", seg)
         else:
             ff(*inputs, "-f", "lavfi", "-t", f"{length:.3f}", "-i", "anullsrc=r=44100:cl=mono",
                "-map", "0:v", "-map", "1:a", "-vf", "fps=25,format=yuv420p", "-c:v", "libx264",
-               "-preset", "medium", "-crf", "26", "-c:a", "aac", "-b:a", "48k", "-shortest", seg)
+               *SCREEN_X264, "-c:a", "aac", "-b:a", "48k", "-shortest", seg)
         real = _duration(seg) or length
         # section 1 takes in the campus clip before it
         start = 0.0 if not chapters else at

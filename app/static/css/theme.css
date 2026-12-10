@@ -130,3 +130,14 @@ html[data-theme="dark"] .erp-tab.is-on { background: #1c2230; color: #a6c1f2; }
 html[data-theme="dark"] .erp-tab + .erp-tab:not(.is-on)::before { background: #2e3542; }
 html[data-theme="dark"] .erp-tab-x:hover, html[data-theme="dark"] .erp-tab-new:hover { background: rgba(166, 193, 242, .12); }
 html[data-theme="dark"] .erp-tab-new { color: #a1a9b8; }
+
+/* Skill mapping colours in the dark theme: deep tints with light ink (the bright yellow and
+   green of the light theme, with light ink on them, could not be read). "body": dark.css comes after this file */
+html[data-theme="dark"] body .sk-hl.sk-employability, html[data-theme="dark"] body .skr-count.sk-employability { background: #1d4a58; color: #a6e3f7; }
+html[data-theme="dark"] body .sk-hl.sk-entrepreneurship, html[data-theme="dark"] body .skr-count.sk-entrepreneurship { background: #5a4a10; color: #ffe27a; }
+html[data-theme="dark"] body .sk-hl.sk-skill_development, html[data-theme="dark"] body .skr-count.sk-skill_development { background: #17533a; color: #8ff0b4; }
+html[data-theme="dark"] body .sk-hl.sk-employability { --hl: #1d4a58; }
+html[data-theme="dark"] body .sk-hl.sk-entrepreneurship { --hl: #5a4a10; }
+html[data-theme="dark"] body .sk-hl.sk-skill_development { --hl: #17533a; }
+/* the highlighter sweep, in each skill's own dark tint (after the rules above, as in app.css) */
+html[data-theme="dark"] body .sk-hl.sk-anim { background: linear-gradient(var(--hl), var(--hl)) no-repeat 0 0 / 0% 100%; }
