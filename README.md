@@ -56,7 +56,10 @@ credits and hours; the revision log counts its major and minor revisions.
 **Replicate:** a programme's Curriculum can be copied from another programme the department has
 filled (a full-screen question on entering it; the copy is walked box by box), then its courses
 in the Syllabus ("Replicate" / "Replicate all"). Each copied course gets this programme's own
-Course Information; its CO-PO mapping, skill mapping and revision are done afresh.
+Course Information; its skill mapping and revision are done afresh, and its CO-PO-PSO mapping comes
+along only when both programmes have the same POs and PSOs (otherwise it is filled afresh). A course
+is done when its content (COs with Bloom's levels, modules, the mapping and its Articulation), its
+skill mapping (extracted, checked, acknowledged) and its revision are all in.
 
 **Test login:** its test programme (TDEMOBCA) has every part filled, to replicate from; "Fill it
 again" fills it afresh and "Delete all data" (sidebar) clears everything the test login filled.

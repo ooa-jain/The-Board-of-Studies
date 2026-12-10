@@ -6695,6 +6695,24 @@ html[data-theme="dark"] .rv-prev-in:placeholder-shown {
   background: #2c270f;
   border-color: #f2c94c;
 }
+html[data-theme="dark"] .rv-step.is-go:hover,
+html[data-theme="dark"] .rv-step.is-go:focus-visible {
+  border-color: #2d63c8;
+  box-shadow: 0 0 0 3px rgba(45, 99, 200, 0.15);
+  outline: none;
+}
+html[data-theme="dark"] .rv-almost-win .rv-ask-q {
+  color: #e9bd7c;
+}
+@media (prefers-reduced-motion: reduce) {
+html[data-theme="dark"] table.rv-flash {
+  outline: 3px solid #d4a017;
+}
+}
+html[data-theme="dark"] .rp-screen-line.rp-screen-warn {
+  background: #322911;
+  color: #ffce66;
+}
 
 /* ---- erp.css ---- */
 html[data-theme="dark"] body.erp {

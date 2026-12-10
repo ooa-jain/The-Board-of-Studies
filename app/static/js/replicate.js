@@ -118,7 +118,7 @@
   };
 
   /* ---------- after a copy: the big screen, "… has been filled" ---------- */
-  function yay(from, saved, n) {
+  function yay(from, saved, n, map = true) {
     const onCur = R.page === "prog_curriculum";
     if (onCur) session.set("rp-no:" + R.programme + ":" + R.page, "1");
     const s = onCur
@@ -129,7 +129,9 @@
       : screen({ tick: true, title: `${n ? n + " course" + (n === "1" ? " has" : "s have") : "The courses have"} been filled.`,
           lines: [["is-big", `You have saved ${duration(saved)}.`],
                   ["", `Copied from ${from}. Now each course, one by one: check its modules, click Extract skill mapping ` +
-                       "at the bottom of the modules, then Go to the course revision."]],
+                       "at the bottom of the modules, then Go to the course revision."],
+                  ...(map ? [] : [["rp-screen-warn", `${from} has other POs and PSOs than this programme, so each ` +
+                       "course's CO-PO-PSO Mapping is left for you to fill in."]])],
           escape: () => {} });
     const ok = btn(onCur ? "btn-ghost btn-lg" : "btn-gold btn-lg", onCur ? "Check the Curriculum" : "OK");
     ok.addEventListener("click", s.close);
@@ -152,10 +154,10 @@
   }
   const q = new URLSearchParams(location.search);
   if (q.has("replicated")) {
-    const from = q.get("replicated"), saved = q.get("saved"), n = q.get("n");
-    q.delete("replicated"); q.delete("saved"); q.delete("n");
+    const from = q.get("replicated"), saved = q.get("saved"), n = q.get("n"), map = q.get("map") !== "0";
+    q.delete("replicated"); q.delete("saved"); q.delete("n"); q.delete("map");
     history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
-    yay(from, saved, n);
+    yay(from, saved, n, map);
     return;
   }
   if (R.locked) return;
@@ -406,7 +408,7 @@
         if (window.__stageHold) window.__stageHold();
         const from = [...new Set(list.map(x => x.source))].join(", ");
         location.href = location.pathname + `?replicated=${encodeURIComponent(from)}&saved=${r.seconds || 0}` +
-          `&n=${(r.courses || list).length}` +
+          `&n=${(r.courses || list).length}` + (r.mapping === false ? "&map=0" : "") +
           (r.courses && r.courses[0] ? "#course-" + encodeURIComponent(r.courses[0]) : "");
         return;
       }

@@ -5,7 +5,7 @@ revision done in the Syllabus:
   keep or start over, with the seconds it saved;
 - Syllabus: the newly added courses, and the same course in other
   programmes, to replicate one or all (the course keeps its own Course
-  Information; its CO-PO mapping is its own to do);
+  Information; its CO-PO mapping comes along only when the POs and PSOs are the same);
 - each course's revision (more or less than 30%, each module's % of
   change) is done in the Syllabus; Course Revision is built from it and has
   no page of its own; the Syllabus is not submitted until every course's
@@ -151,6 +151,7 @@ def test_syllabus_lists_new_and_shared_courses_and_replicates_them(app, client):
     r = client.post(f"/department/api/programme/{B}/replicate/syllabus",
                     json={"courses": "all"}).get_json()
     assert r["ok"] and r["result"] == "copied" and r["courses"] == ["27COM1C01"] and r["seconds"] > 0
+    assert r["mapping"] is False                     # no POs written in either: the mapping is B's to fill
     courses = _part(_sub(app, year), B, "prog_syllabus")["data"]["courses"]
     acc = next(c for c in courses if c["course_code"] == "27COM1C01")
     # the content copied; its own Course Information; its CO-PO mapping its own to do
@@ -378,3 +379,54 @@ def test_the_curriculum_copy_walks_box_by_box_in_place():
     assert "Please check the Curriculum if you need to edit, add or delete some of the courses." in js
     for cls in (".rp-walker", ".rp-walkbar", ".rp-blank", ".rp-filled"):
         assert cls in css
+
+
+def _pos(app, year, code, pos, psos):
+    from app.db import get_db
+    with app.app_context():
+        get_db().submissions.update_one({"dept_code": "COM", "academic_year": year}, {"$set": {
+            f"programmes.{code}.prog_curriculum.data.profile": {
+                "programme_outcomes": [{"text": t} for t in pos],
+                "programme_specific_outcomes": [{"text": t} for t in psos]}}})
+
+
+def test_the_mapping_comes_along_when_the_pos_and_psos_are_the_same(app, client):
+    """After "Replicate the Curriculum" the POs and PSOs are the same: each course's CO-PO-PSO
+    Mapping means the same here, so it is copied; other POs, and it is left to fill."""
+    u, p, year = _setup(app, with_b_curriculum=True)
+    login(client, u, p)
+    same = (["Apply accounting knowledge", "Communicate  effectively"], ["Use accounting software"])
+    _pos(app, year, A, *same)
+    _pos(app, year, B, ["Apply accounting knowledge", "communicate effectively"], same[1])   # spacing, case
+    r = client.post(f"/department/api/programme/{B}/replicate/syllabus", json={"courses": "all"}).get_json()
+    assert r["result"] == "copied" and r["mapping"] is True
+    acc = next(c for c in _part(_sub(app, year), B, "prog_syllabus")["data"]["courses"]
+               if c["course_code"] == "27COM1C01")
+    assert acc["co_po"] == [{"PO1": "3"}] and acc["articulation"] == {"PO1": "3"}
+    # its revision and skill mapping are still this programme's to answer
+    assert "rev_band" not in acc and "skills_ack" not in acc
+    # B's POs differ: replicated again, the mapping is left to fill
+    _pos(app, year, B, ["Analyse business problems"], same[1])
+    r = client.post(f"/department/api/programme/{B}/replicate/syllabus",
+                    json={"courses": "all", "mode": "replace"}).get_json()
+    assert r["result"] == "copied" and r["mapping"] is False
+    acc = next(c for c in _part(_sub(app, year), B, "prog_syllabus")["data"]["courses"]
+               if c["course_code"] == "27COM1C01")
+    assert "co_po" not in acc and "articulation" not in acc
+
+
+def test_a_course_is_not_done_until_its_mapping_is_filled():
+    """The course's first step checks what Submit checks: the COs and their Bloom's levels, the
+    modules, the CO-PO-PSO Mapping and its Articulation — named, and a click away."""
+    import pathlib
+    root = pathlib.Path(__file__).parent.parent
+    js = (root / "app/static/js/stage.js").read_text()
+    assert "function contentLeft(r)" in js and "const contentDone = r => !contentLeft(r).length;" in js
+    assert 'left.push(MAP_NAME)' in js and 'left.push("Articulation")' in js and 'left.push("Bloom\'s levels")' in js
+    # the step says what is left and goes there
+    assert '"To do: " + cl.join(", ")' in js and "contentGo(cl)" in js and '" is-go"' in js
+    # revision answered, mapping not: "Almost done — one more thing", and on to the mapping
+    assert "function almostPopup(row)" in js and "Almost done — one more thing." in js
+    assert "Fill the ${left[0]} →" in js
+    rp = (root / "app/static/js/replicate.js").read_text()
+    assert 'r.mapping === false ? "&map=0"' in rp and "CO-PO-PSO Mapping is left for you to fill in." in rp

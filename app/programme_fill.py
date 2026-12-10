@@ -23,7 +23,7 @@ SECONDS_PER_BOX = 3
 # a course's own Course Information: its Curriculum row, never another programme's
 _COURSE_INFO = ("course_code", "course_title", "semester", "ltpe", "credits", "hours_per_week", "teaching_hours",
                 "ca_ese", "track", "year_latest")
-# its CO-PO-PSO mapping: the other programme's POs are not this one's
+# its CO-PO-PSO mapping: kept only when the two programmes have the same POs and PSOs
 _MAPPING = ("co_po", "articulation")
 # its revision: compared with its own previous version, and answered by this
 # programme (less or greater than 30%, each module's % of change)
@@ -178,12 +178,23 @@ def syllabus_matches(sub, dept, target):
     return {"new": new, "shared": shared}
 
 
-def _replicated_course(src_row, own):
+def same_outcomes(sub, source, target):
+    """The two programmes' Curricula have the same POs and PSOs, word for word
+    (as after "Replicate the Curriculum") — so a course's CO-PO-PSO Mapping
+    means the same in both."""
+    from .schema import programme_columns
+    cols = [programme_columns(_data(sub, c, "prog_curriculum").get("profile") or {}) for c in (source, target)]
+    norm = [[(n, " ".join(str(t or "").split()).lower()) for n, t in c] for c in cols]
+    # (none written: PO1 and PSO1 blank in both — nothing to be the same)
+    return any(t for _, t in norm[0]) and norm[0] == norm[1]
+
+
+def _replicated_course(src_row, own, keep_mapping=False):
     """A course from another programme, made this programme's: its own
-    Course Information, no CO-PO mapping (its POs are its own), its skill
-    mapping to extract and its revision to answer here."""
+    Course Information, its CO-PO-PSO Mapping only when the POs and PSOs are
+    the same, its skill mapping to extract and its revision to answer here."""
     row = copy.deepcopy(src_row)
-    for f in _MAPPING + _PREVIOUS:
+    for f in (() if keep_mapping else _MAPPING) + _PREVIOUS:
         row.pop(f, None)
     row.pop("skills_ack", None)            # checked and acknowledged here, after its extract
     for m in row.get("modules") or []:
@@ -217,6 +228,7 @@ def replicate_syllabus(dept, year, sub, target, picks, mode, programme, office=F
     rows = _own_courses(sub, target)
     order = [r["course_code"].upper() for r in rows]
     taken, seconds, skipped = [], 0, 0
+    same_pos = {}                              # source -> the same POs and PSOs as this programme
     for pick in picks or []:
         code = str((pick or {}).get("course_code") or "").strip().upper()
         source = (pick or {}).get("source")
@@ -232,7 +244,9 @@ def replicate_syllabus(dept, year, sub, target, picks, mode, programme, office=F
         src_row = same_course(src_rows, own["course_code"], own.get("course_title"))
         if not src_row:
             continue
-        new = _replicated_course(src_row, own)
+        if source not in same_pos:
+            same_pos[source] = same_outcomes(sub, source, target)
+        new = _replicated_course(src_row, own, keep_mapping=same_pos[source])
         rows[rows.index(own)] = new
         taken.append(own["course_code"])
         seconds += boxes({k: v for k, v in new.items() if k not in _COURSE_INFO}) * SECONDS_PER_BOX
@@ -247,5 +261,6 @@ def replicate_syllabus(dept, year, sub, target, picks, mode, programme, office=F
     save_draft(dept["dept_code"], year, key, data, target,
                status=status if office and status == "submitted" else "draft")
     n = len(taken)
-    return {"result": "copied", "seconds": seconds, "courses": taken,
+    # each course's CO-PO-PSO Mapping came too — or, other POs and PSOs, is to fill here
+    return {"result": "copied", "seconds": seconds, "courses": taken, "mapping": all(same_pos.values()),
             "detail": f"{n} course{'s' if n != 1 else ''} replicated"}

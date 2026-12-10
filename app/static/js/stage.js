@@ -4961,8 +4961,34 @@
     // previous version anywhere — "New course, nothing to revise"
     const revDone = r => !askable(r) || (!hasPrev(r) && r.rev_band === "new") ||
       (["major", "minor"].includes(r.rev_band) && (r.modules || []).filter(modWritten).every(m => pctOk(m.pct)));
-    const contentDone = r => !!(String(r.outcomes || "").trim() && (r.modules || []).length &&
-      (r.modules || []).every(m => m && String(m.title || "").trim() && String(m.revised || "").trim()));
+    // what a course's content still needs, as Submit checks it: its COs (each with its Bloom's level),
+    // its modules, and its CO-PO-PSO Mapping with the Articulation of each column mapped
+    const MAP_NAME = (() => {
+      const cols = (CTX.outcome_cols || []).map(([c]) => c);
+      return cols.length && !cols.some(c => c.startsWith("PSO")) ? "CO-PO Mapping" : "CO-PO-PSO Mapping";
+    })();
+    const strong = v => ["1", "2", "3"].includes(String(v ?? "").trim());
+    function contentLeft(r) {
+      const left = [];
+      const cos = Array.isArray(r.co_table) ? r.co_table.filter(c => c && String(c.text || "").trim()) : [];
+      if (!String(r.outcomes || "").trim() && !cos.length) left.push("COs");
+      else if (!Array.isArray(r.co_table) ||
+               cos.some(c => !["1", "2", "3", "4", "5", "6"].includes(String(c.bloom || "")))) left.push("Bloom's levels");
+      const mods = r.modules || [];
+      if (!mods.length || !mods.every(m => m && String(m.title || "").trim() && String(m.revised || "").trim()))
+        left.push("modules");
+      const cols = (CTX.outcome_cols || []).map(([c]) => c);
+      if (cos.length && cols.length) {
+        const rows = (Array.isArray(r.co_po) ? r.co_po : []).slice(0, cos.length).map(m => m && typeof m === "object" ? m : {});
+        if (!rows.some(m => cols.some(c => strong(m[c])))) left.push(MAP_NAME);
+        else {
+          const art = r.articulation && typeof r.articulation === "object" ? r.articulation : {};
+          if (cols.some(c => rows.some(m => strong(m[c])) && !String(art[c] ?? "").trim())) left.push("Articulation");
+        }
+      }
+      return left;
+    }
+    const contentDone = r => !contentLeft(r).length;
     // the skill mapping extracted, checked and acknowledged by the department
     const skillAcked = r => skillMapped(r) && !!r.skills_ack;
     const skillDone = r => !CTX.skills || (REV ? skillAcked(r) : skillMapped(r));
@@ -6332,14 +6358,24 @@
       box.setAttribute("aria-label", "This course, step by step");
       const paint = () => {
         box.textContent = "";
-        const steps = [["Course content", contentDone(row), "Modules (add or remove), COs, books"]];
+        const cl = contentLeft(row);
+        const steps = [["Course content", !cl.length, cl.length ? "To do: " + cl.join(", ")
+          : `COs, ${MAP_NAME}, modules, books`, cl.length ? contentGo(cl) : null]];
         if (CTX.skills) steps.push(["Skill mapping", skillDone(row), skillDone(row) ? "Acknowledged — view or extract again under the modules"
           : skillMapped(row) ? "Extracted — view it, edit it and acknowledge it" : "Extract it under the modules, view it and acknowledge it"]);
         steps.push(["Revision", revDone(row), !askable(row) ? "Not revised in this BoS"
           : row.rev_band ? (REVISION_WORDS[row.rev_band] || "") : "Less or greater than 30% changed?"]);
         let current = steps.findIndex(x => !x[1]);
-        steps.forEach(([t, ok, hint], k) => {
-          const li = el("li", "rv-step" + (ok ? " is-done" : k === current ? " is-now" : ""));
+        steps.forEach(([t, ok, hint, go], k) => {
+          const li = el("li", "rv-step" + (ok ? " is-done" : k === current ? " is-now" : "") + (go ? " is-go" : ""));
+          if (go) {
+            // a click takes you to what is left
+            li.tabIndex = 0;
+            li.setAttribute("role", "button");
+            li.title = "Go to it";
+            li.addEventListener("click", go);
+            li.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+          }
           li.appendChild(el("span", "rv-step-n", ok ? "✓" : String(k + 1)));
           const w = el("span", "rv-step-w");
           w.appendChild(el("strong", null, t));
@@ -6617,12 +6653,64 @@
     /* A course finished (content, skill mapping, revision): every course of
        the Syllabus, done or not, and on to the next one. */
     const shownDone = new WeakSet();
+    const shownAlmost = new WeakSet();
     function doneCheck(row) {
+      if (!CTX.readonly && REV && !courseDone(row) && skillDone(row) && revDone(row) && !shownAlmost.has(row)) {
+        // the skill mapping and the revision answered — the content still lacks something
+        shownAlmost.add(row);
+        setTimeout(() => { if (!courseDone(row) && !document.querySelector(".pf-shade, .rp-screen")) almostPopup(row); }, 450);
+        return;
+      }
       if (CTX.readonly || !REV || !courseDone(row) || shownDone.has(row)) return;
       shownDone.add(row);
       setTimeout(() => {
         if (courseDone(row) && !document.querySelector(".pf-shade, .rp-screen")) coursesPopup(row);
       }, 450);
+    }
+    // where what is left of a course's content is: the CO-PO-PSO Mapping first
+    function contentGo(left) {
+      const sel = left.includes(MAP_NAME) || left.includes("Articulation") ? "table.sh-map"
+        : left.includes("COs") || left.includes("Bloom's levels") ? "table.sh-cot" : "table.sh-syl";
+      return () => {
+        const t = document.querySelector(".sheet-wrap " + sel) || document.querySelector(sel);
+        if (!t) return;
+        t.scrollIntoView({ behavior: "smooth", block: "center" });
+        t.classList.remove("rv-flash"); void t.offsetWidth; t.classList.add("rv-flash");
+        const first = left.includes("Articulation") ? t.querySelector(".sh-map-in") : t.querySelector("select, input, textarea");
+        if (first) setTimeout(() => first.focus({ preventScroll: true }), 400);
+      };
+    }
+    function almostPopup(row) {
+      const left = contentLeft(row);
+      const shade = el("div", "pf-shade rv-shade");
+      const win = el("div", "pf-win rv-ask-win rv-almost-win");
+      win.setAttribute("role", "dialog");
+      win.setAttribute("aria-modal", "true");
+      win.setAttribute("aria-label", "One more thing in this course");
+      win.appendChild(el("p", "rv-ask-kicker", `${row.course_code || ""} ${row.course_title || ""}`.trim()));
+      win.appendChild(el("h3", "rv-ask-q", "Almost done — one more thing."));
+      win.appendChild(el("p", "rv-ask-prev", "Skill mapping acknowledged ✓ and revision answered ✓. Still to fill in this course: "
+        + left.join(", ") + "."));
+      const acts = el("div", "rv-acts rv-acts-c");
+      const go = el("button", "btn btn-gold btn-lg", `Fill the ${left[0]} →`);
+      go.type = "button";
+      go.addEventListener("click", () => { shut(); contentGo(left)(); });
+      const later = el("button", "btn btn-ghost btn-lg", "Later");
+      later.type = "button";
+      later.addEventListener("click", () => shut());
+      acts.appendChild(go); acts.appendChild(later);
+      win.appendChild(acts);
+      shade.appendChild(win);
+      document.body.appendChild(shade);
+      requestAnimationFrame(() => shade.classList.add("is-in"));
+      setTimeout(() => go.focus(), 120);
+      function shut() {
+        shade.classList.remove("is-in");
+        setTimeout(() => shade.remove(), 250);
+        document.removeEventListener("keydown", esc);
+      }
+      const esc = e => { if (e.key === "Escape") shut(); };
+      document.addEventListener("keydown", esc);
     }
     function coursesPopup(row) {
       const all = realCourses(), done = all.filter(courseDone).length;
@@ -6647,7 +6735,7 @@
         b.appendChild(el("span", "rp-code", r.course_code || ""));
         b.appendChild(el("span", "rp-name", r.course_title || ""));
         const left = [];
-        if (!contentDone(r)) left.push("content");
+        if (!contentDone(r)) left.push(...contentLeft(r));
         if (!skillDone(r)) left.push(skillLeft(r));
         if (!revDone(r)) left.push("revision");
         b.appendChild(el("span", "rv-cstate", ok ? "Done" : k === j ? "Next" : "To do: " + left.join(", ")));
@@ -6696,7 +6784,7 @@
         const ok = courseDone(row);
         const all = realCourses(), done = all.filter(courseDone).length;
         const left = [];
-        if (!contentDone(row)) left.push("course content");
+        if (!contentDone(row)) left.push(...contentLeft(row));
         if (!skillDone(row)) left.push(skillLeft(row));
         if (!revDone(row)) left.push("revision");
         bar.className = "rv-next" + (ok ? " is-done" : "");

@@ -403,6 +403,15 @@ def unpack_voice(src):
 # recording one section
 # ---------------------------------------------------------------------------
 
+def settle(page, quiet=8000):
+    """The page is ready: its network quiet, or — a page that streams a film (the sign-in and intro
+    pages), whose network is never quiet — at least loaded."""
+    try:
+        page.wait_for_load_state("networkidle", timeout=quiet)
+    except Exception:
+        page.wait_for_load_state("load")
+
+
 class Rec:
     """One section's recording: what is said when, the pictures for the manual."""
 
@@ -438,13 +447,13 @@ class Rec:
 
     def goto(self, path):
         self.page.goto(B + path)
-        self.page.wait_for_load_state("networkidle")
+        settle(self.page)
         self.wait(0.6)
         self._restore()
 
     def landed(self):
         """After a click that opens another page."""
-        self.page.wait_for_load_state("networkidle")
+        settle(self.page)
         self.wait(0.7)
         self._restore()
 
@@ -991,7 +1000,7 @@ def sign_in(page, user, pw):
     page.fill("input[name=username]", user)
     page.fill("input[name=password]", pw)
     page.press("input[name=password]", "Enter")
-    page.wait_for_load_state("networkidle")
+    settle(page)
 
 
 def enter(browser, login, who="Dr. Asha Rao", email="asha.rao@jainuniversity.ac.in"):
@@ -1244,8 +1253,9 @@ MANUAL = [
                "has been filled” and the time you have saved.",
                "Press “Check the Curriculum” to check it and change what differs, or “Go to the Syllabus →”.",
                "In the Syllabus, the courses also taught in other programmes are listed: “Replicate” one, or "
-               "“Replicate all”. Each course's information stays this programme's own; its CO-PO mapping, skill "
-               "mapping and revision are done here, course by course.",
+               "“Replicate all”. Each course's information stays this programme's own; its skill mapping and revision "
+               "are done here, course by course. Its CO-PO-PSO Mapping comes along when the two programmes have "
+               "the same POs and PSOs (as after replicating the Curriculum); otherwise it is filled here.",
                "Then check each course in turn (Sections 7 and 8)."],
      "tips": ["Only what is copied changes: a course you have already written stays, unless you choose to replace it.",
               "The test login has a test programme (TDEMOBCA) with every part filled, to replicate from. “Fill it "
@@ -1293,6 +1303,9 @@ MANUAL = [
                "“View / edit skill mapping”, “Extract again” and “Change the course revision” stay under the "
                "modules, to change them later."],
      "tips": ["Extracting again, or changing a module's text, asks for the skill mapping to be acknowledged again.",
+              "A course is done when its content is complete too — the COs with their Bloom's levels, the modules "
+              "and the CO-PO-PSO Mapping with its Articulation. The first step names what is left; click it to go "
+              "there. If the revision is answered first, “Almost done — one more thing” takes you to it.",
               "The Course revision box under each course shows the average change; it warns when the % typed does "
               "not match the answer (less or greater than 30%)."],
      "shots": [("revision_extract", "Extract skill mapping"), ("revision_review", "Check the skill mapping"),
@@ -1415,7 +1428,7 @@ def manual(chapters):
         browser = launch(p)
         pg = browser.new_page()
         pg.goto(page_html.as_uri())
-        pg.wait_for_load_state("networkidle")
+        settle(pg)
         pg.pdf(path=str(OUT / "manual.pdf"), format="A4", print_background=True, display_header_footer=True,
                header_template="<span></span>",
                footer_template='<div style="font-size:8px;color:#6b7280;width:100%;padding:0 16mm;display:flex;'
