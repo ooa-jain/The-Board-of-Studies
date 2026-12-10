@@ -290,4 +290,6 @@ def test_the_highlight_animation_is_there():
     js = (root / "app/static/js/stage.js").read_text(encoding="utf-8")
     css = (root / "app/static/css/app.css").read_text(encoding="utf-8")
     assert "sk-anim" in js and "@keyframes sk-sweep" in css
-    assert ".sk-anim" in css.split("prefers-reduced-motion")[-1] or "sk-anim" in css[css.rfind("prefers-reduced-motion"):]
+    # off for reduced motion: some reduced-motion rule names the sweep
+    blocks = css.split("prefers-reduced-motion: reduce")[1:]
+    assert any(".sk-hl.sk-anim" in b.split("\n}")[0] for b in blocks)
