@@ -1414,13 +1414,15 @@ def adopt_revision(submission, programme_code, syllabus) -> dict:
     for r in syllabus.get("courses") or []:
         if not isinstance(r, dict):
             continue
-        mods = [m for m in r.get("modules") or [] if isinstance(m, dict)]
+        mods = [m for m in r.get("modules") or [] if isinstance(m, dict)
+                and str(m.get("revised") or m.get("title") or "").strip()]
         was = before.get(str(r.get("course_code") or "").strip().upper())
         if was and not any(m.get("pct") not in (None, "") for m in mods):
             for m, w in zip(mods, [w for w in was.get("modules") or [] if isinstance(w, dict)]):
                 if w.get("pct") not in (None, ""):
                     m["pct"] = w["pct"]
-                if w.get("previous") and not m.get("previous"):
+                # previous text only beside a module's content (alone, it is refused)
+                if w.get("previous") and not m.get("previous") and str(m.get("revised") or "").strip():
                     m["previous"] = w["previous"]
             for k in ("year_previous", "prev_code", "prev_title"):
                 if was.get(k) and not r.get(k):

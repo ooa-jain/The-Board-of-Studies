@@ -4971,7 +4971,8 @@
       if (!r.year_latest && CTX.revision_year) r.year_latest = String(CTX.revision_year);
       if (!p) return;
       (r.modules || []).forEach((m, k) => {
-        if (m && !String(m.previous || "").trim() && p.modules[k]) m.previous = p.modules[k];
+        // only beside a module's content: previous text alone is refused on submit
+        if (m && String(m.revised || "").trim() && !String(m.previous || "").trim() && p.modules[k]) m.previous = p.modules[k];
       });
       if (!r.year_previous && p.year) r.year_previous = p.year;
       if (!r.prev_code && p.code) r.prev_code = p.code;

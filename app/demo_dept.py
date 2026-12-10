@@ -688,10 +688,11 @@ def with_revision(syllabus, sub, code):
         major = c.get("rev_band") == "major" if c.get("rev_band") else i % 3 == 0
         c["rev_band"] = "major" if major else "minor"
         for k, m in enumerate(c.get("modules") or []):
-            if not isinstance(m, dict):
+            # a blank module row stays blank
+            if not isinstance(m, dict) or not str(m.get("revised") or m.get("title") or "").strip():
                 continue
             pm = p.get("modules") or []
-            if k < len(pm) and not m.get("previous"):
+            if k < len(pm) and not m.get("previous") and str(m.get("revised") or "").strip():
                 m["previous"] = pm[k]
             if m.get("pct") in (None, ""):
                 m["pct"] = (35 + 5 * (k % 4)) if major else (10 + 4 * (k % 4))
