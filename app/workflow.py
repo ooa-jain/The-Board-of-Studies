@@ -1359,16 +1359,20 @@ def not_revised_codes(submission, programme_code) -> set:
     return out
 
 
-REVISION_BANDS = {"major": "Changed more than 30%", "minor": "Changed less than 30%"}
+REVISION_BANDS = {"major": "Changed more than 30%", "minor": "Changed less than 30%",
+                  "new": "New course — nothing to revise"}
 
 
 def course_revisable(row, prev, not_revised) -> bool:
-    """A course whose revision is asked in the Syllabus: it has an earlier
-    version (or previous text typed in), and the structure does not say
-    "Revision: No"."""
+    """A course revised in the Syllabus: it has an earlier version (or
+    previous text typed in), or the department answered less / greater than
+    30% for it — and the structure does not say "Revision: No". A course with
+    no previous version answered "New course" is not revised."""
     code = str(row.get("course_code") or "").strip().upper()
     if code in not_revised:
         return False
+    if row.get("rev_band") in ("major", "minor"):
+        return True
     return bool(prev.get(code)) or any(str((m or {}).get("previous") or "").strip()
                                        for m in row.get("modules") or [] if isinstance(m, dict))
 
@@ -1466,7 +1470,7 @@ def revision_gaps(submission, programme_code, syllabus) -> list:
         if not course_revisable(r, prev, skip):
             continue
         name = f"{r['course_code']} {r.get('course_title') or ''}".strip()
-        if r.get("rev_band") not in REVISION_BANDS:
+        if r.get("rev_band") not in ("major", "minor"):
             out.append(f"{name}: say whether the course changed more or less than 30% (Revision).")
             continue
         missing = [str(k + 1) for k, m in enumerate(r.get("modules") or [])

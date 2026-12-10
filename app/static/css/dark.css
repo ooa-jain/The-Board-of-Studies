@@ -6446,6 +6446,45 @@ html[data-theme="dark"] .rv-done-tick {
   background: #22c08a;
   color: #ffffff;
 }
+html[data-theme="dark"] .rv-ask-picks .rv-band[data-band="new"] strong {
+  color: #82e3c0;
+}
+html[data-theme="dark"] .rv-clist {
+  border: 1px solid #273349;
+}
+html[data-theme="dark"] .rv-citem {
+  border: 0;
+  border-bottom: 1px solid #232f41;
+  background: #121519;
+  color: #b5c0d6;
+}
+html[data-theme="dark"] .rv-clist li:last-child .rv-citem {
+  border-bottom: 0;
+}
+html[data-theme="dark"] .rv-citem:hover {
+  background: #0d1827;
+}
+html[data-theme="dark"] .rv-citem.is-done {
+  background: #0e2a1c;
+}
+html[data-theme="dark"] .rv-citem.is-next {
+  background: #0e182a;
+  box-shadow: inset 3px 0 0 #2d63c8;
+}
+html[data-theme="dark"] .rv-cdot {
+  background: #0f182d;
+  color: #acc2ec;
+}
+html[data-theme="dark"] .rv-citem.is-done .rv-cdot {
+  background: #22c08a;
+  color: #ffffff;
+}
+html[data-theme="dark"] .rv-cstate {
+  color: #a1abbe;
+}
+html[data-theme="dark"] .rv-citem.is-next .rv-cstate {
+  color: #acc2ec;
+}
 html[data-theme="dark"] .rv-ask-picks .rv-band[data-band="major"] strong {
   color: #f4ae71;
 }

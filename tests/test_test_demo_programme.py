@@ -34,7 +34,9 @@ def test_the_demo_programme_has_every_part(app, client):
     # each course's revision answered in the Syllabus, and Course Revision built from it
     rev = parts["prog_revision"]["data"]["courses"]
     assert rev and all(r["rev_band"] in ("major", "minor") and r["avg_change"] is not None for r in rev)
-    revised = [c for c in courses if c.get("rev_band")]
+    revised = [c for c in courses if c.get("rev_band") in ("major", "minor")]
+    # a course with no previous version anywhere is answered "New course"
+    assert all(c.get("rev_band") in ("major", "minor", "new") for c in courses)
     assert revised and all(m.get("pct") is not None and m.get("previous") for c in revised for m in c["modules"])
     batch = [k for k in parts if k.startswith("prog_syllabus_b")]
     assert batch, "each earlier batch filled"

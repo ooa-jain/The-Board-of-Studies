@@ -682,7 +682,12 @@ def with_revision(syllabus, sub, code):
     prev = previous_courses(sub, code)
     skip = not_revised_codes(sub, code)
     for i, c in enumerate(syllabus.get("courses") or []):
-        if not isinstance(c, dict) or not course_revisable(c, prev, skip):
+        if not isinstance(c, dict):
+            continue
+        if not course_revisable(c, prev, skip):
+            # no previous version anywhere: answered "New course"
+            if str(c.get("course_code") or "").strip().upper() not in skip and not c.get("rev_band"):
+                c["rev_band"] = "new"
             continue
         p = prev.get(str(c.get("course_code") or "").strip().upper()) or {}
         major = c.get("rev_band") == "major" if c.get("rev_band") else i % 3 == 0

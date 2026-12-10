@@ -224,6 +224,24 @@ def test_a_course_with_no_earlier_batch_here_takes_its_version_in_another_progra
     assert "26COM1C02" not in prev
 
 
+def test_a_new_course_is_asked_its_revision_too():
+    """No previous version anywhere: the course is still asked — "New
+    course" (nothing to revise), or less / greater than 30% with its
+    previous version typed by hand, which is then revised like the rest."""
+    import pathlib
+    from app.workflow import course_revisable, revision_gaps
+    row = {"course_code": "X1", "modules": [{"title": "M", "revised": "Text"}]}
+    assert not course_revisable(row, {}, set())
+    assert not course_revisable({**row, "rev_band": "new"}, {}, set())
+    assert course_revisable({**row, "rev_band": "minor"}, {}, set())
+    assert not course_revisable({**row, "rev_band": "minor"}, {}, {"X1"})
+    stage = (pathlib.Path(__file__).parent.parent / "app/static/js/stage.js").read_text()
+    assert '"New course", "No previous version — nothing to revise: on to the next course"' in stage
+    assert "const askable = r => REV && !NOT_REV.has(codeOf(r));" in stage
+    # a course done: every course, and on to the next one
+    assert "This course is done." in stage and "Stay on this course" in stage and "function coursesPopup" in stage
+
+
 def test_course_revision_is_no_longer_a_step():
     from app.schema import STAGE_BY_KEY
     from app.workflow import parts_for
