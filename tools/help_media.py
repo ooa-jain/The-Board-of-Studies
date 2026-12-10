@@ -203,7 +203,8 @@ SAY = {
     "more.versions": "Version History shows every saved version, who made it and when. A version can be restored "
                      "as a draft, as long as that part is not yet submitted.",
     "more.password": "Change Password sets a new password for your department's login.",
-    "more.query": "Query lists the sections of this video. Choose one, and the video opens there.",
+    "more.query": "Query: report a query to the Office, and a ticket is raised — or go through this video.",
+    "more.sections": "Go through the video lists its sections. Choose one, and the video opens there.",
     "more.bug": "Report a bug sends the Office what went wrong and where, with a screenshot. You get a ticket "
                 "number.",
     "more.help": "And Help brings you back to this video and to the user manual. Thank you.",
@@ -941,8 +942,11 @@ def sec_more(r):
     r.click("#query-btn", scroll=False)
     r.wait(1.0)
     r.js(UNMODAL)
-    r.point(".qd-sections", "more.query", scroll=False)
+    r.point(".qd-choices", "more.query", scroll=False)
     r.shot("more_query", ".query-dialog")
+    r.click(r.page.locator(".qd-choice", has_text="Go through the video"), scroll=False)
+    r.page.locator(".qd-sections").wait_for(state="visible", timeout=8000)
+    r.point(".qd-sections", "more.sections", scroll=False)
     r.click(".qd-close", scroll=False)
     r.click("#bug-btn", scroll=False)
     r.wait(0.8)
@@ -1347,7 +1351,9 @@ MANUAL = [
                "draft while that part is not yet submitted.",
                "Change Password sets a new password for your department's login.",
                "Help opens the walkthrough video, section by section, and this manual.",
-               "Query lists the video's sections; choose one and the video opens there.",
+               "Query: “Report a query” asks the Office (choose the stage, write the question, attach a screenshot "
+               "if you like — a ticket is raised); “Go through the video” lists the video's sections — choose one "
+               "and the video opens there.",
                "Report a bug: give it a name, say where it is and what went wrong, and add a screenshot (required). "
                "Your e-mail is filled in from your sign-in, and you get a ticket number (B-0001 …)."],
      "tips": [],
@@ -1444,6 +1450,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--voice", action="store_true", help="speak the captions (edge-tts)")
     ap.add_argument("--only", type=int, nargs="*", help="record these sections only (no video or manual made)")
+    ap.add_argument("--redo", type=int, nargs="+", metavar="N",
+                    help="record these sections again, then make the video and manual with the other sections "
+                         "of the last full run (kept in its work folder)")
     ap.add_argument("--voice-clips", action="store_true",
                     help="only make the spoken lines, zipped to app/static/help/voice-clips.zip")
     ap.add_argument("--use-clips", metavar="ZIP", help="take the spoken lines from a --voice-clips zip")
@@ -1454,7 +1463,17 @@ def main():
         return
     if not shutil.which("ffmpeg"):
         raise SystemExit("ffmpeg is needed")
-    if args.only is None:                            # a fresh start, but the voice is kept
+    keep = []
+    if args.redo:
+        # the last full run's other sections, still in the work folder
+        try:
+            keep = [r for r in json.loads((WORK / "recs.json").read_text()) if r["n"] not in args.redo]
+        except (OSError, ValueError, KeyError):
+            raise SystemExit("no full run to redo sections of — run it whole first")
+        if any(not Path(r["video"]).exists() for r in keep):
+            raise SystemExit("the last full run's videos are gone — run it whole first")
+        args.only = args.redo
+    elif args.only is None:                          # a fresh start, but the voice is kept
         for old in WORK.glob("*") if WORK.exists() else []:
             if old.name != "voice":
                 shutil.rmtree(old, ignore_errors=True) if old.is_dir() else old.unlink()
@@ -1469,8 +1488,10 @@ def main():
         recs = record(only=set(args.only or []) or None, voice=args.voice)
     finally:
         os.killpg(os.getpgid(srv.pid), signal.SIGTERM)
+    if keep:
+        recs = sorted(keep + recs, key=lambda r: r["n"])
     (WORK / "recs.json").write_text(json.dumps(recs, indent=1, default=str))
-    if args.only:
+    if args.only and not keep:
         print("recorded:", [r["video"] for r in recs])
         return
     chapters = assemble(recs, voice=args.voice)

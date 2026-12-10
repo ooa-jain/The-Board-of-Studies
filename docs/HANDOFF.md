@@ -171,7 +171,8 @@ answers from keywords, with no key) and builds `app/static/help/`
 Sections 1–5 and 9–12 use the demo department (`/admin/demo-department`,
 `/department/demo/fill-all`); 6–8 (Replicate, Syllabus, Skill mapping and
 course revision) use the test login: BCACOM replicated from its test
-programme TDEMOBCA. `--only 8` records one section to try a change.
+programme TDEMOBCA. `--only 8` records one section to try a change; `--redo 12` records it again and
+remakes the video and manual with the other sections of the last full run (same `HELP_WORK` folder).
 Needs Playwright + Chromium and ffmpeg (a developer machine, not the server).
 
 The voice uses edge-tts (`pip install edge-tts`; it reaches
