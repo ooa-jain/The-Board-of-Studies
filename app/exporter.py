@@ -301,7 +301,7 @@ def average_change(modules):
     return round(sum(v) / len(v), 2) if v else None
 
 
-def revision_summary(courses, threshold=20):
+def revision_summary(courses, threshold=30):
     """(A)–(D), as the Course Revision form shows them."""
     rows = [c for c in courses if c.get("course_code")]
     avgs = [_num(c.get("avg_change")) if _num(c.get("avg_change")) is not None
@@ -461,7 +461,7 @@ def _revision_sheet(wb, rep):
         s = revision_summary(courses)
         r += 1
         for k, label, v in (("(A)", "Total number of courses", s["A"]),
-                            ("(B)", "Number of courses with syllabus revision above 20%", s["B"]),
+                            ("(B)", "Number of courses with syllabus revision above 30%", s["B"]),
                             ("(C)", "Percentage of courses revised — (B / A) × 100", s["C"]),
                             ("(D)", "Average percentage of syllabus revised, across all courses",
                              "—" if s["D"] is None else f"{s['D']:g}%")):
@@ -561,7 +561,7 @@ def _word_programmes(doc, rep):
             s = revision_summary(courses)
             _word_table(doc, ("", "Summary", "Value"), [
                 ("(A)", "Total number of courses", s["A"]),
-                ("(B)", "Number of courses with syllabus revision above 20%", s["B"]),
+                ("(B)", "Number of courses with syllabus revision above 30%", s["B"]),
                 ("(C)", "Percentage of courses revised — (B / A) × 100", s["C"]),
                 ("(D)", "Average percentage of syllabus revised", "—" if s["D"] is None else f"{s['D']:g}%")])
             doc.add_paragraph()

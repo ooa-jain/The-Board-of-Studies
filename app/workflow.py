@@ -533,6 +533,9 @@ def save_draft(dept_code, academic_year, stage_key, data, programme_code=None, s
     """Save without validating — used by autosave."""
     db = get_db()
     moved = {}
+    if programme_code and stage_key == "prog_syllabus":
+        data = adopt_revision(db.submissions.find_one({"dept_code": dept_code, "academic_year": academic_year}),
+                              programme_code, data)
     if programme_code:
         path = f"programmes.{programme_code}.{stage_key}"
         if stage_key == "prog_curriculum":
@@ -551,6 +554,8 @@ def save_draft(dept_code, academic_year, stage_key, data, programme_code=None, s
          "$min": {f"{path}.started_at": now()}},
         upsert=True,
     )
+    if programme_code and stage_key == "prog_syllabus":
+        _sync_revision(db, dept_code, academic_year, programme_code, data, status)
     _mark_in_progress(db, dept_code, academic_year)
 
 
@@ -625,10 +630,21 @@ def _flow_for(submission, stage_key, programme):
     return is_flow(dept) and not is_pg(programme.get("degree_level"))
 
 
+def _with_revision(submission, stage_key, data, programme, issues, summary):
+    """A syllabus: each course's revision (done in the Syllabus) checked too."""
+    code = (programme or {}).get("programme_code")
+    if not code or stage_key != "prog_syllabus":
+        return issues, summary
+    adopt_revision(submission, code, data)
+    gaps = revision_gaps(submission, code, data)
+    issues = list(issues) + [{"level": "error", "section": "courses", "message": m} for m in gaps]
+    return issues, {**summary, "errors": summary.get("errors", 0) + len(gaps)}
+
+
 def validate_only(submission, stage_key, data, programme=None):
     data = apply_defaults(stage_key, data, programme, _flow_for(submission, stage_key, programme))
     issues, summary = validate_stage(stage_key, data, _ctx_for(submission, stage_key, programme))
-    return issues, summary
+    return _with_revision(submission, stage_key, data, programme, issues, summary)
 
 
 def submit_stage(dept_code, academic_year, stage_key, data, programme=None, actor=""):
@@ -638,6 +654,7 @@ def submit_stage(dept_code, academic_year, stage_key, data, programme=None, acto
     data = apply_defaults(stage_key, data, programme, _flow_for(submission, stage_key, programme))
     issues, summary = validate_stage(stage_key, data, _ctx_for(submission, stage_key, programme))
 
+    issues, summary = _with_revision(submission, stage_key, data, programme, issues, summary)
     programme_code = (programme or {}).get("programme_code")
     path = (f"programmes.{programme_code}.{stage_key}" if programme_code
             else f"stages.{stage_key}")
@@ -659,6 +676,8 @@ def submit_stage(dept_code, academic_year, stage_key, data, programme=None, acto
     db.submissions.update_one({"dept_code": dept_code, "academic_year": academic_year},
                               {"$set": update, "$unset": {f"{path}.returned_note": ""},
                                "$min": {f"{path}.started_at": now()}})
+    if programme_code and stage_key == "prog_syllabus":
+        _sync_revision(db, dept_code, academic_year, programme_code, data, status)
     _mark_in_progress(db, dept_code, academic_year)
 
     if status == "submitted":
@@ -1284,6 +1303,176 @@ def revision_fill_source(submission, programme_code):
             row["prev_title"] = prev.get("course_title", "")
         out.append(row)
     return out
+
+
+def previous_courses(submission, programme_code) -> dict:
+    """Each course's previous version, for its revision in the Syllabus:
+    the same course (same_course) in the latest earlier batch that has it.
+    {COURSE CODE: {year, code, title, modules: ["Title (N Hrs) — content", …]}},
+    keyed by the current syllabus's (or curriculum's) course codes. A course
+    with no earlier version is a new course: nothing to revise."""
+    progs = (submission.get("programmes") or {}).get(programme_code, {})
+    cur = [c for c in ((progs.get("prog_syllabus") or {}).get("data") or {}).get("courses") or []
+           if isinstance(c, dict) and str(c.get("course_code") or "").strip()]
+    cur += course_fill_source(submission, programme_code)
+    older = []
+    for b in reversed(batches()["existing"]):
+        bd = (progs.get(b["key"]) or {}).get("data") or {}
+        rows = bd.get("courses") or bd.get("batch_courses") or []
+        older.append((b["label"][:4], [c for c in rows if isinstance(c, dict)]))
+    out = {}
+    for c in cur:
+        code = str(c["course_code"]).strip().upper()
+        if code in out:
+            continue
+        for y, courses in older:
+            prev = same_course(courses, code, c.get("course_title", ""))
+            if prev:
+                out[code] = {"year": y, "code": prev.get("course_code", ""), "title": prev.get("course_title", ""),
+                             "modules": [_module_text(m) for m in prev.get("modules") or []]}
+                break
+    return out
+
+
+def not_revised_codes(submission, programme_code) -> set:
+    """The courses the programme structure marks "Revision: No"."""
+    progs = (submission.get("programmes") or {}).get(programme_code, {})
+    out = set()
+    for r in ((progs.get("prog_curriculum") or {}).get("data") or {}).get("semester_structure") or []:
+        if isinstance(r, dict) and r.get("revision") == "No":
+            out |= {x.strip().upper() for x in str(r.get("course_code") or "").split("/") if x.strip()}
+    return out
+
+
+REVISION_BANDS = {"major": "Changed more than 30%", "minor": "Changed less than 30%"}
+
+
+def course_revisable(row, prev, not_revised) -> bool:
+    """A course whose revision is asked in the Syllabus: it has an earlier
+    version (or previous text typed in), and the structure does not say
+    "Revision: No"."""
+    code = str(row.get("course_code") or "").strip().upper()
+    if code in not_revised:
+        return False
+    return bool(prev.get(code)) or any(str((m or {}).get("previous") or "").strip()
+                                       for m in row.get("modules") or [] if isinstance(m, dict))
+
+
+def revision_from_syllabus(submission, programme_code, syllabus) -> dict:
+    """Course Revision, built from the Syllabus: for each course revised
+    there, its modules previous vs revised with each module's % of change,
+    the course average, and the years — as the Course Revision document and
+    the Office's figures read it."""
+    from .schema import batch_start
+    prev = previous_courses(submission, programme_code)
+    skip = not_revised_codes(submission, programme_code)
+    year_now = revision_year(submission) or str(batch_start(batches()["current"]) or "")
+    courses = []
+    for r in (syllabus or {}).get("courses") or []:
+        if not isinstance(r, dict) or not str(r.get("course_code") or "").strip():
+            continue
+        if not course_revisable(r, prev, skip):
+            continue
+        p = prev.get(str(r["course_code"]).strip().upper()) or {}
+        mods = []
+        for k, m in enumerate(r.get("modules") or []):
+            if not isinstance(m, dict):
+                continue
+            pm = p.get("modules") or []
+            before = str(m.get("previous") or "").strip() or (pm[k] if k < len(pm) else "")
+            pct = m.get("pct")
+            mods.append({"previous": before, "revised": _module_text(m),
+                         "pct": pct if pct not in (None, "") else None, "pct_manual": pct not in (None, "")})
+        filled = [x for x in mods if x["revised"] and x["pct"] is not None]
+        try:
+            avg = round(sum(float(x["pct"]) for x in filled) / len(filled), 2) if filled else None
+        except (TypeError, ValueError):
+            avg = None
+        row = {"course_code": r["course_code"], "course_title": r.get("course_title", ""),
+               "semester": r.get("semester", ""), "year_latest": str(r.get("year_latest") or year_now),
+               "year_previous": str(r.get("year_previous") or p.get("year") or ""),
+               "prev_code": r.get("prev_code") or p.get("code", ""),
+               "prev_title": r.get("prev_title") or p.get("title", ""),
+               "rev_band": r.get("rev_band") or "", "modules": mods, "avg_change": avg}
+        if r.get("track"):
+            row["track"] = r["track"]
+        courses.append(row)
+    return {"courses": courses}
+
+
+def adopt_revision(submission, programme_code, syllabus) -> dict:
+    """A syllabus with each course's revision answers kept: what was typed
+    before on the Course Revision page (each module's % of change and its
+    previous text) brought into the Syllabus rows where they have none, and
+    a course with every module's % typed but no band given the band its
+    average says (above 30% is "more than 30%")."""
+    if not isinstance(syllabus, dict):
+        return syllabus
+    old = (((submission or {}).get("programmes") or {}).get(programme_code) or {}).get("prog_revision") or {}
+    before = {str(r.get("course_code") or "").strip().upper(): r
+              for r in ((old.get("data") or {}).get("courses") or []) if isinstance(r, dict)}
+    for r in syllabus.get("courses") or []:
+        if not isinstance(r, dict):
+            continue
+        mods = [m for m in r.get("modules") or [] if isinstance(m, dict)]
+        was = before.get(str(r.get("course_code") or "").strip().upper())
+        if was and not any(m.get("pct") not in (None, "") for m in mods):
+            for m, w in zip(mods, [w for w in was.get("modules") or [] if isinstance(w, dict)]):
+                if w.get("pct") not in (None, ""):
+                    m["pct"] = w["pct"]
+                if w.get("previous") and not m.get("previous"):
+                    m["previous"] = w["previous"]
+            for k in ("year_previous", "prev_code", "prev_title"):
+                if was.get(k) and not r.get(k):
+                    r[k] = was[k]
+        if r.get("rev_band") in REVISION_BANDS:
+            continue
+        typed = [m for m in mods if str(m.get("revised") or m.get("title") or "").strip()]
+        try:
+            pcts = [float(m["pct"]) for m in typed if m.get("pct") not in (None, "")]
+        except (TypeError, ValueError):
+            continue
+        if typed and len(pcts) == len(typed):
+            r["rev_band"] = "major" if sum(pcts) / len(pcts) > 30 else "minor"
+    return syllabus
+
+
+def revision_gaps(submission, programme_code, syllabus) -> list:
+    """What a syllabus still needs for each course's revision: the band
+    (more or less than 30%) and each module's % of change."""
+    prev = previous_courses(submission, programme_code)
+    skip = not_revised_codes(submission, programme_code)
+    out = []
+    for r in (syllabus or {}).get("courses") or []:
+        if not isinstance(r, dict) or not str(r.get("course_code") or "").strip():
+            continue
+        if not course_revisable(r, prev, skip):
+            continue
+        name = f"{r['course_code']} {r.get('course_title') or ''}".strip()
+        if r.get("rev_band") not in REVISION_BANDS:
+            out.append(f"{name}: say whether the course changed more or less than 30% (Revision).")
+            continue
+        missing = [str(k + 1) for k, m in enumerate(r.get("modules") or [])
+                   if isinstance(m, dict) and str(m.get("revised") or m.get("title") or "").strip()
+                   and m.get("pct") in (None, "")]
+        if missing:
+            out.append(f"{name}: type the % of change of module {', '.join(missing)} (Revision).")
+    return out
+
+
+def _sync_revision(db, dept_code, academic_year, programme_code, syllabus, status):
+    """Course Revision follows the Syllabus: rebuilt from it on every save
+    and submit, with the Syllabus's status."""
+    sub = db.submissions.find_one({"dept_code": dept_code, "academic_year": academic_year})
+    if not sub:
+        return
+    path = f"programmes.{programme_code}.prog_revision"
+    old = (((sub.get("programmes") or {}).get(programme_code) or {}).get("prog_revision") or {}).get("data")
+    data = {**(old if isinstance(old, dict) else {}), **revision_from_syllabus(sub, programme_code, syllabus)}
+    upd = {f"{path}.data": data, f"{path}.status": status, f"{path}.updated_at": now()}
+    if status == "submitted":
+        upd[f"{path}.submitted_at"] = now()
+    db.submissions.update_one({"_id": sub["_id"]}, {"$set": upd, "$min": {f"{path}.started_at": now()}})
 
 
 def stage_timing(state):

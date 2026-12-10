@@ -24,7 +24,8 @@ from .workflow import (OPENABLE, compute_status, get_or_create_submission,
                        programme_fill_source, programme_stage_state, programmes_of,
                        progress, save_draft, stage_board, stage_state,
                        submit_stage, validate_only, batches, parts_for, revision_fill_source,
-                       apply_defaults, revision_year, semester_short)
+                       apply_defaults, revision_year, semester_short, previous_courses,
+                       not_revised_codes)
 
 bp = Blueprint("dept", __name__)
 
@@ -528,6 +529,10 @@ def _dashboard_ctx():
 @department_required
 def stage(stage_key, programme_code=None):
     stage_def = STAGE_BY_KEY.get(stage_key) or abort(404)
+    if stage_key == "prog_revision":
+        # Course Revision is done in the Syllabus now, course by course
+        return redirect(url_for("dept.stage", stage_key="prog_syllabus", programme_code=programme_code)
+                        if programme_code else url_for("dept.stage", stage_key="curriculum"))
     dept = _dept()
     # an earlier batch the department is not asked for (Settings, or its faculty's own)
     if stage_def.get("existing_batch") and stage_key not in [b["key"] for b in batches(dept=dept)["existing"]]:
@@ -629,8 +634,9 @@ def stage(stage_key, programme_code=None):
     # (Course Revision too: it says when a course's syllabus is not added yet)
     syllabi = _syllabus_index(sub, stage_key, programme) if linked or stage_key == "prog_revision" else []
     # where each course's Revision link goes
-    revision_url = (url_for("dept.stage", stage_key="prog_revision", programme_code=programme["programme_code"])
-                    if (linked or stage_key == "prog_syllabus") and programme else "")
+    # (each course's revision is done in the current batch's Syllabus)
+    revision_url = (url_for("dept.stage", stage_key="prog_syllabus", programme_code=programme["programme_code"])
+                    if linked and not stage_def.get("existing_batch") and programme else "")
     course_map, back, back_label, structure_courses = {}, None, "", {}
     if programme and (stage_key.startswith("prog_syllabus") or stage_key == "prog_revision"):
         # each course's semester and course group: an earlier batch's own
@@ -764,6 +770,10 @@ def stage(stage_key, programme_code=None):
             data = flow_rows(data)
     elif stage_def.get("existing_batch"):
         data = category_groups(data, deg, "batch_courses")
+    elif stage_key == "prog_syllabus" and programme and isinstance(data, dict):
+        # each course's revision answers, as typed before on the Course Revision page
+        from .workflow import adopt_revision
+        data = adopt_revision(sub, programme["programme_code"], data)
     # where "go to the next stage" leads when this one is left as a draft
     if next_step and next_step.get("url"):
         skip_to = {"url": next_step["url"], "label": next_step.get("label") or next_step.get("title") or ""}
@@ -800,8 +810,11 @@ def stage(stage_key, programme_code=None):
                            programmes_done=_programmes_done(sub, dept),
                            suggest_phrases=_suggest_phrases(sub, dept),
                            skill_tags=_skill_tags(dept, stage_key, programme),
-                           fill_from=(fill_from_ctx(sub, dept, programme)
-                                      if programme and stage_def.get("parent") else None),
+                           replicate=replicate_ctx(sub, dept, programme, stage_key),
+                           prev_courses=(previous_courses(sub, programme["programme_code"])
+                                         if programme and stage_key == "prog_syllabus" else {}),
+                           not_revised=(sorted(not_revised_codes(sub, programme["programme_code"]))
+                                        if programme and stage_key == "prog_syllabus" else []),
                            board=board, groups=grouped_board(board))
 
 
@@ -1059,11 +1072,10 @@ def api_save(stage_key, programme_code=None):
 
 
 # ---------------------------------------------------------------------------
-# Fill a programme from another, step by step (app/programme_fill.py)
+# Replicate from another programme, a page at a time (app/programme_fill.py)
 # ---------------------------------------------------------------------------
 
-def _fill_guard(programme_code):
-    from . import programme_fill as PF
+def _replicate_guard(programme_code):
     dept = _dept()
     sub = get_or_create_submission(dept["dept_code"], _year())
     programme = next((p for p in programmes_of(sub, dept) if p.get("programme_code") == programme_code), None)
@@ -1074,97 +1086,59 @@ def _fill_guard(programme_code):
     return dept, sub, programme, None
 
 
-def fill_from_ctx(sub, dept, programme):
-    """What the page needs to offer filling this programme from another."""
+def replicate_ctx(sub, dept, programme, stage_key):
+    """What the Curriculum or the current Syllabus page needs to offer
+    replicating from another programme."""
     from . import programme_fill as PF
-    if not programme:
+    if not programme or stage_key not in ("prog_curriculum", "prog_syllabus"):
         return None
     code = programme["programme_code"]
-    srcs = PF.sources(sub, dept, code)
-    j = PF.job(sub, code)
-    if not srcs and not j:
-        return None
-    return {"programme": code, "name": programme.get("programme_name") or code,
-            "sources": srcs, "job": j,
-            "begun": sum(1 for k in PF._keys() if PF.has_data(sub, code, k)),
-            "urls": {"info": url_for("dept.api_fill_info", programme_code=code),
-                     "step": url_for("dept.api_fill_step", programme_code=code),
-                     "job": url_for("dept.api_fill_job", programme_code=code)}}
-
-
-@bp.get("/api/programme/<programme_code>/fill")
-@department_required
-def api_fill_info(programme_code):
-    """The steps to fill this programme from ?source=, with what each side has."""
-    from . import programme_fill as PF
-    dept, sub, programme, bad = _fill_guard(programme_code)
-    if bad:
-        return bad
-    srcs = PF.sources(sub, dept, programme_code)
-    source = request.args.get("source") or (PF.job(sub, programme_code) or {}).get("source") \
-        or (srcs[0]["code"] if srcs else "")
-    if source not in {s["code"] for s in srcs}:
-        return jsonify({"ok": False, "error": "No programme to fill from yet."}), 400
-    steps = PF.steps(sub, source, programme_code)
-    for st in steps:
-        # the page each step fills, for the walk through it
-        page = "prog_syllabus" if st["key"] == PF.SKILLS_STEP else st["key"]
-        st["page"] = page
-        st["url"] = url_for("dept.stage", stage_key=page, programme_code=programme_code) + (
-            "?view=syllabus" if STAGE_BY_KEY[page].get("existing_batch") else "")
-    return jsonify({"ok": True, "source": source, "sources": srcs,
-                    "steps": steps, "job": PF.job(sub, programme_code)})
-
-
-@bp.post("/api/programme/<programme_code>/fill/step")
-@department_required
-def api_fill_step(programme_code):
-    """One step: body {source, key, mode}."""
-    from . import programme_fill as PF
-    dept, sub, programme, bad = _fill_guard(programme_code)
-    if bad:
-        return bad
-    body = request.get_json(silent=True) or {}
-    source, key, mode = body.get("source"), body.get("key"), body.get("mode")
-    srcs = {s["code"]: s for s in PF.sources(sub, dept, programme_code)}
-    if source not in srcs or key not in PF._keys() + [PF.SKILLS_STEP]:
-        return jsonify({"ok": False, "error": "Unknown step."}), 400
-    got = PF.copy_step(dept, _year(), sub, source, programme_code, key, mode, programme, office=acting())
-    j = PF.job(sub, programme_code) or PF.start_job(source, mode)
-    j.update(source=source, mode="replace" if mode == "replace" else "keep", stopped=False)
-    if key not in j["done"]:
-        j["done"].append(key)
-    PF.set_job(dept["dept_code"], _year(), programme_code, j)
-    if got["result"] in ("copied", "merged"):
-        audit(_me()["username"], "programme.fill", f"{dept['dept_code']} {programme_code} {key} from {source}")
-        _tell(dept, "saved", "prog_syllabus" if key == PF.SKILLS_STEP else key, programme,
-              changes=[{"section": PF.label(key), "field": "Filled from another programme",
-                        "before": "", "after": srcs[source]["name"]}])
-    return jsonify({"ok": True, **got, "job": j})
-
-
-@bp.post("/api/programme/<programme_code>/fill/job")
-@department_required
-def api_fill_job(programme_code):
-    """body {action: start | stop | clear, source, mode}."""
-    from . import programme_fill as PF
-    dept, sub, programme, bad = _fill_guard(programme_code)
-    if bad:
-        return bad
-    body = request.get_json(silent=True) or {}
-    action = body.get("action")
-    if action == "start":
-        j = PF.start_job(body.get("source") or "", body.get("mode"))
-    elif action == "stop":
-        j = PF.job(sub, programme_code)
-        if j:
-            j["stopped"] = True
-    elif action == "clear":
-        j = None
+    out = {"programme": code, "name": programme.get("programme_name") or code, "page": stage_key,
+           "locked": PF.locked(sub, code, stage_key, acting()),
+           "syllabus_url": url_for("dept.stage", stage_key="prog_syllabus", programme_code=code),
+           "url": url_for("dept.api_replicate", programme_code=code,
+                          what="curriculum" if stage_key == "prog_curriculum" else "syllabus")}
+    if stage_key == "prog_curriculum":
+        out["sources"] = PF.curriculum_sources(sub, dept, code)
+        out["has"] = PF.curriculum_filled(PF._data(sub, code, "prog_curriculum"))
     else:
-        return jsonify({"ok": False, "error": "Unknown action."}), 400
-    PF.set_job(dept["dept_code"], _year(), programme_code, j)
-    return jsonify({"ok": True, "job": j})
+        out.update(PF.syllabus_matches(sub, dept, code))
+    return out
+
+
+@bp.post("/api/programme/<programme_code>/replicate/<what>")
+@department_required
+def api_replicate(programme_code, what):
+    """Curriculum: body {source, mode}. Syllabus: body {courses: [{course_code, source}] | "all", mode}."""
+    from . import programme_fill as PF
+    dept, sub, programme, bad = _replicate_guard(programme_code)
+    if bad:
+        return bad
+    body = request.get_json(silent=True) or {}
+    mode = "replace" if body.get("mode") == "replace" else "keep"
+    if what == "curriculum":
+        source = body.get("source")
+        names = {s["code"]: s["name"] for s in PF.curriculum_sources(sub, dept, programme_code)}
+        if source not in names:
+            return jsonify({"ok": False, "error": "Choose a programme whose Curriculum is filled."}), 400
+        got = PF.replicate_curriculum(dept, _year(), sub, source, programme_code, mode, programme,
+                                      office=acting())
+        key, came = "prog_curriculum", names[source]
+    elif what == "syllabus":
+        picks = body.get("courses")
+        if picks != "all" and not isinstance(picks, list):
+            return jsonify({"ok": False, "error": "Choose the courses to replicate."}), 400
+        got = PF.replicate_syllabus(dept, _year(), sub, programme_code, picks, mode, programme,
+                                    office=acting())
+        key, came = "prog_syllabus", "other programmes"
+    else:
+        return jsonify({"ok": False, "error": "Unknown page."}), 404
+    if got["result"] in ("copied", "merged"):
+        audit(_me()["username"], "programme.replicate", f"{dept['dept_code']} {programme_code} {key} from {came}")
+        _tell(dept, "saved", key, programme,
+              changes=[{"section": _step_label(key), "field": "Replicated from another programme",
+                        "before": "", "after": came}])
+    return jsonify({"ok": got["result"] not in ("locked",), **got})
 
 
 def _stored_status(sub, stage_key, programme_code=None):

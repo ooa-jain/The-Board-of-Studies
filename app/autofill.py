@@ -720,6 +720,15 @@ def fill_from_drive(dept, year, actor):
                 merged.setdefault(k, v)
             save_draft(code, year, part, merged, pcode)
             done.append(f"{pcode} · {STAGE_BY_KEY[part]['title']}")
+        # each course's revision, answered in the Syllabus once the earlier
+        # batches are in (Course Revision is built from it)
+        sub = fresh()
+        if not _is_submitted(sub, pcode, "prog_syllabus"):
+            syl = programme_stage_state(sub, pcode, "prog_syllabus").get("data") or {}
+            if real_rows(syl.get("courses")):
+                from .demo_dept import with_revision
+                from .workflow import adopt_revision
+                save_draft(code, year, "prog_syllabus", with_revision(adopt_revision(sub, pcode, syl), sub, pcode), pcode)
     db.submissions.update_one({"dept_code": code, "academic_year": year},
                               {"$set": {"autofilled": {"by": actor, "at": now(), "date": date.today().isoformat()}}})
     return done

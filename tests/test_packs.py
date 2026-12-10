@@ -571,8 +571,9 @@ def test_submitting_a_programme_part_goes_to_the_next_step_of_that_programme(app
     assert "✓ Submitted" in page                                             # Curriculum turns green
     syl = _sub(app, code)["programmes"]["MCAREG"]["prog_syllabus"]["data"]
     j = client.post("/department/api/prog_syllabus/MCAREG/submit", json=syl).get_json()
-    # then Course Revision, and after it the earlier batches
-    assert j["ok"] and j["redirect"].endswith("/department/stage/prog_revision/MCAREG")
+    # then the earlier batches (each course's revision is answered in the Syllabus)
+    assert j["ok"], j
+    assert "/department/stage/prog_syllabus_b" in j["redirect"] and j["redirect"].endswith("/MCAREG")
 
 
 def test_each_step_says_where_it_goes_and_the_last_reviews_the_programme(app, client):
@@ -581,19 +582,17 @@ def test_each_step_says_where_it_goes_and_the_last_reviews_the_programme(app, cl
     cur = client.get("/department/stage/prog_curriculum/MCAREG").get_data(as_text=True)
     assert "Submit Curriculum &amp; go to Syllabus" in cur
     syl = client.get("/department/stage/prog_syllabus/MCAREG").get_data(as_text=True)
-    assert "Submit Syllabus &amp; go to Course Revision" in syl
     from app.workflow import batches
     with app.test_request_context():
         older = [b["key"] for b in batches()["existing"]]
-    rev = client.get("/department/stage/prog_revision/MCAREG").get_data(as_text=True)
     if older:
-        assert "Submit Course Revision &amp; go to Earlier batch 2024–2025" in rev
+        assert "Submit Syllabus &amp; go to Earlier batch 2024–2025" in syl
         last_old = client.get(f"/department/stage/{older[-1]}/MCAREG").get_data(as_text=True)
         # earlier batches are required: no Skip; the last one reviews the programme
-        assert "Skip to Course Revision" not in last_old and "Skip to Earlier batch" not in last_old
+        assert "Skip to Earlier batch" not in last_old
         assert "Review &amp; submit this programme" in last_old
     else:
-        assert "Review &amp; submit this programme" in rev
+        assert "Review &amp; submit this programme" in syl
 
     record = client.get("/department/api/record?programme=MCAREG").get_json()
     assert record["items"] and all(i["programme"] == "MCAREG" for i in record["items"])

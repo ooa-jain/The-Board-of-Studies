@@ -893,7 +893,7 @@ PROGRAMME_REVISION = {
             "title": "Summary",
             "type": "revision_summary",
             "source": "courses",
-            "threshold": 20,
+            "threshold": 30,
         },
         {
             "key": "courses",
@@ -1066,9 +1066,11 @@ CURRICULUM = {
     "group": "Stage 3 · Curriculum",
     "title": "Curriculum",
     "blurb": "Every programme mapped to the department, UG and PG. Open a programme to fill its "
-             "Curriculum, Syllabus and Course Revision.",
+             "Curriculum and Syllabus (each course's revision is done in the Syllabus).",
     "per_programme": True,
-    "parts": [p["key"] for p in PARTS],
+    # Course Revision is no longer a page of its own: each course's revision
+    # is done in the Syllabus, and prog_revision is built from it for reports
+    "parts": [p["key"] for p in PARTS if p["key"] != "prog_revision"],
     "sections": [],
 }
 

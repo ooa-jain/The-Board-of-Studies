@@ -72,7 +72,7 @@ def test_a_programme_downloads_every_batch_in_one_zip(app, client):
     assert "zip" not in j
     assert client.get(f"/department/programme/{code}/report.zip").status_code == 404
     # a submitted part offers "See your submission" beside Review — to see, not to download
-    client.post(f"/department/api/prog_syllabus_b2024/{code}/submit", json=j["items"][3]["data"])
+    client.post(f"/department/api/prog_syllabus_b2024/{code}/submit", json=next(i for i in j["items"] if i["key"] == "prog_syllabus_b2024")["data"])
     page = client.get(f"/department/stage/prog_syllabus_b2024/{code}").get_data(as_text=True)
     assert "See your submission" in page and "report.zip" not in page and "Download a copy" not in page
     seen = client.get(f"/department/programme/{code}/report?batch=prog_syllabus_b2024&doc=c").get_data(as_text=True)

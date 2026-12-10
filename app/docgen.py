@@ -1066,7 +1066,7 @@ REVISION_BASE = Path(__file__).parent / "doc_templates" / "revision_base.docx"
 ORANGE = "FF9933"
 YELLOW = "FFFF00"
 GREY = "D3D3D3"
-THRESHOLD = 20
+THRESHOLD = 30
 ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
 
 

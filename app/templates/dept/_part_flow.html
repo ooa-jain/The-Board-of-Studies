@@ -18,8 +18,8 @@
 
 {% macro syllabus_flow(parts, code, here, older, words) %}
 {# The programme page, kept simple. The current batch: Curriculum →
-   Syllabus → Course Revision. An earlier batch the same three — its own
-   Curriculum (the courses it studied), Syllabus and Course Revision, three
+   Syllabus (each course's revision is done there). An earlier batch the
+   same two — its own Curriculum (the courses it studied) and Syllabus, two
    pages of one part. Beside them, the batches to switch between. #}
 {% set older_keys = older|map(attribute='key')|list %}
 {% set on_older = here in older_keys %}
@@ -29,7 +29,8 @@
 <div class="pflow-simple">
 <ol class="pmap pmap-tree" aria-label="{{ ('Batch of ' ~ this.tag) if on_older else 'The current batch' }}, step by step">
   {% if on_older %}
-  {% for v, kind, title in [('curriculum', 'curriculum', 'Curriculum'), ('syllabus', 'current', 'Syllabus'), ('revision', 'revision', 'Course Revision')] %}
+  {# each course's revision is done in the current batch's Syllabus #}
+  {% for v, kind, title in [('curriculum', 'curriculum', 'Curriculum'), ('syllabus', 'current', 'Syllabus')] %}
   <li class="pmap-node pmap-c{{ {'curriculum': 1, 'syllabus': 2, 'revision': 4}[v] }} is-{{ this.status }}{{ ' is-here' if view == v }}" data-view="{{ v }}">
     <a class="pmap-pill" href="{{ url_for('dept.stage', stage_key=this.key, programme_code=code, view=v) }}"
        {% if view == v %}aria-current="page"{% endif %} title="{{ title }} of the Batch of {{ this.tag }}">

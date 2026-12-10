@@ -364,8 +364,8 @@ def test_the_four_stages_in_order(app):
     files = [f["name"] for s in STAGE_BY_KEY["pre_bos"]["sections"]
              for f in s["fields"] if f["type"] == "file"]
     assert files == ["diac_signed", "dpac_signed", "pre_bos_minutes"]
-    assert STAGE_BY_KEY["curriculum"]["parts"] == ["prog_curriculum", "prog_syllabus",
-                                                   "prog_revision"]
+    # Course Revision is answered in the Syllabus, a course at a time: no step of its own
+    assert STAGE_BY_KEY["curriculum"]["parts"] == ["prog_curriculum", "prog_syllabus"]
 
 
 def _through_bos_documents(app, client):
@@ -436,11 +436,9 @@ def test_programme_parts_are_prefilled(app, client):
     # the syllabus is the template sheet only: no Programme / Batch header
     assert "header" not in _stage_data(syl)
 
-    # Course Revision is in the syllabus template, and offers the same courses
-    revp = client.get("/department/stage/prog_revision/BCMREG").get_data(as_text=True)
-    head = _stage_data(revp)["header"]
-    assert head["programme_code"] == "BCMREG" and head["revision_year"] == "2026"
-    assert json.loads(revp.split("fill: ")[1].split(",\n")[0])[0]["course_code"] == "26BCC1C01"
+    # Course Revision has no page of its own now: its old address opens the Syllabus
+    revp = client.get("/department/stage/prog_revision/BCMREG")
+    assert revp.status_code == 302 and revp.headers["Location"].endswith("/department/stage/prog_syllabus/BCMREG")
 
 
 def test_submitting_every_part_completes_and_seals(app, client, monkeypatch):
@@ -450,9 +448,9 @@ def test_submitting_every_part_completes_and_seals(app, client, monkeypatch):
     # every part validates clean — the parts' own checks are covered elsewhere
     monkeypatch.setattr(workflow, "validate_stage",
                         lambda *a, **k: ([], {"errors": 0, "warnings": 0}))
-    # the current batch's three steps, then the earlier batches — required too
+    # the current batch's two steps, then the earlier batches — required too
     order = [(code, part) for code in ("BCMREG", "MCMNEW")
-             for part in ("prog_curriculum", "prog_syllabus", "prog_revision",
+             for part in ("prog_curriculum", "prog_syllabus",
                           "prog_syllabus_b2024", "prog_syllabus_b2025")]
     for n, (code, part) in enumerate(order):
         body = client.post(f"/department/api/{part}/{code}/submit", json={}).get_json()
@@ -1126,10 +1124,6 @@ def test_flow_maps_one_departments_data_between_stages(app, client):
         "course_code": "26BCC1C01", "course_title": "Accounting", "semester": 1,
         "prev_code": "16BBA1C03", "prev_title": "Business Management", "year_previous": "2020",
         "avg_change": 57.15}]})
-    # Course Revision offers the programme's courses, in the syllabus template
-    page = client.get("/department/stage/prog_revision/BCMREG").get_data(as_text=True)
-    fill = json.loads(page.split("fill: ")[1].split(",\n")[0])
-    assert fill[0]["course_code"] == "26BCC1C01" and fill[0]["course_title"] == "Accounting"
     client.get("/logout")
     login(client, app.config["ADMIN_USERNAME"], app.config["ADMIN_PASSWORD"])
 
@@ -1215,15 +1209,19 @@ def test_course_revision_is_the_revision_template(app, client):
     with app.app_context():
         from app.db import get_db
         get_db().settings.update_one({"_id": "app"}, {"$set": {"dev_mode": True}}, upsert=True)
-    client.post("/department/api/prog_syllabus/BCMREG/save", json={"courses": [{
-        "course_code": "26BCC1C01", "course_title": "Financial Accounting", "semester": 1,
-        "modules": [{"title": "Introduction", "hours": 12, "revised": "Meaning and scope of accounting"}]}]})
     client.post("/department/api/prog_syllabus_b2025/BCMREG/save", json={"courses": [{
         "course_code": "26BCC1C01", "course_title": "Basics of Accounting",
         "modules": [{"title": "Introduction", "hours": 10, "revised": "Meaning of accounting"}]}]})
-    page = client.get("/department/stage/prog_revision/BCMREG").get_data(as_text=True)
-    fill = json.loads(page.split("fill: ")[1].split(",\n")[0])
-    row = fill[0]
+    # answered in the Syllabus; Course Revision is built from it on every save
+    client.post("/department/api/prog_syllabus/BCMREG/save", json={"courses": [{
+        "course_code": "26BCC1C01", "course_title": "Financial Accounting", "semester": 1, "rev_band": "major",
+        "modules": [{"title": "Introduction", "hours": 12, "revised": "Meaning and scope of accounting",
+                     "pct": 40}]}]})
+    with app.app_context():
+        from app.db import get_db
+        rev = get_db().submissions.find_one({})["programmes"]["BCMREG"]["prog_revision"]
+    row = rev["data"]["courses"][0]
+    assert row["rev_band"] == "major" and row["avg_change"] == 40.0
     assert row["course_code"] == "26BCC1C01" and row["prev_title"] == "Basics of Accounting"
     assert row["year_previous"] == "2025"
     assert row["modules"][0]["revised"].startswith("Introduction (12 Hrs)")

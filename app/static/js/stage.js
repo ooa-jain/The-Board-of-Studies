@@ -1731,7 +1731,7 @@
   function renderRevisionSummary(section, host) {
     const box = el("div", "cd-box");
     host.appendChild(box);
-    const T = section.threshold ?? 20;
+    const T = section.threshold ?? 30;
     function paint() {
       box.textContent = "";
       const courses = rows(section.source || "courses").filter(r => r && r.course_code);
@@ -4936,6 +4936,51 @@
     // the course the link meant, as this page names it
     const arrived = hashCode ? String((sourceOne(hashCode) || {}).course_code || hashCode).toUpperCase() : "";
     const C = Object.fromEntries(section.columns.map(c => [c.name, c]));
+
+    /* The current batch's Syllabus, course by course: its content, its skill
+       mapping, then its revision against its previous version (the latest
+       earlier batch's) — changed more or less than 30% — then the next
+       course. Submit once every course is done. (Course Revision is built
+       from this; it has no page of its own.) */
+    const REV = CTX.key === "prog_syllabus";
+    const PREV = CTX.prev_courses || {};
+    const NOT_REV = new Set((CTX.not_revised || []).map(x => String(x).toUpperCase()));
+    const codeOf = r => String((r && r.course_code) || "").trim().toUpperCase();
+    const prevOf = r => PREV[codeOf(r)] || null;
+    const modWritten = m => !!(m && String(m.revised || m.title || "").trim());
+    const pctOk = v => v !== "" && v != null && !isNaN(Number(v));
+    const revisable = r => REV && !NOT_REV.has(codeOf(r)) &&
+      (!!prevOf(r) || (r.modules || []).some(m => m && String(m.previous || "").trim()));
+    const revDone = r => !revisable(r) || (["major", "minor"].includes(r.rev_band) &&
+      (r.modules || []).filter(modWritten).every(m => pctOk(m.pct)));
+    const contentDone = r => !!(String(r.outcomes || "").trim() && (r.modules || []).length &&
+      (r.modules || []).every(m => m && String(m.title || "").trim() && String(m.revised || "").trim()));
+    const skillDone = r => !CTX.skills || skillMapped(r);
+    const courseDone = r => contentDone(r) && skillDone(r) && revDone(r);
+    const realCourses = () => data.filter(r => codeOf(r));
+    const say = t => { try { if (window.BosVoice) window.BosVoice.say(t); } catch (_) { /* no voice */ } };
+    // "Module 1 title (12 Hrs) — content", as the Course Revision document has it
+    const moduleText = m => {
+      const head = String((m && m.title) || "").trim(), hrs = String((m && m.hours) ?? "").trim();
+      const body = String((m && m.revised) || "").trim();
+      return [head + (head && hrs ? ` (${hrs} Hrs)` : ""), body].filter(Boolean).join(" — ");
+    };
+    // the previous version's text, years and code, where the course has none typed yet
+    function fillPrevious(r) {
+      const p = prevOf(r);
+      if (!r.year_latest && CTX.revision_year) r.year_latest = String(CTX.revision_year);
+      if (!p) return;
+      (r.modules || []).forEach((m, k) => {
+        if (m && !String(m.previous || "").trim() && p.modules[k]) m.previous = p.modules[k];
+      });
+      if (!r.year_previous && p.year) r.year_previous = p.year;
+      if (!r.prev_code && p.code) r.prev_code = p.code;
+      if (!r.prev_title && p.title) r.prev_title = p.title;
+    }
+    const average = r => {
+      const v = (r.modules || []).filter(m => modWritten(m) && pctOk(m.pct)).map(m => Number(m.pct));
+      return v.length ? Math.round(100 * v.reduce((a, b) => a + b, 0) / v.length) / 100 : null;
+    };
     // (objectives as the programme's Objective put them in are not the course's own yet)
     const blank = r => Object.keys(r).filter(k => !k.startsWith("_"))
       .every(k => r[k] === "" || r[k] == null || (k === "objectives" && r[k] === CTX.programme_objectives)
@@ -5459,6 +5504,10 @@
       const mods = row.modules;
       let paintGen = () => {};
       if (!mods.length && !CTX.readonly) mods.push({});
+      // changed less than 30%: each module's % of change beside it, its previous version under it
+      const SIDE = revisable(row) && row.rev_band === "minor";
+      const NCOL = SIDE ? 5 : 4;
+      const prevYear = row.year_previous || (prevOf(row) || {}).year || "";
       const head = el("tr", "sh-syl-head");
       head.appendChild(cell("th", "sh-left", ["Course Content:"]));
       head.appendChild(cell("th", "sh-cos", ["COs"]));
@@ -5466,6 +5515,11 @@
       btl.title = "Bloom's Taxonomy Level. If a module has two COs, enter the higher BTL of the two.";
       head.appendChild(btl);
       head.appendChild(cell("th", "sh-hours", ["Hours"]));
+      if (SIDE) {
+        const pc = cell("th", "sh-pct", ["% change"]);
+        pc.title = "How much this module changed from its previous version, in per cent";
+        head.appendChild(pc);
+      }
       tbody.appendChild(head);
       const sum = el("span");
       const paintSum = () => {
@@ -5502,6 +5556,19 @@
           paintSum(); touch();
         });
         tr.appendChild(cell("td", "sh-hours", [h]));
+        if (SIDE) {
+          const pc = el("input", "sh-mod-pct rv-pct");
+          pc.type = "text"; pc.inputMode = "decimal"; pc.value = m.pct ?? ""; pc.placeholder = "%";
+          pc.setAttribute("aria-label", `Module ${k + 1}: % of change`);
+          pc.addEventListener("input", () => {
+            pc.value = pc.value.replace(/[^0-9.]/g, "");
+            const v = pc.value === "" ? "" : Math.min(100, Number(pc.value));
+            m.pct = v === "" || isNaN(v) ? "" : v;
+            touch();
+          });
+          if (CTX.readonly) pc.disabled = true;
+          tr.appendChild(cell("td", "sh-pct", [pc]));
+        }
         tbody.appendChild(tr);
         const tr2 = el("tr", "sh-mod-body");
         const ta = el("textarea", "sh-mod-content");
@@ -5509,7 +5576,17 @@
         let sv = null;
         ta.addEventListener("input", () => { m.revised = ta.value; touch(); if (sv) sv.paint(); paintGen(); });
         if (CTX.readonly) t.disabled = h.disabled = ta.disabled = true;
-        const td2 = cell("td", null, [ta], 4);
+        const td2 = cell("td", null, [ta], NCOL);
+        if (SIDE) {
+          const pw = el("label", "rv-prev");
+          pw.appendChild(el("span", "rv-prev-k", `Previous version${prevYear ? " · Batch of " + prevYear : ""}`));
+          const pt = el("textarea", "rv-prev-text");
+          pt.rows = 2; pt.value = m.previous ?? ""; pt.placeholder = "This module as the previous batch had it";
+          pt.addEventListener("input", () => { m.previous = pt.value; touch(); });
+          if (CTX.readonly) pt.disabled = true;
+          pw.appendChild(pt);
+          td2.appendChild(pw);
+        }
         if (CTX.skills) {
           const coTexts = () => (Array.isArray(row.co_table) ? row.co_table : []).map(c => String((c && c.text) || ""));
           sv = skillView(m, row, touch, {
@@ -5541,7 +5618,7 @@
         tbody.appendChild(tr2);
       });
       const foot = el("tr", "sh-mod-foot");
-      const td = cell("td", null, [], 4);
+      const td = cell("td", null, [], NCOL);
       if (!CTX.readonly) {
         const add = el("button", "btn btn-ghost btn-sm", "+ Add module");
         add.type = "button";
@@ -5891,8 +5968,11 @@
         cap.appendChild(rm);
       }
       wrap.appendChild(cap);
-      if (CTX.skills) {
+      // the course's steps: content, skill mapping, revision
+      if (REV) wrap.appendChild(courseSteps(row));
+      if (CTX.skills && !REV) {
         // skill mapping, at the top of the course: once every module is written
+        // (on the current Syllabus it is the second step, under the modules)
         const top = el("div", "sk-top");
         skillTops.set(row, top);
         wrap.appendChild(top);
@@ -5973,11 +6053,296 @@
       mt.appendChild(mtb);
       modulesRows(row, i, mtb);
       stack.appendChild(mt);
+      if (REV) stack.appendChild(revisionBox(row));
       part("", [block("Text Books:", "text_books"), block("Book References:", "books"),
                 block("Web References:", "web_references", true)]);
       part("", [block("Pedagogy:", "pedagogy", true), block("Skill Development Activities:", "skill_activities", true)]);
-      if (focus && String(row.course_code || "").trim().toUpperCase() === focus) wrap.appendChild(nextBar(row));
+      if (REV && !CTX.readonly) wrap.appendChild(nextCourseBar(row, i));
+      else if (focus && String(row.course_code || "").trim().toUpperCase() === focus) wrap.appendChild(nextBar(row));
       return wrap;
+    }
+
+    /* The course's steps, at its top: what is done, what is next. */
+    const stepPainters = new Set();
+    function courseSteps(row) {
+      const box = el("ol", "rv-steps");
+      box.setAttribute("aria-label", "This course, step by step");
+      const paint = () => {
+        box.textContent = "";
+        const steps = [["Course content", contentDone(row), "Modules (add or remove), COs, books"]];
+        if (CTX.skills) steps.push(["Skill mapping", skillDone(row), "Extract it under the modules — again whenever needed"]);
+        steps.push(["Revision", revDone(row), !revisable(row)
+          ? (NOT_REV.has(codeOf(row)) ? "Not revised in this BoS" : "New course — nothing to revise")
+          : row.rev_band ? (REVISION_WORDS[row.rev_band] || "") : "More or less than 30% changed?"]);
+        let current = steps.findIndex(x => !x[1]);
+        steps.forEach(([t, ok, hint], k) => {
+          const li = el("li", "rv-step" + (ok ? " is-done" : k === current ? " is-now" : ""));
+          li.appendChild(el("span", "rv-step-n", ok ? "✓" : String(k + 1)));
+          const w = el("span", "rv-step-w");
+          w.appendChild(el("strong", null, t));
+          w.appendChild(el("span", null, hint));
+          li.appendChild(w);
+          box.appendChild(li);
+        });
+      };
+      stepPainters.add(paint);
+      paint();
+      return box;
+    }
+    const REVISION_WORDS = { major: "Changed more than 30%", minor: "Changed less than 30%" };
+
+    /* Revision, after the skill mapping: compared with the course's previous
+       version, did it change more or less than 30%? More: the whole Course
+       Revision table opens, every module filled in. Less: each module takes
+       its % of change beside it and its previous version under it. */
+    function revisionBox(row) {
+      const box = el("div", "rv-box");
+      const paint = () => {
+        box.textContent = "";
+        const p = prevOf(row);
+        if (!revisable(row)) {
+          box.className = "rv-box is-new";
+          box.appendChild(el("strong", "rv-title", "Revision"));
+          box.appendChild(el("span", "rv-say", NOT_REV.has(codeOf(row))
+            ? "The Programme structure says this course is not revised in this BoS (Revision: No)."
+            : "A new course — it has no previous version in an earlier batch, so there is nothing to revise."));
+          return;
+        }
+        box.className = "rv-box" + (row.rev_band ? " is-" + row.rev_band : "") + (revDone(row) ? " is-done" : "");
+        const head = el("div", "rv-head");
+        head.appendChild(el("strong", "rv-title", "Revision of this course"));
+        const yl = row.year_latest || CTX.revision_year || "";
+        head.appendChild(el("span", "rv-meta",
+          (p ? `Previous version: ${p.code || ""} ${p.title || ""}, Batch of ${p.year}` : "Previous version typed in by hand") +
+          (yl ? ` · Year of latest revision: ${yl}` : "")));
+        box.appendChild(head);
+        box.appendChild(el("p", "rv-q", "How much has this course changed from its previous version?"));
+        const pickRow = el("div", "rv-bands");
+        [["major", "Changed more than 30%", "The full Course Revision table opens — every module filled in"],
+         ["minor", "Changed less than 30%", "Each module takes its % of change beside it, its previous version under it"]]
+          .forEach(([v, t, hint]) => {
+            const b = el("button", "rv-band" + (row.rev_band === v ? " is-on" : ""));
+            b.type = "button";
+            b.setAttribute("aria-pressed", row.rev_band === v ? "true" : "false");
+            b.appendChild(el("strong", null, t));
+            b.appendChild(el("span", null, hint));
+            if (CTX.readonly) b.disabled = true;
+            b.addEventListener("click", () => {
+              row.rev_band = v;
+              fillPrevious(row);
+              touch();
+              if (v === "major") {
+                say("Changed more than 30 per cent. Here is the course revision table — type each module's percentage of change.");
+                openRevision(row);
+              } else {
+                say("Changed less than 30 per cent. Type each module's percentage of change beside it.");
+                draw();
+                setTimeout(() => {
+                  const first = document.querySelector(".sheet-wrap .rv-pct");
+                  if (first) { first.scrollIntoView({ block: "center", behavior: "smooth" }); first.focus({ preventScroll: true }); }
+                }, 50);
+              }
+            });
+            pickRow.appendChild(b);
+          });
+        box.appendChild(pickRow);
+        if (row.rev_band) {
+          const avg = average(row);
+          const sum = el("div", "rv-sum");
+          const n = (row.modules || []).filter(modWritten).length;
+          const typed = (row.modules || []).filter(m => modWritten(m) && pctOk(m.pct)).length;
+          sum.appendChild(el("span", null, avg === null ? `No module's % of change yet (${n} module${n === 1 ? "" : "s"})`
+            : `Average change ${avg}% · ${typed} of ${n} modules`));
+          if (avg !== null && ((row.rev_band === "major" && avg <= 30) || (row.rev_band === "minor" && avg > 30))) {
+            sum.appendChild(el("span", "rv-warn", row.rev_band === "major"
+              ? " — that looks less than 30%: check the band" : " — that looks more than 30%: check the band"));
+          }
+          if (row.rev_band === "major") {
+            const open = el("button", "btn btn-gold btn-sm", CTX.readonly ? "View the revision table" : "Open the revision table");
+            open.type = "button";
+            open.addEventListener("click", () => openRevision(row));
+            sum.appendChild(open);
+          }
+          box.appendChild(sum);
+        }
+      };
+      stepPainters.add(paint);
+      paint();
+      return box;
+    }
+
+    /* Changed more than 30%: the course's Course Revision table, as its own
+       page had it — previous and revised side by side, every module filled
+       in, the year of latest revision the Syllabus's. */
+    function openRevision(row) {
+      fillPrevious(row);
+      const shade = el("div", "pf-shade rv-shade");
+      const win = el("div", "pf-win rv-win");
+      win.setAttribute("role", "dialog");
+      win.setAttribute("aria-modal", "true");
+      win.setAttribute("aria-label", `Course Revision of ${row.course_code || "this course"}`);
+      const x = el("button", "pf-x", "×");
+      x.type = "button"; x.setAttribute("aria-label", "Close");
+      win.appendChild(x);
+      win.appendChild(el("h3", "pf-title", `Course Revision — ${row.course_code || ""} ${row.course_title || ""}`));
+      win.appendChild(el("p", "rv-pop-say", "Changed more than 30%. Every module is filled in: its previous version and " +
+        "this Syllabus's. Check the previous text and type each module's % of change."));
+      const t = el("table", "rv-table");
+      const tb = el("tbody");
+      t.appendChild(tb);
+      const tr = (...cells) => { const r = el("tr"); cells.forEach(c => r.appendChild(c)); tb.appendChild(r); return r; };
+      const th = (txt) => el("th", null, txt);
+      const td = (kid, cls) => { const c = el("td", cls || null); if (typeof kid === "string") c.textContent = kid; else if (kid) c.appendChild(kid); return c; };
+      tr(th(""), th(`Previous${row.year_previous ? " · Batch of " + row.year_previous : ""}`),
+         th(`Revised · ${row.year_latest || CTX.revision_year || "this BoS"}`), th("% change"));
+      tr(td("Year", "rv-k"), td(String(row.year_previous || "—")), td(String(row.year_latest || CTX.revision_year || "—")), td(""));
+      tr(td("Course Code", "rv-k"), td(String(row.prev_code || "—")), td(String(row.course_code || "—")), td(""));
+      tr(td("Course Title", "rv-k"), td(String(row.prev_title || "—")), td(String(row.course_title || "—")), td(""));
+      const avgCell = td("", "rv-avg");
+      const paintAvg = () => { const a = average(row); avgCell.textContent = a === null ? "—" : a + "%"; };
+      (row.modules || []).forEach((m, k) => {
+        if (!m) return;
+        const pt = el("textarea", "rv-prev-text");
+        pt.rows = 3; pt.value = m.previous ?? ""; pt.placeholder = "The module as the previous batch had it";
+        pt.addEventListener("input", () => { m.previous = pt.value; touch(); });
+        const pc = el("input", "rv-pct");
+        pc.type = "text"; pc.inputMode = "decimal"; pc.value = m.pct ?? ""; pc.placeholder = "%";
+        pc.setAttribute("aria-label", `Module ${k + 1}: % of change`);
+        pc.addEventListener("input", () => {
+          pc.value = pc.value.replace(/[^0-9.]/g, "");
+          const v = pc.value === "" ? "" : Math.min(100, Number(pc.value));
+          m.pct = v === "" || isNaN(v) ? "" : v;
+          touch(); paintAvg();
+        });
+        if (CTX.readonly) pt.disabled = pc.disabled = true;
+        tr(td(`Module ${k + 1}`, "rv-k"), td(pt), td(moduleText(m) || "—", "rv-now"), td(pc));
+      });
+      tr(td("Average percentage on revision", "rv-k"), td(""), td(""), avgCell);
+      paintAvg();
+      const scroll = el("div", "rv-scroll");
+      scroll.appendChild(t);
+      win.appendChild(scroll);
+      const foot = el("div", "pf-foot");
+      foot.appendChild(el("span", "spacer"));
+      const done = el("button", "btn btn-gold", "Done");
+      done.type = "button";
+      foot.appendChild(done);
+      win.appendChild(foot);
+      shade.appendChild(win);
+      document.body.appendChild(shade);
+      requestAnimationFrame(() => shade.classList.add("is-in"));
+      const first = win.querySelector(".rv-pct");
+      if (first && !CTX.readonly) setTimeout(() => first.focus(), 300);
+      const shut = () => {
+        shade.classList.remove("is-in");
+        setTimeout(() => shade.remove(), 250);
+        document.removeEventListener("keydown", esc);
+        draw();
+        if (revDone(row)) say(`Revision of ${row.course_title || row.course_code} done.`);
+      };
+      const esc = e => { if (e.key === "Escape") shut(); };
+      document.addEventListener("keydown", esc);
+      x.addEventListener("click", shut);
+      done.addEventListener("click", shut);
+      shade.addEventListener("click", e => { if (e.target === shade) shut(); });
+    }
+
+    /* Under each course: done, and on to the next — or what is left. */
+    const nextIdx = from => {
+      for (let k = 1; k <= data.length; k++) {
+        const j = (from + k) % data.length;
+        if (codeOf(data[j]) && !courseDone(data[j])) return j;
+      }
+      return -1;
+    };
+    function goCourse(j) {
+      pick.idx = j; pick.sem = ""; pick.group = ""; query = "";
+      draw();
+      list.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    function nextCourseBar(row, i) {
+      const bar = el("div", "rv-next");
+      const paint = () => {
+        bar.textContent = "";
+        const ok = courseDone(row);
+        const all = realCourses(), done = all.filter(courseDone).length;
+        const left = [];
+        if (!contentDone(row)) left.push("course content");
+        if (!skillDone(row)) left.push("skill mapping");
+        if (!revDone(row)) left.push("revision");
+        bar.className = "rv-next" + (ok ? " is-done" : "");
+        bar.appendChild(el("span", "rv-next-say", ok ? `This course is done ✓ · ${done} of ${all.length} courses done`
+          : `Still to do here: ${left.join(", ")} · ${done} of ${all.length} courses done`));
+        const j = nextIdx(i);
+        if (j < 0 && ok) {
+          const sub = el("button", "btn btn-gold", "All courses done — Submit the Syllabus");
+          sub.type = "button";
+          sub.addEventListener("click", () => { const b = document.getElementById("btn-submit"); if (b) b.click(); });
+          bar.appendChild(sub);
+        } else if (j >= 0) {
+          const nx = data[j];
+          const go = el("button", "btn " + (ok ? "btn-gold" : "btn-ghost"), `Next course → ${nx.course_title || nx.course_code}`);
+          go.type = "button";
+          go.addEventListener("click", () => {
+            say(`Next course: ${nx.course_title || nx.course_code}.`);
+            goCourse(j);
+          });
+          bar.appendChild(go);
+        }
+      };
+      stepPainters.add(paint);
+      paint();
+      return bar;
+    }
+
+    // what is typed: the course's steps, its revision and the counts follow
+    let lastDone = -1, rq = 0, cheered = false, wasOk = null;
+    function repaintSteps() {
+      stepPainters.forEach(fn => { try { fn(); } catch (_) { /* a removed course */ } });
+      const all = realCourses(), done = all.filter(courseDone).length;
+      if (done !== lastDone) {
+        lastDone = done;
+        if (!nav.contains(document.activeElement)) paintNav();
+      }
+      holdSubmit(all, done);
+    }
+    const soon = () => { if (!rq) rq = requestAnimationFrame(() => { rq = 0; repaintSteps(); }); };
+    if (REV) {
+      list.addEventListener("input", soon);
+      list.addEventListener("change", soon);
+      list.addEventListener("click", soon);
+      document.addEventListener("skills:changed", soon);
+    }
+    // Submit once every course is done; before that it says which is left
+    function holdSubmit(all, done) {
+      const b = document.getElementById("btn-submit");
+      if (!b || !REV || CTX.readonly) return;
+      const ok = all.length > 0 && done === all.length;
+      b.classList.toggle("rv-wait", !ok);
+      b.classList.toggle("rv-ready", ok);
+      b.title = ok ? "" : `Finish every course first — ${done} of ${all.length} done`;
+      // the last course finished here: a cheer (not on opening a page already done)
+      if (ok && wasOk === false && !cheered) {
+        cheered = true;
+        if (window.BosVoice && window.BosVoice.cheer) window.BosVoice.cheer("All courses done! Now submit the Syllabus.");
+      }
+      wasOk = ok;
+    }
+    if (REV && !CTX.readonly) {
+      const b = document.getElementById("btn-submit");
+      if (b) b.addEventListener("click", e => {
+        const all = realCourses();
+        const j = all.length ? nextIdx(-1) : -1;
+        if (j < 0) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const left = all.filter(r => !courseDone(r)).length;
+        const r = data[j];
+        if (window.Toast) window.Toast.info(`${left} course${left === 1 ? "" : "s"} still to finish. Opening ${r.course_title || r.course_code}.`,
+          { title: "Not yet" });
+        say(`${left} course${left === 1 ? "" : "s"} still to finish. Let's open ${r.course_title || r.course_code}.`);
+        goCourse(j);
+      }, true);
     }
 
     /* Opened from a course of the Curriculum table: when its syllabus is in,
@@ -5986,7 +6351,8 @@
       const code = String(row.course_code || "").trim().toUpperCase();
       const bar = el("div", "sheet-next");
       bar.appendChild(backToTable());
-      if (!CTX.readonly && (IS_BATCH || CTX.revision_url)) {
+      // (the current batch revises each course on this page, under its modules)
+      if (!CTX.readonly && IS_BATCH) {
         // named by the course's title (its code when it has none yet)
         const name = String(row.course_title || "").trim() || code;
         const on = el("a", "btn btn-gold btn-sm", `Course Revision of ${name} →`);
@@ -6064,7 +6430,9 @@
       find.setAttribute("aria-label", "Search courses by code or title");
       row1.appendChild(lab("Search", find));
       const shown = data.filter(inBatch);
-      row1.appendChild(el("span", "syl-nav-count", `${shown.filter(isFilled).length} of ${shown.length} courses filled`));
+      row1.appendChild(el("span", "syl-nav-count" + (REV && shown.length && shown.every(courseDone) ? " is-done" : ""),
+        REV ? `${shown.filter(courseDone).length} of ${shown.length} courses done`
+          : `${shown.filter(isFilled).length} of ${shown.length} courses filled`));
       if (CTX.skills) {
         // every course's skill mapping done: check them all in one place
         const mapped = shown.filter(skillMapped);
@@ -6109,9 +6477,12 @@
       const chips = el("div", "syl-courses");
       data.forEach((r, i) => {
         if (!inPick(r)) return;
-        const b = el("button", "syl-course" + (i === pick.idx ? " is-on" : "") + (isFilled(r) ? " is-filled" : ""));
+        // the current Syllabus: ✓ once the course's content, skill mapping and revision are done
+        const ok = REV ? courseDone(r) : isFilled(r);
+        const b = el("button", "syl-course" + (i === pick.idx ? " is-on" : "") + (ok ? " is-filled" : ""));
         b.type = "button";
-        b.appendChild(el("span", "syl-course-dot", isFilled(r) ? "✓" : String(i + 1)));
+        if (REV) b.title = ok ? "Done — content, skill mapping and revision" : "Not done yet";
+        b.appendChild(el("span", "syl-course-dot", ok ? "✓" : String(i + 1)));
         if (CTX.skills) {
           // a dot at the top once the course's skill mapping is done
           const done = skillMapped(r);
@@ -6134,7 +6505,9 @@
 
     function draw() {
       list.textContent = "";
+      stepPainters.clear();
       paintNav();
+      if (REV) soon();
       data.forEach((row, i) => {
         // with the picker, only the chosen course's sheet shows
         if (USE_NAV && data.length >= 2 && i !== pick.idx) return;

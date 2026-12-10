@@ -1,0 +1,229 @@
+"""Replicate from another programme, a page at a time, and each course's
+revision done in the Syllabus:
+
+- Curriculum: "Do you want to replicate?" — only the Curriculum is copied,
+  keep or start over, with the seconds it saved;
+- Syllabus: the newly added courses, and the same course in other
+  programmes, to replicate one or all (the course keeps its own Course
+  Information; its CO-PO mapping is its own to do);
+- each course's revision (more or less than 30%, each module's % of
+  change) is done in the Syllabus; Course Revision is built from it and has
+  no page of its own; the Syllabus is not submitted until every course's
+  revision is answered."""
+
+from test_workflow import login, make_department
+
+A, B = "BCMREG", "BBAREG"
+
+
+def _year(app):
+    from app.db import settings
+    with app.app_context():
+        return settings().get("academic_year") or app.config["ACADEMIC_YEAR"]
+
+
+def _course(code, title, text="Journal, ledger, trial balance"):
+    return {"course_code": code, "course_title": title, "outcomes": "CO1 text",
+            "objectives": "To explain", "co_table": [{"text": "Apply ledger rules", "bloom": "3"}],
+            "co_po": [{"PO1": "3"}], "articulation": {"PO1": "3"},
+            "modules": [{"title": "Ledgers", "hours": 12, "revised": text},
+                        {"title": "Balances", "hours": 12, "revised": text + " again"}],
+            "books": "A book", "text_books": "A text"}
+
+
+def _setup(app, with_b_curriculum=False):
+    from app.db import get_db, now
+    from app.workflow import batches, get_or_create_submission, save_draft
+    u, p = make_department(app, "COM")
+    year = _year(app)
+    with app.app_context():
+        db = get_db()
+        sub = get_or_create_submission("COM", year)
+        db.submissions.update_one({"_id": sub["_id"]}, {"$set": {"stages.dept_info": {
+            "status": "submitted", "updated_at": now(),
+            "data": {"programmes_offered": [
+                {"programme_code": A, "programme_name": "Bachelor of Commerce", "degree": "UG", "decision": "keep"},
+                {"programme_code": B, "programme_name": "Bachelor of Business Administration", "degree": "UG",
+                 "decision": "keep"}]}}}})
+        structure = [{"semester": 1, "course_code": "26COM1C01", "course_title": "Accounting", "credits": 4,
+                      "ltpe": "4-0-0-0"},
+                     {"semester": 1, "course_code": "26COM1C02", "course_title": "Economics", "credits": 3,
+                      "ltpe": "3-0-0-0"}]
+        save_draft("COM", year, "prog_curriculum",
+                   {"details": {"degree_level": "UG - 3 Year"}, "semester_structure": structure}, A)
+        if with_b_curriculum:
+            # B teaches Accounting too (another year's code), and a course of its own, with other credits
+            save_draft("COM", year, "prog_curriculum",
+                       {"details": {"degree_level": "UG - 3 Year"}, "semester_structure": [
+                           {"semester": 2, "course_code": "27COM1C01", "course_title": "Accounting", "credits": 5,
+                            "l": 5, "t": 0, "p": 0, "e": 0},
+                           {"semester": 1, "course_code": "26BBA1C09", "course_title": "Marketing", "credits": 3,
+                            "ltpe": "3-0-0-0"}]}, B)
+        save_draft("COM", year, "prog_syllabus",
+                   {"courses": [_course("26COM1C01", "Accounting"), _course("26COM1C02", "Economics")]}, A)
+        # B's earlier batch had Accounting (its previous version)
+        old = batches()["existing"]
+        if old and with_b_curriculum:
+            save_draft("COM", year, old[-1]["key"],
+                       {"courses": [_course("25COM1C01", "Accounting", "Old ledger text")]}, B)
+    return u, p, year
+
+
+def _sub(app, year):
+    from app.db import get_db
+    with app.app_context():
+        return get_db().submissions.find_one({"dept_code": "COM", "academic_year": year})
+
+
+def _part(sub, code, key):
+    return ((sub.get("programmes") or {}).get(code) or {}).get(key) or {}
+
+
+def test_curriculum_asks_to_replicate_and_copies_only_the_curriculum(app, client):
+    u, p, year = _setup(app)
+    login(client, u, p)
+    page = client.get(f"/department/stage/prog_curriculum/{B}").get_data(as_text=True)
+    assert "replicate.js" in page and f"/department/api/programme/{B}/replicate/curriculum" in page
+    assert not _part(_sub(app, year), B, "prog_curriculum").get("data")
+    r = client.post(f"/department/api/programme/{B}/replicate/curriculum", json={"source": A}).get_json()
+    assert r["ok"] and r["result"] == "copied" and r["seconds"] > 0 and "2 courses" in r["detail"]
+    sub = _sub(app, year)
+    cur = _part(sub, B, "prog_curriculum")["data"]
+    assert [x["course_code"] for x in cur["semester_structure"]] == ["26COM1C01", "26COM1C02"]
+    # only the Curriculum
+    assert not _part(sub, B, "prog_syllabus").get("data")
+    with app.app_context():
+        from app.db import get_db
+        assert get_db().audit.find_one({"action": "programme.replicate"})
+
+
+def test_curriculum_keep_adds_only_what_is_missing_and_start_over_replaces(app, client):
+    u, p, year = _setup(app, with_b_curriculum=True)
+    login(client, u, p)
+    url = f"/department/api/programme/{B}/replicate/curriculum"
+    r = client.post(url, json={"source": A, "mode": "keep"}).get_json()
+    assert r["result"] == "merged" and "1 course added" in r["detail"]
+    codes = [x["course_code"] for x in _part(_sub(app, year), B, "prog_curriculum")["data"]["semester_structure"]]
+    assert codes == ["27COM1C01", "26BBA1C09", "26COM1C02"]      # its own stay; Accounting already there
+    r = client.post(url, json={"source": A, "mode": "keep"}).get_json()
+    assert r["result"] == "kept" and r["seconds"] == 0
+    r = client.post(url, json={"source": A, "mode": "replace"}).get_json()
+    assert r["result"] == "copied"
+    codes = [x["course_code"] for x in _part(_sub(app, year), B, "prog_curriculum")["data"]["semester_structure"]]
+    assert codes == ["26COM1C01", "26COM1C02"]
+
+
+def test_a_submitted_curriculum_or_an_unknown_source_is_refused(app, client):
+    from app.db import get_db
+    u, p, year = _setup(app, with_b_curriculum=True)
+    login(client, u, p)
+    url = f"/department/api/programme/{B}/replicate/curriculum"
+    assert client.post(url, json={"source": "NOPE"}).status_code == 400
+    with app.app_context():
+        get_db().submissions.update_one({"dept_code": "COM"},
+                                        {"$set": {f"programmes.{B}.prog_curriculum.status": "submitted"}})
+    r = client.post(url, json={"source": A, "mode": "replace"}).get_json()
+    assert r["result"] == "locked" and not r["ok"]
+
+
+def test_syllabus_lists_new_and_shared_courses_and_replicates_them(app, client):
+    u, p, year = _setup(app, with_b_curriculum=True)
+    login(client, u, p)
+    from app import programme_fill as PF
+    from app.db import get_db
+    with app.app_context():
+        sub = _sub(app, year)
+        m = PF.syllabus_matches(sub, get_db().departments.find_one({"dept_code": "COM"}), B)
+    # Accounting (27COM1C01) is taught in A as 26COM1C01: the same course; Marketing is new
+    assert [c["course_code"] for c in m["shared"]] == ["27COM1C01"]
+    assert m["shared"][0]["from"][0]["code"] == A
+    assert [c["course_code"] for c in m["new"]] == ["26BBA1C09"]
+    page = client.get(f"/department/stage/prog_syllabus/{B}").get_data(as_text=True)
+    assert "Same course in other programmes" not in page          # (drawn by replicate.js)
+    assert f"/department/api/programme/{B}/replicate/syllabus" in page
+    r = client.post(f"/department/api/programme/{B}/replicate/syllabus",
+                    json={"courses": "all"}).get_json()
+    assert r["ok"] and r["result"] == "copied" and r["courses"] == ["27COM1C01"] and r["seconds"] > 0
+    courses = _part(_sub(app, year), B, "prog_syllabus")["data"]["courses"]
+    acc = next(c for c in courses if c["course_code"] == "27COM1C01")
+    # the content copied; its own Course Information; its CO-PO mapping its own to do
+    assert acc["modules"][0]["revised"] == "Journal, ledger, trial balance"
+    assert acc["credits"] == 5 and acc["ltpe"] == "5-0-0-0" and acc["semester"] == 2
+    assert "co_po" not in acc and "articulation" not in acc
+    # a course already written is kept, unless start over
+    r = client.post(f"/department/api/programme/{B}/replicate/syllabus",
+                    json={"courses": [{"course_code": "27COM1C01", "source": A}]}).get_json()
+    assert r["result"] == "kept"
+    with app.app_context():
+        assert get_db().audit.find_one({"action": "programme.replicate"})
+
+
+def test_course_revision_is_done_in_the_syllabus(app, client):
+    from app.db import get_db
+    from app.workflow import batches
+    u, p, year = _setup(app, with_b_curriculum=True)
+    with app.app_context():
+        assert batches()["existing"], "an earlier batch to revise against"
+    login(client, u, p)
+    client.post(f"/department/api/programme/{B}/replicate/syllabus", json={"courses": "all"})
+    page = client.get(f"/department/stage/prog_syllabus/{B}").get_data(as_text=True)
+    # each course's previous version, for its revision on this page
+    assert "Old ledger text" in page
+    # no Course Revision page: its old address opens the Syllabus
+    r = client.get(f"/department/stage/prog_revision/{B}")
+    assert r.status_code == 302 and r.headers["Location"].endswith(f"/department/stage/prog_syllabus/{B}")
+    syl = _part(_sub(app, year), B, "prog_syllabus")["data"]
+    acc = next(c for c in syl["courses"] if c["course_code"] == "27COM1C01")
+    # not answered yet: the Syllabus is not submitted, and says which course
+    chk = client.post(f"/department/api/prog_syllabus/{B}/validate", json=syl).get_json()
+    msgs = [i["message"] for i in chk["issues"] if i["level"] == "error"]
+    assert any("27COM1C01" in m and "30%" in m for m in msgs)
+    # answered: changed more than 30%, each module's % of change
+    acc["rev_band"] = "major"
+    for k, m in enumerate(acc["modules"]):
+        m["pct"] = 40 + k * 10
+    client.post(f"/department/api/prog_syllabus/{B}/save", json=syl)
+    rev = _part(_sub(app, year), B, "prog_revision")["data"]["courses"]
+    row = next(r for r in rev if r["course_code"] == "27COM1C01")
+    assert row["rev_band"] == "major" and row["avg_change"] == 45.0
+    assert row["modules"][0]["previous"].startswith("Ledgers (12 Hrs) — Old ledger text")
+    assert row["modules"][0]["revised"].startswith("Ledgers (12 Hrs) — Journal")
+    assert row["year_previous"] and row["prev_code"] == "25COM1C01"
+    # Marketing is a new course: no revision asked, none built
+    assert all(r["course_code"] != "26BBA1C09" for r in rev)
+    chk = client.post(f"/department/api/prog_syllabus/{B}/validate", json=syl).get_json()
+    assert not any("27COM1C01" in i["message"] and "30%" in i["message"]
+                   for i in chk["issues"] if i["level"] == "error")
+    with app.app_context():
+        assert get_db().submissions.find_one({"dept_code": "COM"})["programmes"][B]["prog_revision"]["status"] \
+            == "draft"
+
+
+def test_course_revision_is_no_longer_a_step():
+    from app.schema import STAGE_BY_KEY
+    from app.workflow import parts_for
+    stage = next(s for s in STAGE_BY_KEY.values() if s.get("parts"))
+    keys = parts_for(stage)
+    assert "prog_revision" not in keys and keys[:2] == ["prog_curriculum", "prog_syllabus"]
+    assert STAGE_BY_KEY["prog_revision"]["sections"][1]["threshold"] == 30
+
+
+def test_the_pages_carry_the_steps_the_voice_and_the_bands():
+    import pathlib
+    root = pathlib.Path(__file__).parent.parent
+    js = (root / "app/static/js/replicate.js").read_text()
+    stage = (root / "app/static/js/stage.js").read_text()
+    css = (root / "app/static/css/app.css").read_text()
+    assert not (root / "app/static/js/programme-fill.js").exists()
+    # the mascot asks, and speaks
+    assert "Do you want to replicate the Curriculum from a previous programme?" in js
+    assert "Yay! You saved" in js and "Go to the Syllabus" in js
+    assert "speechSynthesis" in js and "SpeechSynthesisUtterance" in js and "bos-voice" in js
+    assert "Newly added courses" in js and "Same course in other programmes" in js and "Replicate all" in js
+    # each course: content, skill mapping, revision, next
+    assert "Changed more than 30%" in stage and "Changed less than 30%" in stage
+    assert "function openRevision" in stage and "% change" in stage and "Next course →" in stage
+    assert "All courses done — Submit the Syllabus" in stage and "window.BosVoice" in stage
+    for cls in (".rp-guide", ".rv-steps", ".rv-band", ".rv-table", ".rv-pct"):
+        assert cls in css
+    assert "prefers-reduced-motion" in css.split("/* Replicate from another programme, with the speaking mascot")[1]

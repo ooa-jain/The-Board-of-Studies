@@ -31,14 +31,18 @@ def test_the_demo_programme_has_every_part(app, client):
         assert all(x.get("skill") for x in c["co_table"] if x.get("text"))
     assert {s["k"] for c in courses for m in c["modules"] for s in m["skill_spans"]} >= {
         "employability", "entrepreneurship", "skill_development"}
-    assert parts["prog_revision"]["data"]["courses"]
+    # each course's revision answered in the Syllabus, and Course Revision built from it
+    rev = parts["prog_revision"]["data"]["courses"]
+    assert rev and all(r["rev_band"] in ("major", "minor") and r["avg_change"] is not None for r in rev)
+    revised = [c for c in courses if c.get("rev_band")]
+    assert revised and all(m.get("pct") is not None and m.get("previous") for c in revised for m in c["modules"])
     batch = [k for k in parts if k.startswith("prog_syllabus_b")]
     assert batch, "each earlier batch filled"
     # it is offered to fill the others from
     from app import programme_fill as PF
     other = codes[1]
     with app.app_context():
-        assert PF.sources(sub, dept, other)[0]["code"] == "TDEMOBCA"
+        assert PF.curriculum_sources(sub, dept, other)[0]["code"] == "TDEMOBCA"
 
 
 def test_the_test_login_has_the_demo_programme_from_the_start(app, client):
@@ -61,10 +65,9 @@ def test_the_test_login_has_the_demo_programme_from_the_start(app, client):
         assert ensure_test_demo({"dept_code": "COM"}, sub["academic_year"]) is None
 
 
-def test_a_programme_begun_is_offered_help_start_over_or_carry_on():
+def test_a_curriculum_begun_is_offered_start_over_or_carry_on():
     import pathlib
-    js = (pathlib.Path(__file__).parent.parent / "app/static/js/programme-fill.js").read_text()
-    assert "You have started filling" in js and "Help me fill it" in js
-    assert "Start over — replace everything with the copy" in js
-    assert "Carry on from where I left — keep what I filled or edited" in js
-    assert '["Start over", "btn-ghost"' in js and 'mode: "replace"' in js
+    js = (pathlib.Path(__file__).parent.parent / "app/static/js/replicate.js").read_text()
+    assert "already has courses. Start over, or carry on from where you left?" in js
+    assert "Carry on — keep what I filled, add only the courses not here" in js
+    assert "Start over — replace it with the copy" in js

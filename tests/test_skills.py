@@ -128,9 +128,8 @@ def test_the_route_marks_one_module(app, client, monkeypatch):
     r = client.post("/department/api/prog_syllabus/BCMREG/skills",
                     json={"course_title": "Accounting", "lines": ["Apply ledger rules", "Plan a venture"]})
     assert r.status_code == 200 and r.get_json()["tags"] == ["skill_development", "entrepreneurship"]
-    # Course Revision has no skill highlights now
-    page = client.get("/department/stage/prog_revision/BCMREG").get_data(as_text=True)
-    assert "skills: null" in page
+    # Course Revision has no page of its own (nor skill highlights) now
+    assert client.get("/department/stage/prog_revision/BCMREG").status_code == 302
     assert client.post("/department/api/prog_revision/BCMREG/skills", json={"text": "Ledgers"}).status_code in (404, 405)
 
 

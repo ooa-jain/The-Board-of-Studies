@@ -6293,38 +6293,208 @@ html[data-theme="dark"] .pf-bar {
 html[data-theme="dark"] .pf-bar i {
   background: linear-gradient(90deg, #2d63c8, #22c08a);
 }
-html[data-theme="dark"] .pf-walk-card {
-  background: #121519;
-  border: 2px solid #2d63c8;
-  box-shadow: 0 14px 40px rgba(16, 38, 84, 0.22);
-}
-html[data-theme="dark"] .pf-walk.is-cheer .pf-walk-card {
-  border-color: #22c08a;
-  box-shadow: 0 0 0 6px rgba(34, 192, 138, 0.18), 0 14px 40px rgba(16, 38, 84, 0.22);
-}
-html[data-theme="dark"] .pf-walk-say {
-  color: #a9c5ef;
-}
-html[data-theme="dark"] .pf-walk-count {
-  color: #a1abbe;
-}
-html[data-theme="dark"] .pf-walk-bar {
-  background: #171f2d;
-}
-html[data-theme="dark"] .pf-walk-bar i {
-  background: linear-gradient(90deg, #2d63c8, #22c08a);
-}
-html[data-theme="dark"] .pf-typing {
-  outline: 3px solid #2d63c8 !important;
-}
-html[data-theme="dark"] .pf-congrats-text {
-  color: #b5c0d6;
-}
-html[data-theme="dark"] .pf-congrats-list {
-  color: #b5c0d6;
-}
 html[data-theme="dark"] .pf-confetti i {
   background: #f0707f;
+}
+html[data-theme="dark"] .rp-guide {
+  background: linear-gradient(135deg, #0d1827, #2c270f);
+  border: 2px solid #2a364d;
+  box-shadow: 0 10px 28px rgba(16, 38, 84, 0.1);
+}
+html[data-theme="dark"] .rp-guide.rp-yay {
+  border-color: #22c08a;
+  background: linear-gradient(135deg, #0e2b1e, #2c270f);
+}
+html[data-theme="dark"] .rp-bubble {
+  background: #121519;
+  border: 1px solid #273348;
+}
+html[data-theme="dark"] .rp-bubble::before {
+  background: #121519;
+  border-left: 1px solid #273348;
+  border-bottom: 1px solid #273348;
+}
+html[data-theme="dark"] .rp-say {
+  color: #a9c5ef;
+}
+html[data-theme="dark"] .rp-icon {
+  border: 1px solid #2a364d;
+  background: #0d1827;
+  color: #acc2ec;
+}
+html[data-theme="dark"] .rp-icon:hover {
+  background: #101c30;
+}
+html[data-theme="dark"] .rp-pick {
+  color: #b5c0d6;
+}
+html[data-theme="dark"] .rp-modes {
+  background: #312a10;
+  border: 1px solid #f4d77a;
+}
+html[data-theme="dark"] .rp-mode-q {
+  color: #ffd666;
+}
+html[data-theme="dark"] .rp-h {
+  color: #a1abbe;
+}
+html[data-theme="dark"] .rp-list {
+  border: 1px solid #263247;
+}
+html[data-theme="dark"] .rp-item {
+  border-bottom: 1px solid #232f41;
+}
+html[data-theme="dark"] .rp-item:last-child {
+  border-bottom: 0;
+}
+html[data-theme="dark"] .rp-item.is-filled {
+  background: #0e2a1c;
+}
+html[data-theme="dark"] .rp-dot {
+  background: #0f182d;
+  color: #acc2ec;
+}
+html[data-theme="dark"] .rp-item.is-filled .rp-dot {
+  background: #22c08a;
+  color: #ffffff;
+}
+html[data-theme="dark"] .rp-code {
+  color: #b5c0d6;
+}
+html[data-theme="dark"] .rp-from,
+html[data-theme="dark"] .rp-from-one {
+  color: #a1abbe;
+}
+html[data-theme="dark"] .rp-none {
+  color: #a1abbe;
+}
+html[data-theme="dark"] .rp-float {
+  border-color: #22c08a;
+}
+html[data-theme="dark"] .rv-step {
+  background: #131926;
+  border: 1px solid #273349;
+  color: #a1abbe;
+}
+html[data-theme="dark"] .rv-step-n {
+  background: #121519;
+  border: 2px solid #333f56;
+}
+html[data-theme="dark"] .rv-step-w strong {
+  color: #b5c0d6;
+}
+html[data-theme="dark"] .rv-step.is-now {
+  background: #0e182a;
+  border-color: #2d63c8;
+}
+html[data-theme="dark"] .rv-step.is-now .rv-step-n {
+  border-color: #2d63c8;
+  color: #acc2ec;
+}
+html[data-theme="dark"] .rv-step.is-done {
+  background: #0f2d1f;
+  border-color: #366551;
+}
+html[data-theme="dark"] .rv-step.is-done .rv-step-n {
+  background: #22c08a;
+  border-color: #22c08a;
+  color: #ffffff;
+}
+html[data-theme="dark"] .rv-box {
+  border: 2px dashed #2a364d;
+  background: #0c1724;
+}
+html[data-theme="dark"] .rv-box.is-major {
+  border-color: #f0a35c;
+  background: #2a1c0e;
+}
+html[data-theme="dark"] .rv-box.is-minor {
+  border-color: #7fb3f5;
+  background: #0d1827;
+}
+html[data-theme="dark"] .rv-box.is-done {
+  border-color: #22c08a;
+}
+html[data-theme="dark"] .rv-box.is-new {
+  border-color: #273349;
+  background: #111623;
+}
+html[data-theme="dark"] .rv-title {
+  color: #a9c5ef;
+}
+html[data-theme="dark"] .rv-meta,
+html[data-theme="dark"] .rv-say {
+  color: #a1abbe;
+}
+html[data-theme="dark"] .rv-q {
+  color: #b5c0d6;
+}
+html[data-theme="dark"] .rv-band {
+  border: 2px solid #2a384e;
+  background: #121519;
+  color: #b5c0d6;
+}
+html[data-theme="dark"] .rv-band strong {
+  color: #a9c5ef;
+}
+html[data-theme="dark"] .rv-band span {
+  color: #a1abbe;
+}
+html[data-theme="dark"] .rv-band:hover:not(:disabled) {
+  border-color: #2d63c8;
+}
+html[data-theme="dark"] .rv-band.is-on {
+  border-color: #2d63c8;
+  box-shadow: 0 0 0 4px rgba(45, 99, 200, 0.15);
+  background: #0e182a;
+}
+html[data-theme="dark"] .rv-sum {
+  color: #b5c0d6;
+}
+html[data-theme="dark"] .rv-warn {
+  color: #f99f6c;
+}
+html[data-theme="dark"] .rv-prev-k {
+  color: #a1abbe;
+}
+html[data-theme="dark"] .rv-prev-text {
+  background: #0e1523;
+}
+html[data-theme="dark"] .rv-next {
+  background: #131926;
+  border: 1px solid #273349;
+}
+html[data-theme="dark"] .rv-next.is-done {
+  background: #0f2d1f;
+  border-color: #366551;
+}
+html[data-theme="dark"] .rv-next-say {
+  color: #b5c0d6;
+}
+html[data-theme="dark"] .rv-pop-say {
+  color: #b5c0d6;
+}
+html[data-theme="dark"] .rv-scroll {
+  border: 1px solid #273349;
+}
+html[data-theme="dark"] .rv-table th,
+html[data-theme="dark"] .rv-table td {
+  border: 1px solid #263247;
+}
+html[data-theme="dark"] .rv-table th {
+  background: #131926;
+}
+html[data-theme="dark"] .rv-table td.rv-k {
+  color: #b5c0d6;
+}
+html[data-theme="dark"] .rv-table td.rv-now {
+  background: #0c1724;
+}
+html[data-theme="dark"] .rv-table td.rv-avg {
+  color: #a9c5ef;
+}
+html[data-theme="dark"] #btn-submit.rv-ready {
+  box-shadow: 0 0 0 0 rgba(34, 192, 138, 0.6);
 }
 
 /* ---- erp.css ---- */

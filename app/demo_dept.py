@@ -610,7 +610,10 @@ def fill_all(year):
             continue
         save_draft(CODE, year, key, sample(key, files=files, year=year))
         done += 1
-    part_keys = [p["key"] for p in PARTS] + [b["key"] for b in batches().get("existing", [])]
+    # the earlier batches before the current Syllabus: each course's revision
+    # (answered in the Syllabus) compares it with its previous version there
+    part_keys = (["prog_curriculum"] + [b["key"] for b in batches().get("existing", [])]
+                 + [p["key"] for p in PARTS if p["key"] not in ("prog_curriculum", "prog_revision")])
     for prog in PROGRAMMES:
         code = prog["programme_code"]
         for key in part_keys:
@@ -618,7 +621,10 @@ def fill_all(year):
                 continue
             if (((sub.get("programmes") or {}).get(code) or {}).get(key) or {}).get("status") == "submitted":
                 continue
-            save_draft(CODE, year, key, sample(key, prog, files, year), code)
+            data = sample(key, prog, files, year)
+            if key == "prog_syllabus":
+                with_revision(data, get_or_create_submission(CODE, year), code)
+            save_draft(CODE, year, key, data, code)
             done += 1
     return done
 
@@ -668,6 +674,30 @@ def with_skill_mapping(syllabus):
     return syllabus
 
 
+def with_revision(syllabus, sub, code):
+    """Each demo course's revision answered, as a department does it in the
+    Syllabus: more or less than 30%, each module's % of change, and its
+    previous text from the earlier batch."""
+    from .workflow import course_revisable, not_revised_codes, previous_courses
+    prev = previous_courses(sub, code)
+    skip = not_revised_codes(sub, code)
+    for i, c in enumerate(syllabus.get("courses") or []):
+        if not isinstance(c, dict) or not course_revisable(c, prev, skip):
+            continue
+        p = prev.get(str(c.get("course_code") or "").strip().upper()) or {}
+        major = c.get("rev_band") == "major" if c.get("rev_band") else i % 3 == 0
+        c["rev_band"] = "major" if major else "minor"
+        for k, m in enumerate(c.get("modules") or []):
+            if not isinstance(m, dict):
+                continue
+            pm = p.get("modules") or []
+            if k < len(pm) and not m.get("previous"):
+                m["previous"] = pm[k]
+            if m.get("pct") in (None, ""):
+                m["pct"] = (35 + 5 * (k % 4)) if major else (10 + 4 * (k % 4))
+    return syllabus
+
+
 def fill_test_demo(dept_code, year):
     """The demo programme in the test department, every part filled (drafts).
     Returns (programme, parts filled)."""
@@ -691,7 +721,11 @@ def fill_test_demo(dept_code, year):
         data["programmes_offered"] = [prog] + [p for p in (data.get("programmes_offered") or offered)]
         save_draft(dept_code, year, "dept_info", data,
                    status="submitted" if info.get("status") == "submitted" else "draft")
-    part_keys = [p["key"] for p in PARTS] + [b["key"] for b in batches().get("existing", [])]
+    # the earlier batches before the current Syllabus: each course's revision
+    # compares it with its previous version there. Course Revision is built
+    # from the Syllabus, not filled on its own.
+    part_keys = (["prog_curriculum"] + [b["key"] for b in batches().get("existing", [])]
+                 + [p["key"] for p in PARTS if p["key"] not in ("prog_curriculum", "prog_revision")])
     n = 0
     for key in part_keys:
         if key not in STAGE_BY_KEY:
@@ -705,6 +739,7 @@ def fill_test_demo(dept_code, year):
             data["courses"] = [event_management_syllabus(year)] + [
                 c for c in data.get("courses") or [] if c.get("course_code") != EVENT_MANAGEMENT_ROW["course_code"]]
             with_skill_mapping(data)
+            with_revision(data, get_or_create_submission(dept_code, year), code)
         save_draft(dept_code, year, key, data, code)
         n += 1
     return prog, n
