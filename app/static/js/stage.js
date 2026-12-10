@@ -7438,6 +7438,11 @@
       if (new Blob([JSON.stringify(state)]).size >= 60000) { e.preventDefault(); e.returnValue = ""; }
     });
     window.addEventListener("pagehide", () => { if (dirty) save(true); });
+    // programme-fill.js: what is typed is saved before a programme is filled from another
+    window.__stageSave = () => (dirty ? save() : Promise.resolve(true));
+    // …and, once a part is copied into this page's record, nothing on this
+    // page is sent on the way out, so the copy is not written over
+    window.__stageHold = () => { clearTimeout(saveTimer); dirty = false; dropCopy(); };
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden" && dirty) save(true);
     });

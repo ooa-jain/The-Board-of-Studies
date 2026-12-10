@@ -621,3 +621,90 @@ def fill_all(year):
             save_draft(CODE, year, key, sample(key, prog, files, year), code)
             done += 1
     return done
+
+
+# ---------------------------------------------------------------------------
+# The test login's demo programme: one programme with every part filled —
+# Curriculum, the current Syllabus (Event Management first), each earlier
+# batch's Syllabus, Course Revision, and a skill mapping — to fill other
+# programmes from ("Fill from another programme").
+# ---------------------------------------------------------------------------
+
+TEST_DEMO = {"programme_code": "TDEMOBCA",
+             "programme_name": "Demo Programme — Bachelor of Computer Applications (all sample data)",
+             "degree": "UG", "source": "new", "decision": "keep"}
+
+# words that mark a phrase, as the Office would colour it by hand
+_SKILL_WORDS = {
+    "employability": ("industry", "career", "job", "manager", "staff", "corporate", "public relation", "media",
+                      "responsib", "professional", "practice", "role"),
+    "entrepreneurship": ("budget", "business", "venture", "start-up", "startup", "license", "taxes", "planning",
+                         "blueprint", "innovation", "product", "market"),
+}
+
+
+def _demo_skill(text):
+    t = str(text or "").lower()
+    for k, words in _SKILL_WORDS.items():
+        if any(w in t for w in words):
+            return k
+    return "skill_development"
+
+
+def with_skill_mapping(syllabus):
+    """A sample syllabus with its skill mapping done: every phrase of every
+    module coloured, and every CO."""
+    from .skills import split_phrases, spans_tags
+    import re as _re
+    for r in syllabus.get("courses") or []:
+        for m in r.get("modules") or []:
+            text = str(m.get("revised") or "")
+            spans = [{"t": p, "k": _demo_skill(p) if _re.search(r"[A-Za-z]{2}", p) else ""}
+                     for p in split_phrases(text)]
+            m.update(skill_spans=spans, skills_text=text, skills=spans_tags(spans))
+        for c in r.get("co_table") or []:
+            if str(c.get("text") or "").strip():
+                c.update(skill=_demo_skill(c["text"]), skill_text=c["text"])
+    return syllabus
+
+
+def fill_test_demo(dept_code, year):
+    """The demo programme in the test department, every part filled (drafts).
+    Returns (programme, parts filled)."""
+    from .schema import PARTS
+    from .workflow import (batches, get_or_create_submission, offered_programmes, programmes_of,
+                           save_draft, stage_state)
+    db = get_db()
+    dept = db.departments.find_one({"dept_code": dept_code})
+    sub = get_or_create_submission(dept_code, year)
+    prog = dict(TEST_DEMO)
+    code = prog["programme_code"]
+    # offered in Department Information, first in the list
+    offered = offered_programmes(sub)
+    if offered is None:
+        offered = [{"programme_code": p["programme_code"], "programme_name": p["programme_name"],
+                    "degree": p.get("degree") or "UG", "source": "catalogue", "decision": "keep"}
+                   for p in programmes_of(sub, dept)]
+    if not any(str(p.get("programme_code") or "").upper() == code for p in offered):
+        info = stage_state(sub, "dept_info")
+        data = dict(info.get("data") or {})
+        data["programmes_offered"] = [prog] + [p for p in (data.get("programmes_offered") or offered)]
+        save_draft(dept_code, year, "dept_info", data,
+                   status="submitted" if info.get("status") == "submitted" else "draft")
+    part_keys = [p["key"] for p in PARTS] + [b["key"] for b in batches().get("existing", [])]
+    n = 0
+    for key in part_keys:
+        if key not in STAGE_BY_KEY:
+            continue
+        data = sample(key, prog, {}, year)
+        if key == "prog_curriculum":
+            struct = [r for r in data.get("semester_structure") or [] if isinstance(r, dict)]
+            if not any(r.get("course_code") == EVENT_MANAGEMENT_ROW["course_code"] for r in struct):
+                data["semester_structure"] = struct + [dict(EVENT_MANAGEMENT_ROW)]
+        if key == "prog_syllabus":
+            data["courses"] = [event_management_syllabus(year)] + [
+                c for c in data.get("courses") or [] if c.get("course_code") != EVENT_MANAGEMENT_ROW["course_code"]]
+            with_skill_mapping(data)
+        save_draft(dept_code, year, key, data, code)
+        n += 1
+    return prog, n

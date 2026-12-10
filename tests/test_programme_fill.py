@@ -175,3 +175,37 @@ def test_an_unknown_source_or_step_is_refused(app, client):
     assert client.post(url, json={"source": A, "key": "dept_info"}).status_code == 400
     assert client.post(f"/department/api/programme/NOPE/fill/step",
                        json={"source": A, "key": "prog_curriculum"}).status_code == 404
+
+
+def test_each_step_names_the_page_the_walk_opens(app, client):
+    u, p, year = _setup(app)
+    login(client, u, p)
+    info = client.get(f"/department/api/programme/{B}/fill").get_json()
+    by = {s["key"]: s for s in info["steps"]}
+    assert by["prog_curriculum"]["url"] == f"/department/stage/prog_curriculum/{B}"
+    assert by["prog_revision"]["page"] == "prog_revision"
+    # the skill mapping is shown on the current Syllabus
+    assert by["skills"]["page"] == "prog_syllabus" and by["skills"]["url"].endswith(f"/prog_syllabus/{B}")
+    batches = [s for s in info["steps"] if s["key"].startswith("prog_syllabus_b")]
+    assert all(s["url"].endswith("?view=syllabus") for s in batches)
+    for s in info["steps"]:
+        assert client.get(s["url"]).status_code == 200
+
+
+def test_the_walk_goes_page_by_page_to_a_congratulations():
+    import pathlib
+    js = (pathlib.Path(__file__).parent.parent / "app/static/js/programme-fill.js").read_text()
+    css = (pathlib.Path(__file__).parent.parent / "app/static/css/app.css").read_text()
+    stage = (pathlib.Path(__file__).parent.parent / "app/static/js/stage.js").read_text()
+    # one click: the choice is saved and the walk goes from page to page
+    assert "Fill it — one click" in js and "sessionStorage" in js and "location.href = step.url" in js
+    # the mascot hops from box to box, and says where it goes next
+    assert "pf-typing" in js and "pf-walker" in js and "Time to go to the next batch" in js
+    # Stop, and a congratulations at the end that sends to check and edit
+    assert '"Stop"' in js and 'action: "stop"' in js and "Congratulations!" in js and "Check the Curriculum" in js
+    # what is typed is saved first; a copied part is not written over on the way out
+    assert "window.__stageSave" in stage and "window.__stageHold" in stage and "__stageHold()" in js
+    for cls in (".pf-walk", ".pf-walker", ".pf-typing", ".pf-confetti"):
+        assert cls in css
+    reduced = css.split("/* Fill from another programme: the walk")[1]
+    assert "prefers-reduced-motion" in reduced

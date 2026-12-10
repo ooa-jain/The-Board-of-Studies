@@ -6293,6 +6293,39 @@ html[data-theme="dark"] .pf-bar {
 html[data-theme="dark"] .pf-bar i {
   background: linear-gradient(90deg, #2d63c8, #22c08a);
 }
+html[data-theme="dark"] .pf-walk-card {
+  background: #121519;
+  border: 2px solid #2d63c8;
+  box-shadow: 0 14px 40px rgba(16, 38, 84, 0.22);
+}
+html[data-theme="dark"] .pf-walk.is-cheer .pf-walk-card {
+  border-color: #22c08a;
+  box-shadow: 0 0 0 6px rgba(34, 192, 138, 0.18), 0 14px 40px rgba(16, 38, 84, 0.22);
+}
+html[data-theme="dark"] .pf-walk-say {
+  color: #a9c5ef;
+}
+html[data-theme="dark"] .pf-walk-count {
+  color: #a1abbe;
+}
+html[data-theme="dark"] .pf-walk-bar {
+  background: #171f2d;
+}
+html[data-theme="dark"] .pf-walk-bar i {
+  background: linear-gradient(90deg, #2d63c8, #22c08a);
+}
+html[data-theme="dark"] .pf-typing {
+  outline: 3px solid #2d63c8 !important;
+}
+html[data-theme="dark"] .pf-congrats-text {
+  color: #b5c0d6;
+}
+html[data-theme="dark"] .pf-congrats-list {
+  color: #b5c0d6;
+}
+html[data-theme="dark"] .pf-confetti i {
+  background: #f0707f;
+}
 
 /* ---- erp.css ---- */
 html[data-theme="dark"] body.erp {

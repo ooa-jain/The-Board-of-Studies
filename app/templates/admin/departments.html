@@ -83,6 +83,9 @@
     <form method="post" action="{{ url_for('admin.test_sample_syllabus') }}"
           onsubmit="return confirm('Fill the test login’s first programme with a sample syllabus? Its own syllabus there is replaced.')">
       <button class="btn btn-ghost btn-sm">Fill sample syllabus</button></form>
+    <form method="post" action="{{ url_for('admin.test_demo_programme') }}"
+          title="One programme with every part filled — to fill the other programmes from">
+      <button class="btn btn-ghost btn-sm">Add demo programme (all sample data)</button></form>
     <form method="post" action="{{ url_for('admin.generate_credentials', dept_code=test_dept.dept_code) }}"
           onsubmit="return confirm('Make a new password for the test login?')">
       <button class="btn btn-ghost btn-sm">New password</button></form>

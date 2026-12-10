@@ -1102,8 +1102,15 @@ def api_fill_info(programme_code):
         or (srcs[0]["code"] if srcs else "")
     if source not in {s["code"] for s in srcs}:
         return jsonify({"ok": False, "error": "No programme to fill from yet."}), 400
+    steps = PF.steps(sub, source, programme_code)
+    for st in steps:
+        # the page each step fills, for the walk through it
+        page = "prog_syllabus" if st["key"] == PF.SKILLS_STEP else st["key"]
+        st["page"] = page
+        st["url"] = url_for("dept.stage", stage_key=page, programme_code=programme_code) + (
+            "?view=syllabus" if STAGE_BY_KEY[page].get("existing_batch") else "")
     return jsonify({"ok": True, "source": source, "sources": srcs,
-                    "steps": PF.steps(sub, source, programme_code), "job": PF.job(sub, programme_code)})
+                    "steps": steps, "job": PF.job(sub, programme_code)})
 
 
 @bp.post("/api/programme/<programme_code>/fill/step")

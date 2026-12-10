@@ -947,6 +947,24 @@ def test_sample_syllabus():
     return redirect(url_for("admin.departments"))
 
 
+@bp.post("/test-demo-programme")
+@admin_required
+def test_demo_programme():
+    """Departments › Test login › Add demo programme: one programme in the
+    test department with every part filled — Curriculum, every batch's
+    Syllabus, Course Revision and the skill mapping — to fill the test
+    department's other programmes from."""
+    from . import demo_dept
+    if not get_db().departments.find_one({"dept_code": TEST_CODE}):
+        flash("Create the test login first.", "error")
+        return redirect(url_for("admin.departments"))
+    prog, n = demo_dept.fill_test_demo(TEST_CODE, _year())
+    audit(_actor(), "test.demo_programme", TEST_CODE, detail={"programme": prog["programme_code"], "parts": n})
+    flash(f"Demo programme {prog['programme_code']} added to the test login with all {n} parts filled. "
+          "Sign in as the test login, open another programme, and use “Fill from another programme”.", "success")
+    return redirect(url_for("admin.departments"))
+
+
 @bp.post("/test-login")
 @admin_required
 def test_login_create():
