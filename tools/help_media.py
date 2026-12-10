@@ -761,7 +761,7 @@ def sec_replicate(r):
     r.page.locator(".rp-syl").wait_for(state="visible", timeout=10000)
     r.shot("replicate_syllabus", ".rp-syl")
     r.point(".rp-syl", "replicate.syllabus", scroll=False)
-    r.click(".rp-syl .rp-acts .btn-gold", scroll=False)
+    r.click(".rp-syl .rp-acts .btn-gold")          # below the list of courses: scrolled to first
     r.page.locator(".rp-screen-tick").wait_for(state="visible", timeout=60000)
     r.landed()
     r.point(".rp-screen-card", "replicate.syldone", scroll=False)
