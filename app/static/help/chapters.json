@@ -3,66 +3,72 @@
   "title": "Signing in and your home page",
   "sub": "Sign in, say who you are, find your way",
   "start": 0.0,
-  "end": 112.17
+  "end": 120.89
  },
  {
   "title": "Department Information",
   "sub": "Stage 1 · the programmes you run",
-  "start": 112.17,
-  "end": 179.09
+  "start": 120.89,
+  "end": 191.33
  },
  {
   "title": "Pre-BoS",
   "sub": "Stage 2 · signed DIAC, DPAC and minutes",
-  "start": 179.09,
-  "end": 240.33
+  "start": 191.33,
+  "end": 256.33
  },
  {
   "title": "BoS Documents",
   "sub": "Stage 3 · the meeting and its documents",
-  "start": 240.33,
-  "end": 280.73
+  "start": 256.33,
+  "end": 298.65
  },
  {
   "title": "Curriculum",
   "sub": "Stage 4 · a programme's Curriculum",
-  "start": 280.73,
-  "end": 415.45
+  "start": 298.65,
+  "end": 466.53
+ },
+ {
+  "title": "Replicate from another programme",
+  "sub": "Its Curriculum and its courses, copied box by box",
+  "start": 466.53,
+  "end": 559.9
  },
  {
   "title": "Syllabus",
   "sub": "One sheet per course",
-  "start": 415.45,
-  "end": 490.97
+  "start": 559.9,
+  "end": 654.58
  },
  {
-  "title": "Course Revision",
-  "sub": "Previous and revised syllabus",
-  "start": 490.97,
-  "end": 521.73
+  "title": "Skill mapping and course revision",
+  "sub": "Extract, check, acknowledge — then less or greater than 30%",
+  "start": 654.58,
+  "end": 834.1
  },
  {
   "title": "Earlier batches",
-  "sub": "The same three parts for each earlier batch",
-  "start": 521.73,
-  "end": 554.93
+  "sub": "A Curriculum and a Syllabus for each earlier batch",
+  "start": 834.1,
+  "end": 870.34
  },
  {
   "title": "Checking and submitting",
   "sub": "Autosave, the checks, Submit",
-  "start": 554.93,
-  "end": 696.29
+  "start": 870.34,
+  "end": 1035.78
  },
  {
   "title": "Reports",
   "sub": "See your submission",
-  "start": 696.29,
-  "end": 736.68
+  "start": 1035.78,
+  "end": 1083.31
  },
  {
   "title": "Version history, password and help",
   "sub": "",
-  "start": 736.68,
-  "end": 808.28
+  "start": 1083.31,
+  "end": 1169.51
  }
 ]
