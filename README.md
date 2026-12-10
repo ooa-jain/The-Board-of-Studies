@@ -46,12 +46,20 @@ Table 2 credit table.
 | 0 | Department Information | Confirms the department record and the programmes mapped to it (UG and PG) |
 | 1 | **Pre-BoS** | Uploads the signed DIAC and DPAC compositions |
 | 2 | **BoS Documents** | Enters the BoS date and uploads: BoS composition · Vision, Mission and Program Overview · Minutes · Geotagged photos · External member profiles · Attendance sheet · Stakeholder feedback (curriculum, and new program if any) |
-| 3 | **Curriculum** | Opens each mapped programme (UG / PG) and fills its **Curriculum** (Curriculum Matrix template), **Syllabus** (syllabus template) and **Course Revision** (Course Revisions Log 2026) |
+| 3 | **Curriculum** | Opens each mapped programme (UG / PG) and fills its **Curriculum** (Curriculum Matrix template) and **Syllabus** (syllabus template). In the Syllabus, course by course: the content, the **skill mapping** (Extract → check and edit → tick and acknowledge) and the **course revision** (less or greater than 30% changed, each module's % of change, the previous year / code / title). The **Course Revision** document (Course Revisions Log 2026) is made from these answers |
 
 Auto-filled: programme code and name, degree, batch, department and BoS date are carried into
 every form; credits and total marks work themselves out; the credit classification follows the
 programme structure; "Fill in all courses" lists every course in the Syllabus with its title,
 credits and hours; the revision log counts its major and minor revisions.
+
+**Replicate:** a programme's Curriculum can be copied from another programme the department has
+filled (a full-screen question on entering it; the copy is walked box by box), then its courses
+in the Syllabus ("Replicate" / "Replicate all"). Each copied course gets this programme's own
+Course Information; its CO-PO mapping, skill mapping and revision are done afresh.
+
+**Test login:** its test programme (TDEMOBCA) has every part filled, to replicate from; "Fill it
+again" fills it afresh and "Delete all data" (sidebar) clears everything the test login filled.
 
 ---
 

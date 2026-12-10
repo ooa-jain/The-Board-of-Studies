@@ -145,6 +145,7 @@ def test_syllabus_lists_new_and_shared_courses_and_replicates_them(app, client):
         get_db().submissions.update_one({"dept_code": "COM"}, {"$set": {
             f"programmes.{A}.prog_syllabus.data.courses.0.rev_band": "major",
             f"programmes.{A}.prog_syllabus.data.courses.0.modules.0.pct": 50,
+            f"programmes.{A}.prog_syllabus.data.courses.0.skills_ack": True,
             f"programmes.{A}.prog_syllabus.data.courses.0.modules.0.skills_text": "Journal",
             f"programmes.{A}.prog_syllabus.data.courses.0.co_table.0.skill_text": "Apply ledger rules"}})
     r = client.post(f"/department/api/programme/{B}/replicate/syllabus",
@@ -160,6 +161,8 @@ def test_syllabus_lists_new_and_shared_courses_and_replicates_them(app, client):
     assert "rev_band" not in acc and all("pct" not in m for m in acc["modules"])
     # and its skill mapping is extracted here (that opens its revision)
     assert not any(k.startswith("skill") for m in acc["modules"] + acc["co_table"] for k in m)
+    # and checked and acknowledged here, after its extract
+    assert "skills_ack" not in acc
     # a course already written is kept, unless start over
     r = client.post(f"/department/api/programme/{B}/replicate/syllabus",
                     json={"courses": [{"course_code": "27COM1C01", "source": A}]}).get_json()
@@ -288,18 +291,64 @@ def test_the_ask_always_comes_and_the_syllabus_only_extracts_the_skill_mapping()
     # not shown; it opens "Go to the course revision", which asks less or
     # greater than 30%
     assert '"sheet-wrap" + (REV ? " rv-mode" : "")' in stage
-    assert "✓ Skill mapping extracted" in stage and "Go to the course revision →" in stage
+    assert "Go to the course revision →" in stage
     assert "if (!open) go.disabled = true;" in stage
-    assert "Extract the skill mapping above first — then this opens." in stage
+    assert "Extract the skill mapping above, then view and acknowledge it — then this opens." in stage
     assert "Is there any change in your course — less than 30% or greater than 30%?" in stage
     assert "Less than 30%" in stage and "Greater than 30%" in stage
     assert 'if (v === "major") { openRevision(row); return; }' in stage
-    assert "if (REV) { toRevision(row); return; }" in stage
-    # the skill mapping done: it asks for the course revision straight away,
-    # and the button sits beside the skill mapping too
-    assert "Skill mapping is done." in stage and 'go.addEventListener("click", () => { shut(); askBand(row); });' in stage
-    assert '"btn btn-gold rv-go-here"' in stage
+    # extracted: the skill mapping opens to check, edit and acknowledge
+    assert "if (REV) { skillReview(row, true); return; }" in stage
+    assert '" rv-go-here"' in stage and "askBand(row)" in stage
     assert ".sheet-wrap.rv-mode .sk-view" in css
+
+
+def test_the_skill_mapping_is_checked_edited_and_acknowledged_before_the_revision():
+    import pathlib
+    root = pathlib.Path(__file__).parent.parent
+    stage = (root / "app/static/js/stage.js").read_text()
+    css = (root / "app/static/css/app.css").read_text()
+    # the review: counts, COs and modules to click, a tick, then Acknowledge
+    assert "function skillReview(row, fresh)" in stage
+    assert "Skill mapping extracted — check and acknowledge it" in stage
+    assert "I have checked this course’s skill mapping" in stage
+    assert "Acknowledge ✓ & go to the course revision →" in stage
+    assert "ack.disabled = !cb.checked;" in stage and "row.skills_ack = true;" in stage
+    # done only once acknowledged; extracting again asks again
+    assert "const skillAcked = r => skillMapped(r) && !!r.skills_ack;" in stage
+    assert "if (REV) delete row.skills_ack;" in stage
+    assert "const mappedOk = r => !CTX.skills || skillAcked(r);" in stage
+    # it stays in the course: view / edit, extract again, change the revision
+    assert "View / edit skill mapping" in stage and "View, edit & acknowledge →" in stage
+    assert "Change the course revision" in stage and "Extract again" in stage
+    # a phrase set to "No skill" by hand still counts as mapped
+    assert "x.k || x.h || !wordy(x.t)" in stage and "list[n].h = 1;" in stage
+    for cls in (".skr-tick", ".skr-ack", ".skr-chip", ".sk-gen.is-acked", ".sk-gen.is-review"):
+        assert cls in css
+
+
+def test_the_previous_year_code_and_title_can_be_typed():
+    import pathlib
+    root = pathlib.Path(__file__).parent.parent
+    stage = (root / "app/static/js/stage.js").read_text()
+    css = (root / "app/static/css/app.css").read_text()
+    assert 'PREV_FIELDS = [["year_previous", "Year"' in stage
+    assert '["prev_code", "Course Code"' in stage and '["prev_title", "Course Title"' in stage
+    # in the table (more than 30%) and in the box under the course (both)
+    assert "td(prevInput(row, name, label, hint, paintHead), \"rv-prev-cell\")" in stage
+    assert 'el("div", "rv-prev-line")' in stage
+    assert ".rv-prev-line" in css and ".rv-prev-in" in css
+
+
+def test_typed_previous_version_goes_into_the_course_revision(app):
+    from app.workflow import revision_from_syllabus
+    with app.app_context():
+        syl = {"courses": [{"course_code": "27NEW1C01", "course_title": "New Course", "rev_band": "major",
+                            "year_previous": "2023", "prev_code": "23OLD1C01", "prev_title": "Old Course",
+                            "modules": [{"title": "One", "revised": "Now", "previous": "Then", "pct": 40}]}]}
+        out = revision_from_syllabus({"dept_code": "COM", "programmes": {}}, "BCOM", syl)
+    c = next(x for x in out["courses"] if x["course_code"] == "27NEW1C01")
+    assert (c.get("year_previous"), c.get("prev_code"), c.get("prev_title")) == ("2023", "23OLD1C01", "Old Course")
 
 
 def test_the_test_login_is_sent_to_choose_its_test_programme(app):

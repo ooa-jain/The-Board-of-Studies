@@ -912,7 +912,7 @@ def test_settings():
 def test_sample_syllabus():
     """Departments › Test login › Fill sample syllabus: the test department's
     first programme gets sample syllabus courses (COs and modules written),
-    to try “Generate skill mapping” with."""
+    to try “Extract skill mapping” with."""
     from . import demo_dept
     from .workflow import get_or_create_submission, programmes_of, save_draft
     db = get_db()
@@ -943,7 +943,7 @@ def test_sample_syllabus():
     save_draft(TEST_CODE, year, "prog_syllabus", syl, programme_code=code)
     audit(_actor(), "test.sample", TEST_CODE, detail={"programme": code, "courses": len(syl.get("courses", []))})
     flash(f"Sample syllabus filled for {prog.get('programme_name') or code}: {len(syl.get('courses', []))} courses "
-          "with COs and modules. Sign in as the test login, open its Syllabus, and use “Generate skill mapping”.",
+          "with COs and modules. Sign in as the test login, open its Syllabus, and use “Extract skill mapping”.",
           "success")
     return redirect(url_for("admin.departments"))
 
@@ -965,7 +965,7 @@ def test_demo_programme():
                                     {"$set": {"test_demo_added": True}})
     audit(_actor(), "test.demo_programme", TEST_CODE, detail={"programme": prog["programme_code"], "parts": n})
     flash(f"Demo programme {prog['programme_code']} added to the test login with all {n} parts filled. "
-          "Sign in as the test login, open another programme, and use “Fill from another programme”.", "success")
+          "Sign in as the test login, open another programme, and use “Replicate the Curriculum”.", "success")
     return redirect(url_for("admin.departments"))
 
 

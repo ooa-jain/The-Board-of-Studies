@@ -1,6 +1,6 @@
 """Departments › Test login › Fill sample syllabus: the test department's
 first programme gets syllabus courses with COs and written modules — ready
-for “Generate skill mapping” — and no skill colours yet."""
+for “Extract skill mapping” — and no skill colours yet."""
 
 from test_workflow import login
 
@@ -46,5 +46,5 @@ def test_the_syllabus_page_offers_the_skill_mapping_button(app, client):
     client.post("/admin/test-login")
     import re
     js = open("app/static/js/stage.js", encoding="utf-8").read()
-    assert "Generate skill mapping" in js and "Download PDF" in js
+    assert "Extract skill mapping" in js and "Download PDF" in js
     assert re.search(r"print-color-adjust:\s*exact", js)

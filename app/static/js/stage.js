@@ -1484,9 +1484,9 @@
   const skillFreshRun = new WeakSet();    // a course just mapped: its result plays the highlight animation
   // a phrase with words (bare punctuation needs no colour)
   const wordy = t => /[^\W\d_]{2}/u.test(String(t || ""));
-  // every phrase with words coloured, for the text as it stands
+  // every phrase with words coloured (or set to "No skill" by hand), for the text as it stands
   const fullyMarked = m => m.skills_text === String(m.revised || "") && Array.isArray(m.skill_spans) &&
-    m.skill_spans.every(x => x && (x.k || !wordy(x.t)));
+    m.skill_spans.every(x => x && (x.k || x.h || !wordy(x.t)));
   const ANIM_STEP = 35, ANIM_CAP = 60;    // ms between phrases; the last phrases start together
   // the highlighter sweep on one phrase, the n-th of the run
   const animate = (sp, n) => { sp.classList.add("sk-anim"); sp.style.setProperty("--d", Math.min(n, ANIM_CAP) * ANIM_STEP + "ms"); };
@@ -1523,6 +1523,7 @@
           const turn = () => {
             const list = current().map(y => Object.assign({}, y));
             list[n].k = SKILL_CYCLE[(SKILL_CYCLE.indexOf(list[n].k || "") + 1) % SKILL_CYCLE.length];
+            list[n].h = 1;               // set by hand — "No skill" included
             // the department's choice: kept as the colours of this text
             m.skill_spans = list;
             m.skills_text = text();
@@ -1587,7 +1588,7 @@
     SKILLS.forEach(([k, label]) => legend.appendChild(el("span", `sk-hl sk-${k} sk-static`, label)));
     bar.appendChild(legend);
     bar.appendChild(el("span", "sk-note", CTX.readonly ? "" : CTX.skills.ai
-      ? "Once every module is written, “Generate skill mapping” marks the COs and modules — click a colour to change it."
+      ? "Once every module is written, “Extract skill mapping” marks the COs and modules — click a colour to change it."
       : "AI check unavailable — click a phrase to set its colour."));
     return bar;
   }
@@ -2708,9 +2709,11 @@
                        ? [{ href: "?view=revision#course-" + encodeURIComponent(code), here: code, view: "revision" }]
                        : CTX.revision_url ? [{ href: CTX.revision_url + FROM + "#course-" + encodeURIComponent(code) }] : [],
                      allHref: () => IS_BATCH ? "?view=revision" : CTX.revision_url ? CTX.revision_url + FROM : "",
-                     off: "Course Revision is not open yet",
-                     title: "Open this course in Course Revision (added there if it is not yet)",
-                     allTitle: "Open Course Revision — every revised course",
+                     off: IS_BATCH ? "Course Revision is not open yet" : "The Syllabus is not open yet",
+                     title: IS_BATCH ? "Open this course in Course Revision (added there if it is not yet)"
+                       : "Open this course's revision, in its Syllabus",
+                     allTitle: IS_BATCH ? "Open Course Revision — every revised course"
+                       : "Open the Syllabus — each course's revision is answered there",
                      aria: "Is this course revised in this BoS?" },
   };
 
@@ -4960,7 +4963,11 @@
       (["major", "minor"].includes(r.rev_band) && (r.modules || []).filter(modWritten).every(m => pctOk(m.pct)));
     const contentDone = r => !!(String(r.outcomes || "").trim() && (r.modules || []).length &&
       (r.modules || []).every(m => m && String(m.title || "").trim() && String(m.revised || "").trim()));
-    const skillDone = r => !CTX.skills || skillMapped(r);
+    // the skill mapping extracted, checked and acknowledged by the department
+    const skillAcked = r => skillMapped(r) && !!r.skills_ack;
+    const skillDone = r => !CTX.skills || (REV ? skillAcked(r) : skillMapped(r));
+    // what is left of a course's skill mapping, in words
+    const skillLeft = r => skillMapped(r) ? "acknowledge the skill mapping" : "skill mapping";
     const courseDone = r => contentDone(r) && skillDone(r) && revDone(r);
     const realCourses = () => data.filter(r => codeOf(r));
     // "Module 1 title (12 Hrs) — content", as the Course Revision document has it
@@ -4981,6 +4988,25 @@
       if (!r.year_previous && p.year) r.year_previous = p.year;
       if (!r.prev_code && p.code) r.prev_code = p.code;
       if (!r.prev_title && p.title) r.prev_title = p.title;
+    }
+    const PREV_FIELDS = [["year_previous", "Year", "e.g. 2024", 6], ["prev_code", "Course Code", "e.g. 24BCA1C01", 12],
+                         ["prev_title", "Course Title", "The course title as the previous batch had it", 0]];
+    function prevInput(row, name, label, hint, after) {
+      const inp = el("input", "rv-prev-in rv-prev-" + name);
+      inp.type = "text";
+      inp.value = row[name] ?? "";
+      inp.placeholder = hint;
+      inp.setAttribute("aria-label", "Previous version: " + label);
+      if (name === "year_previous") { inp.inputMode = "numeric"; inp.maxLength = 4; }
+      inp.addEventListener("input", () => {
+        if (name === "year_previous") inp.value = inp.value.replace(/[^0-9]/g, "");
+        if (name === "prev_code") inp.value = inp.value.toUpperCase();
+        row[name] = inp.value.trim();
+        touch();
+        if (after) after();
+      });
+      if (CTX.readonly) inp.disabled = true;
+      return inp;
     }
     const average = r => {
       const v = (r.modules || []).filter(m => modWritten(m) && pctOk(m.pct)).map(m => Number(m.pct));
@@ -5268,6 +5294,8 @@
       const views = moduleChecks.get(row) || [];
       const co = coChecks.get(row);
       if (CTX.readonly || !CTX.skills.ai) { skillReport(row); return; }
+      // extracted (again): checked and acknowledged again
+      if (REV) delete row.skills_ack;
       if (again) {
         // mapped again from the start: the colours set for each text are cleared
         (row.modules || []).forEach(m => { delete m.skills_text; });
@@ -5296,8 +5324,8 @@
           paintSkillTop(row);
           (genPainters.get(row) || (() => {}))();
           document.dispatchEvent(new Event("skills:changed"));
-          if (REV) { toRevision(row); return; }
           skillFreshRun.add(row);
+          if (REV) { skillReview(row, true); return; }
           skillReport(row);
         }, 450);
       });
@@ -5428,6 +5456,190 @@
       pdf.addEventListener("click", () => skillPdf(`Skill mapping — ${name}`, [row]));
       foot.appendChild(pdf);
       Review.modal({ title: `Skill mapping — ${name}`, sub: PAGE_SUB(), body, foot });
+    }
+    /* The Syllabus: the skill mapping just extracted (or opened again), to
+       view and edit — click a CO's skill or a coloured phrase to change it —
+       then "I have checked it", Acknowledge, and on to the course revision.
+       Extract again and the PDF from here too. */
+    function skillReview(row, fresh) {
+      const name = [row.course_code, row.course_title].filter(Boolean).join(" — ") || "Course";
+      const anim = fresh && skillFreshRun.has(row);
+      skillFreshRun.delete(row);
+      const ro = !!CTX.readonly;
+      const body = el("div", "skr skr-edit" + (anim ? " is-fresh-run" : ""));
+      const legend = el("div", "skr-legend");
+      SKILLS.forEach(([k, label]) => legend.appendChild(el("span", `sk-hl sk-${k} sk-static`, label)));
+      legend.appendChild(el("span", "sk-hl sk-static skr-none", "No skill"));
+      body.appendChild(legend);
+      const tally = el("div", "skr-tally");
+      body.appendChild(tally);
+      const mods = Array.isArray(row.modules) ? row.modules : [];
+      const cos = (Array.isArray(row.co_table) ? row.co_table : []).filter(c => String((c && c.text) || "").trim());
+      const paintTally = () => {
+        const count = { employability: 0, entrepreneurship: 0, skill_development: 0 };
+        mods.forEach(m => phrasesOf(m).forEach(x => { if (x.k in count) count[x.k] += 1; }));
+        cos.forEach(c => { const k = c.skill_text === c.text ? c.skill : ""; if (k in count) count[k] += 1; });
+        tally.textContent = "";
+        SKILLS.forEach(([k, label]) => {
+          const t = el("div", `skr-count sk-${k}`);
+          t.appendChild(el("strong", null, String(count[k])));
+          t.appendChild(el("span", null, label));
+          tally.appendChild(t);
+        });
+      };
+      paintTally();
+      if (!ro) {
+        const how = el("p", "skr-how");
+        how.appendChild(el("strong", null, "Check it, change what is not right: "));
+        how.appendChild(document.createTextNode("click a CO’s skill or a coloured phrase — it turns Employability → " +
+          "Entrepreneurship → Skill Development → No skill. Your changes are saved as you go."));
+        body.appendChild(how);
+      }
+      // a change here: saved, counted, and the course below follows
+      const changed = () => {
+        touch();
+        paintTally();
+        (moduleChecks.get(row) || []).forEach(v => v.paint());
+        (coChecks.get(row) || { typed() {} }).typed();
+        document.dispatchEvent(new Event("skills:changed"));
+      };
+
+      body.appendChild(el("h4", "skr-h", "Course Outcomes"));
+      const ct = el("table", "skr-table");
+      const ch = el("tr");
+      ["CO", "Description", "BTL", "Skill"].forEach(x => ch.appendChild(el("th", null, x)));
+      ct.appendChild(ch);
+      cos.forEach((c, k) => {
+        const tr = el("tr", anim ? "skr-rise" : null);
+        if (anim) tr.style.setProperty("--d", k * 90 + "ms");
+        tr.appendChild(el("td", "skr-co", `CO ${k + 1}`));
+        const text = el("td", "skr-co-text", c.text);
+        tr.appendChild(text);
+        tr.appendChild(el("td", null, c.bloom ? `BTL ${c.bloom}` : "—"));
+        const td = el("td");
+        const chip = el("button", "sk-hl skr-chip");
+        chip.type = "button";
+        chip.disabled = ro;
+        const paint = () => {
+          const tag = c.skill_text === c.text ? (c.skill || "") : "";
+          text.className = tag ? `skr-co-text sk-co-${tag}` : "skr-co-text";
+          chip.className = "sk-hl skr-chip" + (tag ? " sk-" + tag : " skr-none");
+          chip.textContent = tag ? SKILL_LABEL[tag] : "No skill";
+          chip.title = ro ? "" : "Click to change this CO's skill";
+        };
+        chip.addEventListener("click", () => {
+          const now = c.skill_text === c.text ? (c.skill || "") : "";
+          c.skill = SKILL_CYCLE[(SKILL_CYCLE.indexOf(now) + 1) % SKILL_CYCLE.length];
+          c.skill_text = c.text;
+          paint();
+          changed();
+        });
+        paint();
+        td.appendChild(chip);
+        tr.appendChild(td);
+        ct.appendChild(tr);
+      });
+      body.appendChild(ct);
+
+      body.appendChild(el("h4", "skr-h", "Course Content"));
+      mods.forEach((m, k) => {
+        if (!m) return;
+        const box = el("div", "skr-mod");
+        const head = el("div", "skr-mod-head");
+        head.appendChild(el("strong", null, `Module ${k + 1}: ${m.title || ""}`));
+        const meta = [];
+        if ((m.cos || []).length) meta.push(m.cos.join(", "));
+        if (m.bta) meta.push(String(m.bta).replace(/\s*\(.*\)$/, ""));
+        if (m.hours !== undefined && m.hours !== "") meta.push(`${m.hours} hours`);
+        head.appendChild(el("span", "skr-meta", meta.join(" · ")));
+        box.appendChild(head);
+        const tags = el("div", "skr-tags");
+        const paintTags = () => {
+          const err = skillErrors.get(m);
+          const ok = fullyMarked(m) && !err;
+          box.classList.toggle("is-unmapped", !ok);
+          tags.className = "skr-tags" + (ok ? "" : " skr-warn");
+          tags.textContent = !ok ? `Not mapped${err ? " — " + err.replace(/[.\s]+$/, "") : ""}. ` +
+              "Click each phrase to give it a skill, or “Extract again”."
+            : (m.skills || []).length ? "Skills: " + m.skills.map(x => SKILL_LABEL[x]).join(", ")
+              : "Skills: no skill found in this module";
+        };
+        const sv = skillView(m, row, () => { paintTags(); changed(); }, {});
+        sv.box.classList.add("skr-text", "skr-edit-text");
+        if (anim) sv.paint(true);
+        box.appendChild(sv.box);
+        box.appendChild(tags);
+        paintTags();
+        body.appendChild(box);
+      });
+
+      const foot = el("div", "rv-actions skr-foot");
+      let ctl = null;
+      const askNext = askable(row) && !row.rev_band;
+      if (!ro) {
+        const tick = el("label", "skr-tick");
+        const cb = el("input");
+        cb.type = "checkbox";
+        cb.checked = !!row.skills_ack;
+        tick.appendChild(cb);
+        tick.appendChild(el("span", null, "I have checked this course’s skill mapping"));
+        foot.appendChild(tick);
+        foot.appendChild(el("span", "spacer"));
+        const again = el("button", "btn btn-ghost skr-again", "Extract again");
+        again.type = "button";
+        if (!CTX.skills.ai) again.hidden = true;
+        again.addEventListener("click", () => {
+          if (!confirm("Extract the skill mapping again? The skills you set by hand for this course are cleared.")) return;
+          ctl.close();
+          generateSkills(row, again, true);
+        });
+        foot.appendChild(again);
+        const pdf = el("button", "btn btn-ghost", "Download PDF");
+        pdf.type = "button";
+        pdf.addEventListener("click", () => skillPdf(`Skill mapping — ${name}`, [row]));
+        foot.appendChild(pdf);
+        const ack = el("button", "btn btn-gold skr-ack");
+        ack.type = "button";
+        const paintAck = () => {
+          ack.disabled = !cb.checked;
+          ack.textContent = row.skills_ack && cb.checked
+            ? (askNext ? "Go to the course revision →" : "Done ✓")
+            : (askNext ? "Acknowledge ✓ & go to the course revision →" : "Acknowledge ✓");
+          tick.classList.toggle("is-on", cb.checked);
+        };
+        cb.addEventListener("change", () => {
+          if (!cb.checked && row.skills_ack) { delete row.skills_ack; touch(); }
+          paintAck();
+        });
+        ack.addEventListener("click", () => {
+          if (!cb.checked) return;
+          row.skills_ack = true;
+          touch();
+          ctl.close();
+          if (askNext) askBand(row);
+          else doneCheck(row);
+        });
+        paintAck();
+        foot.appendChild(ack);
+      } else {
+        foot.appendChild(el("span", "spacer"));
+        const pdf = el("button", "btn btn-gold", "Download PDF");
+        pdf.type = "button";
+        pdf.addEventListener("click", () => skillPdf(`Skill mapping — ${name}`, [row]));
+        foot.appendChild(pdf);
+      }
+      ctl = Review.modal({
+        title: ro ? `Skill mapping — ${name}` : fresh ? "Skill mapping extracted — check and acknowledge it"
+          : `Skill mapping — ${name}`,
+        sub: (fresh && !ro ? name + " · " : "") + [CTX.programme, "Syllabus"].filter(Boolean).join(" · "),
+        body, foot,
+        onClose: () => {
+          paintSkillTop(row);
+          (genPainters.get(row) || (() => {}))();
+        }
+      });
+      ctl.panel.classList.add("skr-panel");
+      return ctl;
     }
     const PAGE_SUB = () => [CTX.programme_name || CTX.programme, "Syllabus"].filter(Boolean).join(" · ");
     /* The PDF, laid out as the Office's skill-mapped syllabus (22BMTH6D22):
@@ -5643,29 +5855,47 @@
         const ready = skillReady(row), mapped = skillMapped(row);
         gen.className = "sk-gen" + (mapped ? " is-mapped" : ready ? " is-ready" : "");
         if (REV) {
-          // just the button: extracted, the course goes on to its revision
+          // extract → view, edit and acknowledge → the course revision
+          const acked = mapped && !!row.skills_ack;
+          gen.classList.toggle("is-acked", acked);
+          gen.classList.toggle("is-review", mapped && !acked);
           const msg = el("div", "sk-gen-msg");
-          msg.appendChild(el("strong", null, mapped ? "✓ Skill mapping extracted" : ready ? "Extract the skill mapping"
-            : `${done} of ${list.length} modules complete`));
-          msg.appendChild(el("span", null, mapped ? (askable(row) ? (row.rev_band ? "The course revision is answered, below."
+          msg.appendChild(el("strong", null, acked ? "✓ Skill mapping acknowledged"
+            : mapped ? "Skill mapping extracted — view it and acknowledge it"
+              : ready ? "Extract the skill mapping" : `${done} of ${list.length} modules complete`));
+          msg.appendChild(el("span", null, acked ? (askable(row) ? (row.rev_band ? "The course revision is answered, below."
               : "Now the course revision: less or greater than 30% changed?")
             : "Not revised in this BoS (Revision: No) — on to the next course.")
-            : ready ? "Every module has a title and content." : "Give every module a title and content, and write the COs."));
+            : mapped ? "Check each CO and phrase, change what is not right, tick and acknowledge."
+              : ready ? "Every module has a title and content." : "Give every module a title and content, and write the COs."));
           gen.appendChild(msg);
+          const acts = el("div", "sk-gen-acts");
+          if (mapped) {
+            const v = el("button", "btn " + (acked || CTX.readonly ? "btn-ghost" : "btn-gold") + " sk-view-btn",
+              CTX.readonly ? "View skill mapping" : acked ? "View / edit skill mapping" : "View, edit & acknowledge →");
+            v.type = "button";
+            v.addEventListener("click", () => skillReview(row, false));
+            acts.appendChild(v);
+          }
           if (!CTX.readonly && CTX.skills.ai && (ready || mapped)) {
             const b = el("button", "btn " + (mapped ? "btn-ghost" : "btn-gold") + " sk-gen-btn",
               mapped ? "Extract again" : "Extract skill mapping");
             b.type = "button";
-            b.addEventListener("click", () => generateSkills(row, b, mapped));
-            gen.appendChild(b);
+            b.addEventListener("click", () => {
+              if (mapped && !confirm("Extract the skill mapping again? The skills you set by hand for this course are cleared.")) return;
+              generateSkills(row, b, mapped);
+            });
+            acts.appendChild(b);
           }
-          // the skill mapping done: the course revision, from right here
-          if (!CTX.readonly && mapped && askable(row)) {
-            const go = el("button", "btn btn-gold rv-go-here", row.rev_band ? "Change the course revision" : "Go to the course revision →");
+          // acknowledged: the course revision, from right here
+          if (!CTX.readonly && acked && askable(row)) {
+            const go = el("button", "btn " + (row.rev_band ? "btn-ghost" : "btn-gold") + " rv-go-here",
+              row.rev_band ? "Change the course revision" : "Go to the course revision →");
             go.type = "button";
             go.addEventListener("click", () => askBand(row));
-            gen.appendChild(go);
+            acts.appendChild(go);
           }
+          gen.appendChild(acts);
           return;
         }
         const msg = el("div", "sk-gen-msg");
@@ -6103,7 +6333,8 @@
       const paint = () => {
         box.textContent = "";
         const steps = [["Course content", contentDone(row), "Modules (add or remove), COs, books"]];
-        if (CTX.skills) steps.push(["Skill mapping", skillDone(row), "Extract it under the modules — again whenever needed"]);
+        if (CTX.skills) steps.push(["Skill mapping", skillDone(row), skillDone(row) ? "Acknowledged — view or extract again under the modules"
+          : skillMapped(row) ? "Extracted — view it, edit it and acknowledge it" : "Extract it under the modules, view it and acknowledge it"]);
         steps.push(["Revision", revDone(row), !askable(row) ? "Not revised in this BoS"
           : row.rev_band ? (REVISION_WORDS[row.rev_band] || "") : "Less or greater than 30% changed?"]);
         let current = steps.findIndex(x => !x[1]);
@@ -6131,47 +6362,7 @@
        each module takes its % of change beside it, its previous version
        under it. */
     const revBoxes = new WeakMap();
-    const mappedOk = r => !CTX.skills || skillMapped(r);
-    // the skill mapping just extracted: down to the (now open) revision button
-    // the skill mapping just extracted: it asks for the course revision
-    // straight away — "Go to the course revision" opens the 30% question
-    function toRevision(row) {
-      const box = revBoxes.get(row);
-      if (box && box.isConnected) {
-        box.scrollIntoView({ behavior: "smooth", block: "center" });
-        box.classList.remove("is-flash"); void box.offsetWidth; box.classList.add("is-flash");
-      }
-      if (CTX.readonly || !askable(row) || row.rev_band) return;
-      const shade = el("div", "pf-shade rv-shade");
-      const win = el("div", "pf-win rv-ask-win rv-next-win");
-      win.setAttribute("role", "dialog");
-      win.setAttribute("aria-modal", "true");
-      win.setAttribute("aria-label", "Skill mapping done");
-      win.appendChild(el("div", "rv-done-tick", "✓"));
-      win.appendChild(el("p", "rv-ask-kicker", `${row.course_code || ""} ${row.course_title || ""}`.trim()));
-      win.appendChild(el("h3", "rv-ask-q", "Skill mapping is done."));
-      win.appendChild(el("p", "rv-ask-prev", "Now the course revision of this course: has it changed less than 30% or greater than 30%?"));
-      const acts = el("div", "rv-acts rv-acts-c");
-      const go = el("button", "btn btn-gold btn-lg rv-go-now", "Go to the course revision →");
-      go.type = "button";
-      const later = el("button", "btn btn-ghost btn-lg", "Later");
-      later.type = "button";
-      acts.appendChild(go); acts.appendChild(later);
-      win.appendChild(acts);
-      shade.appendChild(win);
-      document.body.appendChild(shade);
-      requestAnimationFrame(() => shade.classList.add("is-in"));
-      setTimeout(() => go.focus(), 120);
-      const shut = () => {
-        shade.classList.remove("is-in");
-        setTimeout(() => shade.remove(), 250);
-        document.removeEventListener("keydown", esc);
-      };
-      const esc = e => { if (e.key === "Escape") shut(); };
-      document.addEventListener("keydown", esc);
-      go.addEventListener("click", () => { shut(); askBand(row); });
-      later.addEventListener("click", shut);
-    }
+    const mappedOk = r => !CTX.skills || skillAcked(r);
     // less or greater than 30%? — then the revision opens the matching way
     function setBand(row, v) {
       row.rev_band = v;
@@ -6232,13 +6423,31 @@
     function revisionBox(row) {
       const box = el("div", "rv-box");
       revBoxes.set(row, box);
+      // repainted as the course changes; the previous version's year, code
+      // and title stay put (typed in, they keep the cursor)
+      const dyn = el("div", "rv-dyn");
+      const prevLine = el("div", "rv-prev-line");
+      prevLine.appendChild(el("span", "rv-prev-k", "Previous version"));
+      const prevIns = PREV_FIELDS.map(([name, label, hint, size]) => {
+        const f = el("label", "rv-prev-f" + (size ? "" : " is-wide"));
+        f.appendChild(el("span", null, label));
+        const inp = prevInput(row, name, label, hint);
+        if (size) inp.size = size;
+        f.appendChild(inp);
+        prevLine.appendChild(f);
+        return [name, inp];
+      });
+      box.appendChild(dyn);
+      box.appendChild(prevLine);
       const paint = () => {
-        box.textContent = "";
+        dyn.textContent = "";
+        prevLine.hidden = !(askable(row) && ["major", "minor"].includes(row.rev_band));
+        prevIns.forEach(([name, inp]) => { if (document.activeElement !== inp) inp.value = row[name] ?? ""; });
         const p = prevOf(row);
         if (!askable(row)) {
           box.className = "rv-box is-new";
-          box.appendChild(el("strong", "rv-title", "Course revision"));
-          box.appendChild(el("span", "rv-say", "The Programme structure says this course is not revised in this BoS (Revision: No)."));
+          dyn.appendChild(el("strong", "rv-title", "Course revision"));
+          dyn.appendChild(el("span", "rv-say", "The Programme structure says this course is not revised in this BoS (Revision: No)."));
           return;
         }
         const open = mappedOk(row);
@@ -6249,9 +6458,12 @@
         const yl = row.year_latest || CTX.revision_year || "";
         head.appendChild(el("span", "rv-meta",
           (p ? `Previous version: ${p.code || ""} ${p.title || ""}, Batch of ${p.year}` + (p.programme ? ` (in ${p.programme})` : "")
-            : hasPrev(row) ? "Previous version typed in by hand" : "No previous version found in an earlier batch") +
+            : (row.prev_code || row.prev_title) ? `Previous version (typed in): ${row.prev_code || ""} ${row.prev_title || ""}`.trim() +
+              (row.year_previous ? `, ${row.year_previous}` : "")
+              : hasPrev(row) ? "Previous version typed in by hand" : "No previous version found in an earlier batch" +
+                (["major", "minor"].includes(row.rev_band) ? " — type it below" : "")) +
           (yl ? ` · Year of latest revision: ${yl}` : "")));
-        box.appendChild(head);
+        dyn.appendChild(head);
         if (!row.rev_band) {
           const acts = el("div", "rv-acts");
           if (!CTX.readonly) {
@@ -6262,9 +6474,10 @@
             acts.appendChild(go);
           }
           acts.appendChild(el("span", "rv-say", CTX.readonly ? "Not answered yet."
-            : open ? "Skill mapping extracted — click to answer the revision."
-              : "Extract the skill mapping above first — then this opens."));
-          box.appendChild(acts);
+            : open ? "Skill mapping acknowledged — click to answer the revision."
+              : CTX.skills && skillMapped(row) ? "View the skill mapping above and acknowledge it first — then this opens."
+                : "Extract the skill mapping above, then view and acknowledge it — then this opens."));
+          dyn.appendChild(acts);
           return;
         }
         const sum = el("div", "rv-sum");
@@ -6277,7 +6490,7 @@
             ch.addEventListener("click", () => askBand(row));
             sum.appendChild(ch);
           }
-          box.appendChild(sum);
+          dyn.appendChild(sum);
           return;
         }
         const avg = average(row);
@@ -6301,7 +6514,7 @@
           ch.addEventListener("click", () => askBand(row));
           sum.appendChild(ch);
         }
-        box.appendChild(sum);
+        dyn.appendChild(sum);
       };
       stepPainters.add(paint);
       paint();
@@ -6323,18 +6536,21 @@
       win.appendChild(x);
       win.appendChild(el("h3", "pf-title", `Course Revision — ${row.course_code || ""} ${row.course_title || ""}`));
       win.appendChild(el("p", "rv-pop-say", "Changed more than 30%. Every module is filled in: its previous version and " +
-        "this Syllabus's. Check the previous text and type each module's % of change."));
+        "this Syllabus's. Check (or type) the previous year, code, title and text, and type each module's % of change."));
       const t = el("table", "rv-table");
       const tb = el("tbody");
       t.appendChild(tb);
       const tr = (...cells) => { const r = el("tr"); cells.forEach(c => r.appendChild(c)); tb.appendChild(r); return r; };
       const th = (txt) => el("th", null, txt);
       const td = (kid, cls) => { const c = el("td", cls || null); if (typeof kid === "string") c.textContent = kid; else if (kid) c.appendChild(kid); return c; };
-      tr(th(""), th(`Previous${row.year_previous ? " · Batch of " + row.year_previous : ""}`),
-         th(`Revised · ${row.year_latest || CTX.revision_year || "this BoS"}`), th("% change"));
-      tr(td("Year", "rv-k"), td(String(row.year_previous || "—")), td(String(row.year_latest || CTX.revision_year || "—")), td(""));
-      tr(td("Course Code", "rv-k"), td(String(row.prev_code || "—")), td(String(row.course_code || "—")), td(""));
-      tr(td("Course Title", "rv-k"), td(String(row.prev_title || "—")), td(String(row.course_title || "—")), td(""));
+      const prevHead = th("");
+      const paintHead = () => { prevHead.textContent = `Previous${row.year_previous ? " · " + row.year_previous : ""}`; };
+      paintHead();
+      tr(th(""), prevHead, th(`Revised · ${row.year_latest || CTX.revision_year || "this BoS"}`), th("% change"));
+      const now = { year_previous: row.year_latest || CTX.revision_year || "—", prev_code: row.course_code || "—",
+                    prev_title: row.course_title || "—" };
+      PREV_FIELDS.forEach(([name, label, hint]) =>
+        tr(td(label, "rv-k"), td(prevInput(row, name, label, hint, paintHead), "rv-prev-cell"), td(String(now[name])), td("")));
       const avgCell = td("", "rv-avg");
       const paintAvg = () => { const a = average(row); avgCell.textContent = a === null ? "—" : a + "%"; };
       (row.modules || []).forEach((m, k) => {
@@ -6368,8 +6584,9 @@
       shade.appendChild(win);
       document.body.appendChild(shade);
       requestAnimationFrame(() => shade.classList.add("is-in"));
-      const first = win.querySelector(".rv-pct");
-      if (first && !CTX.readonly) setTimeout(() => first.focus(), 300);
+      // the first box to type: the previous version's year, code or title if blank, else a % of change
+      const first = [...win.querySelectorAll(".rv-prev-in")].find(x => !x.value) || win.querySelector(".rv-pct");
+      if (first && !CTX.readonly) setTimeout(() => first.focus({ preventScroll: true }), 300);
       const shut = () => {
         shade.classList.remove("is-in");
         setTimeout(() => shade.remove(), 250);
@@ -6431,7 +6648,7 @@
         b.appendChild(el("span", "rp-name", r.course_title || ""));
         const left = [];
         if (!contentDone(r)) left.push("content");
-        if (!skillDone(r)) left.push("skill mapping");
+        if (!skillDone(r)) left.push(skillLeft(r));
         if (!revDone(r)) left.push("revision");
         b.appendChild(el("span", "rv-cstate", ok ? "Done" : k === j ? "Next" : "To do: " + left.join(", ")));
         b.addEventListener("click", () => { shut(); goCourse(k); });
@@ -6480,7 +6697,7 @@
         const all = realCourses(), done = all.filter(courseDone).length;
         const left = [];
         if (!contentDone(row)) left.push("course content");
-        if (!skillDone(row)) left.push("skill mapping");
+        if (!skillDone(row)) left.push(skillLeft(row));
         if (!revDone(row)) left.push("revision");
         bar.className = "rv-next" + (ok ? " is-done" : "");
         bar.appendChild(el("span", "rv-next-say", ok ? `This course is done ✓ · ${done} of ${all.length} courses done`
@@ -6650,10 +6867,10 @@
           : `${shown.filter(isFilled).length} of ${shown.length} courses filled`));
       if (CTX.skills) {
         // every course's skill mapping done: check them all in one place
-        const mapped = shown.filter(skillMapped);
+        const mapped = shown.filter(REV ? skillAcked : skillMapped);
         const allDone = shown.length > 0 && mapped.length === shown.length;
         row1.appendChild(el("span", "syl-nav-count sk-nav-count" + (allDone ? " is-done" : ""),
-          `${mapped.length} of ${shown.length} skill-mapped`));
+          `${mapped.length} of ${shown.length} skill mapping${REV ? " acknowledged" : "s done"}`));
         if (allDone) {
           const all = el("button", "btn btn-gold btn-sm", "Check all courses’ skill mapping");
           all.type = "button";

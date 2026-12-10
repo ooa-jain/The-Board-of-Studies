@@ -185,6 +185,7 @@ def _replicated_course(src_row, own):
     row = copy.deepcopy(src_row)
     for f in _MAPPING + _PREVIOUS:
         row.pop(f, None)
+    row.pop("skills_ack", None)            # checked and acknowledged here, after its extract
     for m in row.get("modules") or []:
         if isinstance(m, dict):
             m.pop("previous", None)

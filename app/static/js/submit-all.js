@@ -127,7 +127,7 @@
       lg.appendChild(el("strong", null, "Not included now — submit on their own later"));
       const names = [...new Set(later.map(i => i.title.split(" · ")[0]))];
       lg.appendChild(el("span", "small muted",
-        names.join(", ") + ". Each can be finished and submitted from its own Course Revision, even after the record is final."));
+        names.join(", ") + ". Each can be finished and submitted from its own pages, even after the record is final."));
       body.appendChild(lg);
     }
     const pct = total ? Math.round(filled * 100 / total) : 100;

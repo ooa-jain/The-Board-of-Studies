@@ -127,8 +127,13 @@ tests/               pytest; conftest.py patches MongoClient with mongomock
      regulations), semester structure (L-T-P-E, credits, CA marks, ESE marks,
      total 100, Syllabus/Revision links), credit tables (UGC)
    - `prog_syllabus` — one sheet per course: info, objectives, COs with Bloom
-     levels, CO-PO-PSO mapping (1/2/3/–) + Articulation, modules, books
-   - `prog_revision` — Course Revision (previous vs revised, % change)
+     levels, CO-PO-PSO mapping (1/2/3/–) + Articulation, modules, books;
+     then per course (stage.js `courseSteps`): skill mapping — Extract →
+     `skillReview` (edit, tick, acknowledge: row `skills_ack`) — and the
+     revision — `askBand` (minor / major / new: row `rev_band`), module
+     `pct` and `previous`, row `year_previous` / `prev_code` / `prev_title`
+   - `prog_revision` — no page of its own now: redirects to the Syllabus;
+     `workflow.revision_from_syllabus` builds it from the Syllabus rows
    - `prog_syllabus_bYYYY` — earlier batches (their own courses and syllabi)
 
 Status values: open, draft, submitted, returned, locked, approved.
@@ -149,7 +154,7 @@ Status values: open, draft, submitted, returned, locked, approved.
   `marks_add_up` refuses it on submit.
 - **PO/PSO**: × on every item (first included); later ones move up and every
   course's mapping/articulation keys move with them (`workflow.follow_outcomes`).
-- **Help page** for departments: walkthrough video (11 sections, clickable,
+- **Help page** for departments: walkthrough video (12 sections, clickable,
   voice) + user manual PDF in `app/static/help/`.
 - PDF keyword check + "Train keywords" from a department's file; optional
   uploads set by the Office; view-only "See your submission" for departments;
@@ -159,13 +164,18 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 7. Help video and manual
 
-`python3 tools/help_media.py` records the walkthrough with Playwright from a
-demo department on a local devserver and builds `app/static/help/`
+`python3 tools/help_media.py --voice` records the walkthrough with Playwright on
+a local devserver (`tools/devserver.py --fake-ai`, so "Extract skill mapping"
+answers from keywords, with no key) and builds `app/static/help/`
 (walkthrough.mp4, chapters.json, captions.vtt, poster.jpg, manual.pdf).
+Sections 1–5 and 9–12 use the demo department (`/admin/demo-department`,
+`/department/demo/fill-all`); 6–8 (Replicate, Syllabus, Skill mapping and
+course revision) use the test login: BCACOM replicated from its test
+programme TDEMOBCA. `--only 8` records one section to try a change.
 Needs Playwright + Chromium and ffmpeg (a developer machine, not the server).
 
-The voice uses edge-tts (`speech.platform.bing.com`), which the cloud
-sandbox could not reach, so: on the **server**
+The voice uses edge-tts (`pip install edge-tts`; it reaches
+`speech.platform.bing.com`). Without that host: on the **server**
 `./venv/bin/pip install edge-tts && HELP_WORK=/tmp/help_work ./venv/bin/python tools/help_media.py --voice-clips`
 → `app/static/help/voice-clips.zip` → download it → on the dev machine
 `python3 tools/help_media.py --use-clips voice-clips.zip` → commit the media.
@@ -178,9 +188,12 @@ pip install -r requirements.txt mongomock pytest
 python3 -m pytest -q          # ~250 tests, about 8 minutes
 ```
 
-Browser checks: run `tools/devserver.py`, sign in as the admin from `.env`
-(or config defaults), POST `/admin/demo-department`, sign in as the demo
-login it prints, POST `/department/demo/fill-all`.
+Browser checks: run `tools/devserver.py 5000 --fake-ai`, sign in as the admin
+from `.env` (or config defaults), then either POST `/admin/demo-department`,
+sign in as the demo login it prints and POST `/department/demo/fill-all`; or
+Departments › "Create the test login", sign in as it, and replicate a
+programme (e.g. BCACOM) from its test programme TDEMOBCA — the Syllabus then
+has the skill mapping (Extract → check → acknowledge) and the course revision.
 
 ## 9. Conventions
 

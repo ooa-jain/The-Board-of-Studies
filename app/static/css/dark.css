@@ -6412,6 +6412,11 @@ html[data-theme="dark"] .rv-box.is-new {
   border-color: #273349;
   background: #111623;
 }
+html[data-theme="dark"] .rv-box .rv-head {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
 html[data-theme="dark"] .rv-title {
   color: #a9c5ef;
 }
@@ -6608,6 +6613,87 @@ html[data-theme="dark"] .rp-walkbar .btn {
 }
 html[data-theme="dark"] .rp-blank {
   color: transparent !important;
+}
+html[data-theme="dark"] .skr-how {
+  background: #0e1a2a;
+  border: 1px solid #28364b;
+  color: #aec5ea;
+}
+html[data-theme="dark"] .skr-how strong {
+  color: #a6c1f2;
+}
+html[data-theme="dark"] .skr-chip {
+  border: 1px solid transparent;
+}
+html[data-theme="dark"] .skr-chip:hover:not(:disabled),
+html[data-theme="dark"] .skr-chip:focus-visible {
+  box-shadow: 0 2px 8px rgba(14, 42, 92, 0.18);
+  outline: none;
+  border-color: #3874e1;
+}
+html[data-theme="dark"] .skr-edit .skr-mod .sk-view {
+  border: 0;
+  background: transparent;
+}
+html[data-theme="dark"] .skr-edit .skr-mod .sk-view .sk-hl:hover,
+html[data-theme="dark"] .skr-edit .skr-mod .sk-view .sk-hl:focus-visible {
+  outline: 2px solid #3874e1;
+}
+html[data-theme="dark"] .skr-edit .skr-mod:hover {
+  border-color: #31415b;
+  box-shadow: 0 2px 10px rgba(14, 42, 92, 0.06);
+}
+html[data-theme="dark"] .skr-tick {
+  border: 2px solid #2a384e;
+  background: #121519;
+  color: #a6c1f2;
+}
+html[data-theme="dark"] .skr-tick input {
+  accent-color: #78eda3;
+}
+html[data-theme="dark"] .skr-tick:hover {
+  border-color: #93b4e6;
+}
+html[data-theme="dark"] .skr-tick.is-on {
+  border-color: #22c08a;
+  background: #0f2c1d;
+}
+html[data-theme="dark"] .skr-ack:not(:disabled) {
+  box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45);
+}
+html[data-theme="dark"] .sk-gen.is-review {
+  border: 2px solid #f2c94c;
+  background: #2c270f;
+}
+html[data-theme="dark"] .sk-gen.is-acked {
+  border: 1px solid #86efac;
+  background: #0e2b19;
+}
+html[data-theme="dark"] .sk-gen.is-acked .sk-gen-msg strong {
+  color: #81e4a7;
+}
+html[data-theme="dark"] .rv-prev-line {
+  border-top: 1px dashed #2a384e;
+}
+html[data-theme="dark"] .rv-prev-line .rv-prev-k {
+  color: #a1abbe;
+}
+html[data-theme="dark"] .rv-prev-f {
+  color: #a1abbe;
+}
+html[data-theme="dark"] .rv-prev-in {
+  color: #a6c1f2;
+  border: 1px solid #2c3b52;
+  background: #121519;
+}
+html[data-theme="dark"] .rv-prev-in:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+html[data-theme="dark"] .rv-prev-in:placeholder-shown {
+  background: #2c270f;
+  border-color: #f2c94c;
 }
 
 /* ---- erp.css ---- */

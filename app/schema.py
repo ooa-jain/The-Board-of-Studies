@@ -715,7 +715,8 @@ PROGRAMME_CURRICULUM = {
                  "help": "Yes: this course has a syllabus — the link opens it in the current batch. No: it has none. "
                          "Always Yes in semesters 1 and 2."},
                 {"name": "revision", "label": "Revision", "type": "revision_link",
-                 "help": "Yes: this course is revised in this BoS — the link opens it in Course Revision. No: it is not. "
+                 "help": "Yes: this course is revised in this BoS — the link opens it in the Syllabus, where its revision "
+                         "is answered. No: it is not. "
                          "Always Yes in semesters 1 and 2."},
             ],
             "rules": [

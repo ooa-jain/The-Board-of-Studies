@@ -61,9 +61,10 @@ SECTIONS = [
     {"key": "prebos", "title": "Pre-BoS", "sub": "Stage 2 · signed DIAC, DPAC and minutes"},
     {"key": "bosdocs", "title": "BoS Documents", "sub": "Stage 3 · the meeting and its documents"},
     {"key": "curriculum", "title": "Curriculum", "sub": "Stage 4 · a programme's Curriculum"},
+    {"key": "replicate", "title": "Replicate from another programme", "sub": "Its Curriculum and its courses, copied box by box"},
     {"key": "syllabus", "title": "Syllabus", "sub": "One sheet per course"},
-    {"key": "revision", "title": "Course Revision", "sub": "Previous and revised syllabus"},
-    {"key": "earlier", "title": "Earlier batches", "sub": "The same three parts for each earlier batch"},
+    {"key": "revision", "title": "Skill mapping and course revision", "sub": "Extract, check, acknowledge — then less or greater than 30%"},
+    {"key": "earlier", "title": "Earlier batches", "sub": "A Curriculum and a Syllabus for each earlier batch"},
     {"key": "submit", "title": "Checking and submitting", "sub": "Autosave, the checks, Submit"},
     {"key": "reports", "title": "Reports", "sub": "See your submission"},
     {"key": "more", "title": "Version history, password and help", "sub": ""},
@@ -110,8 +111,11 @@ SAY = {
     "bosdocs.req": "A red star marks a document you must upload. The others are optional.",
 
     "curriculum.list": "Stage four is the Curriculum, programme by programme. Choose UG or PG, then open a programme.",
-    "curriculum.parts": "Each programme has three parts: Curriculum, Syllabus and Course Revision, for the current "
-                        "batch, and the same for each earlier batch.",
+    "curriculum.replicate": "On entering a programme, the portal asks: replicate its Curriculum from another "
+                            "programme? Here we fill it ourselves. The button at the top asks again.",
+    "curriculum.parts": "Each programme has two parts: its Curriculum and its Syllabus, for the current batch, and "
+                        "the same for each earlier batch. The course revision is answered course by course, in "
+                        "the Syllabus.",
     "curriculum.details": "Programme details come first. For a UG programme, the degree is worked out from its "
                           "programme structure.",
     "curriculum.objective": "Write the programme's objectives, one per line.",
@@ -129,8 +133,20 @@ SAY = {
     "curriculum.credits": "The credit tables fill themselves from the structure. A total in red is outside the "
                           "UGC credits the Office has set. Point at it to see the rule.",
 
+    "replicate.ask": "A programme that shares most of its courses with one you filled before need not be typed "
+                     "again. On entering its Curriculum, choose the programme to replicate from.",
+    "replicate.walk": "The Curriculum is copied, and the portal goes through it box by box, so you can see what "
+                      "came in.",
+    "replicate.done": "Done. It says how much time you have saved. Check the Curriculum, change only what differs, "
+                      "then go on to the Syllabus.",
+    "replicate.syllabus": "The Syllabus offers the same: the courses also taught in other programmes, ready to "
+                          "replicate, one by one or all at once.",
+    "replicate.syldone": "Every shared course is filled in. Each one is then checked, course by course: its "
+                         "content, its skill mapping and its revision.",
     "syllabus.open": "The Syllabus has one sheet per course. Pick a semester and a course. Its information comes "
                      "straight from the Curriculum.",
+    "syllabus.steps": "At the top of each course, its three steps: the course content, the skill mapping, and the "
+                      "course revision. A tick shows each one done.",
     "syllabus.objectives": "The course objectives start from the programme's objectives. Change them for the course.",
     "syllabus.cos": "Write each course outcome, CO one, CO two and so on, and choose its level of Bloom's "
                     "Taxonomy. A level is suggested from the first word.",
@@ -140,15 +156,31 @@ SAY = {
                         "Bloom's Taxonomy Level. If a module has two COs, choose the higher B T L. Then the text "
                         "books and references.",
 
-    "revision.open": "Course Revision compares each course's previous syllabus with the revised one.",
-    "revision.summary": "The summary counts the courses and gives the average percentage of revision.",
-    "revision.course": "Further down, each course shows its modules, previous and revised, with the percentage of "
-                       "change.",
+    "revision.extract": "Once every module has a title and content, Extract skill mapping marks the course: "
+                        "each course outcome, and each phrase of each module.",
+    "revision.loader": "The portal reads the course outcomes, then each module in turn.",
+    "revision.review": "The skill mapping opens, to check: how much of the course is Employability, "
+                       "Entrepreneurship and Skill Development.",
+    "revision.edit": "Not right? Click a course outcome's skill, or a coloured phrase, to change it. "
+                     "It is saved as you go.",
+    "revision.ack": "When it is right, tick I have checked this course's skill mapping, and press Acknowledge. "
+                    "The course revision opens next.",
+    "revision.ask": "The question: has the course changed less than thirty percent, or more? A course with no "
+                    "earlier version can be marked as a new course.",
+    "revision.previous": "More than thirty percent: the Course Revision table opens, the previous version beside "
+                         "the revised one. The previous year, code and title are filled in from the earlier batch, "
+                         "and can be typed when none is found.",
+    "revision.pct": "Type each module's percentage of change. The average is worked out for you. Less than thirty "
+                    "percent: the same boxes sit beside each module on the sheet.",
+    "revision.next": "The course is done. Every course of the Syllabus is listed, done or not, and Next course "
+                     "goes straight on.",
+    "revision.again": "Under the modules, View skill mapping opens it again, to change it, Extract again maps it "
+                      "afresh, and the course revision can be changed too.",
 
-    "earlier.open": "Earlier batches are chosen at the top. Each has its own Curriculum, Syllabus and Course "
-                    "Revision, for the semesters the Office has set for that batch.",
+    "earlier.open": "Earlier batches are chosen at the top. Each has its own Curriculum and Syllabus, for the "
+                    "semesters the Office has set for that batch.",
     "earlier.table": "The batch's courses are listed as in the programme structure. The arrows open a course's "
-                     "syllabus or its revision.",
+                     "syllabus.",
 
     "submit.save": "Everything saves as you type. Here, the objectives have been left empty.",
     "submit.end": "When a stage is complete, scroll to the end of the page and press Submit.",
@@ -573,7 +605,9 @@ class Rec:
 # the sections
 # ---------------------------------------------------------------------------
 
-def card(r, n):
+def card(r, n=None):
+    # the section's number, from its place in SECTIONS
+    n = n or next(k for k, x in enumerate(SECTIONS, start=1) if x["key"] == r.key)
     s = SECTIONS[n - 1]
     r.card(f"Section {n} of {len(SECTIONS)}", s["title"], s["sub"], speak=f"Section {n}. {s['title']}.", n=n)
 
@@ -582,7 +616,7 @@ def sec_start(r, login):
     r.goto("/")
     r.card("BoS Academic Portal · JAIN (Deemed-to-be University)", "How the portal works",
            "A walkthrough for departments · Office of Academic Affairs", speak=SAY["start.intro"])
-    card(r, 1)
+    card(r)
     r.point(".login-box, form[action$='/login'], input[name=username]", "start.signin", scroll=False)
     r.type("input[name=username]", login[0])
     r.type("input[name=password]", login[1])
@@ -615,7 +649,7 @@ def sec_start(r, login):
 
 def sec_dept(r):
     r.goto("/department/stage/dept_info")
-    card(r, 2)
+    card(r)
     r.point("#sec-identity", "dept.open", scroll=False)
     r.shot("dept_identity", "#sec-identity")
     r.point("#sec-strength", "dept.numbers")
@@ -634,7 +668,7 @@ def sec_dept(r):
 
 def sec_prebos(r):
     r.goto("/department/stage/pre_bos")
-    card(r, 3)
+    card(r)
     r.point(".field[data-field=diac_signed] > label", "prebos.open", scroll=False)
     r.point(".field[data-field=diac_signed] .tpl-link", "prebos.template")
     r.point(".field[data-field=diac_signed] .upload-folder", "prebos.upload")
@@ -647,19 +681,33 @@ def sec_prebos(r):
 
 def sec_bosdocs(r):
     r.goto("/department/stage/bos_documents")
-    card(r, 4)
+    card(r)
     r.point("#sec-meeting", "bosdocs.open", scroll=False)
     r.shot("bosdocs_top")
     r.point("#sec-bos_files", "bosdocs.list", block="start")
     r.point("#sec-bos_files .req", "bosdocs.req")
 
 
+def no_replicate(r, say=None):
+    """The "Replicate the Curriculum?" screen, if it came: filled here instead."""
+    nope = r.page.locator(".rp-screen button", has_text="No, I'll fill it myself")
+    try:
+        nope.first.wait_for(state="visible", timeout=2500)
+    except Exception:
+        return
+    if say:
+        r.point(".rp-screen-card", say, scroll=False)
+    r.click(nope.first, scroll=False)
+    r.wait(0.5)
+
+
 def sec_curriculum(r):
     r.goto("/department/stage/curriculum")
-    card(r, 5)
+    card(r)
     r.point(".lvl-tabs", "curriculum.list", scroll=False)
     r.shot("curriculum_list")
     r.click("text=BBA in Demonstration Management", nav=True)
+    no_replicate(r, "curriculum.replicate")
     r.point(".pflow-row", "curriculum.parts", scroll=False)
     r.point("#sec-details", "curriculum.details")
     r.point(".field[data-field=objective]", "curriculum.objective")
@@ -693,11 +741,40 @@ def sec_curriculum(r):
     r.point(".ugc-strip", None, scroll=False)
 
 
+def sec_replicate(r):
+    """With the test login: BCACOM's Curriculum replicated from its test programme, then its Syllabus."""
+    r.goto("/department/stage/prog_curriculum/BCACOM")
+    card(r)
+    r.page.locator(".rp-screen .rp-select").wait_for(state="visible", timeout=8000)
+    r.shot("replicate_ask", ".rp-screen-card")
+    r.point(".rp-screen-card", "replicate.ask", scroll=False)
+    r.page.select_option(".rp-screen .rp-select", "TDEMOBCA")
+    r.wait(0.6)
+    r.click(".rp-screen .rp-screen-acts .btn-gold", scroll=False)
+    r.page.locator(".rp-walkbar").wait_for(state="visible", timeout=30000)
+    r.say("replicate.walk")
+    r.page.locator(".rp-screen-tick").wait_for(state="visible", timeout=120000)
+    r.wait(0.8)
+    r.shot("replicate_done", ".rp-screen-card")
+    r.point(".rp-screen-card", "replicate.done", scroll=False)
+    r.click(".rp-screen a.btn-gold", nav=True, scroll=False)
+    r.page.locator(".rp-syl").wait_for(state="visible", timeout=10000)
+    r.shot("replicate_syllabus", ".rp-syl")
+    r.point(".rp-syl", "replicate.syllabus", scroll=False)
+    r.click(".rp-syl .rp-acts .btn-gold", scroll=False)
+    r.page.locator(".rp-screen-tick").wait_for(state="visible", timeout=60000)
+    r.landed()
+    r.point(".rp-screen-card", "replicate.syldone", scroll=False)
+    r.click(".rp-screen .rp-screen-acts .btn-gold", scroll=False)
+
+
 def sec_syllabus(r):
-    r.goto("/department/stage/prog_syllabus/DEMOBBA")
-    card(r, 6)
+    r.goto("/department/stage/prog_syllabus/BCACOM")
+    card(r)
     r.point(".syl-nav", "syllabus.open")
     r.shot("syllabus_nav")
+    r.point(".rv-steps", "syllabus.steps")
+    r.shot("syllabus_steps", ".rv-steps")
     r.point("table.sh-info", None)
     r.shot("syllabus_info", "table.sh-info")
     r.point(".sheet-wrap:visible [data-field=objectives]", "syllabus.objectives")
@@ -711,18 +788,51 @@ def sec_syllabus(r):
 
 
 def sec_revision(r):
-    r.goto("/department/stage/prog_revision/DEMOBBA")
-    card(r, 7)
-    r.point(".pflow-row", "revision.open", scroll=False)
-    r.point("#sec-revision_summary", "revision.summary", block="start")
-    r.shot("revision_summary")
-    r.point("#sec-courses", "revision.course", block="start")
-    r.shot("revision_courses")
+    """The first course of BCACOM: Extract, check, acknowledge, then its revision (more than 30%)."""
+    r.goto("/department/stage/prog_syllabus/BCACOM")
+    card(r)
+    r.point(".sk-gen", "revision.extract")
+    r.shot("revision_extract", ".sk-gen")
+    r.click(".sk-gen .sk-gen-btn")
+    r.say("revision.loader")
+    r.page.locator(".skr-panel").wait_for(state="visible", timeout=120000)
+    r.wait(2.5)                                      # the colours sweep in
+    r.shot("revision_review")
+    r.point(".skr-panel .skr-tally", "revision.review", scroll=False)
+    r.click(".skr-panel .skr-chip", scroll=False)
+    r.click(".skr-panel .skr-mod .sk-view .sk-hl", scroll=True)
+    r.say("revision.edit")
+    r.click(".skr-panel .skr-tick input", scroll=False)
+    r.shot("revision_ack", ".skr-panel .rv-foot")
+    r.point(".skr-panel .skr-ack", "revision.ack", scroll=False)
+    r.click(".skr-panel .skr-ack", scroll=False)
+    r.page.locator(".rv-ask-win").wait_for(state="visible", timeout=8000)
+    r.wait(0.5)
+    r.shot("revision_ask", ".rv-ask-win")
+    r.point(".rv-ask-win", "revision.ask", scroll=False)
+    r.click(".rv-ask-win .rv-band[data-band=major]", scroll=False)
+    r.page.locator(".rv-win").wait_for(state="visible", timeout=8000)
+    r.wait(0.5)
+    r.point(".rv-win .rv-prev-cell", "revision.previous", scroll=False)
+    pcts = r.page.locator(".rv-win .rv-pct")
+    for k in range(min(pcts.count(), 5)):
+        r.type(pcts.nth(k), str(35 + 5 * (k % 3)))
+    r.shot("revision_table", ".rv-win")
+    r.point(".rv-win .rv-avg", "revision.pct", scroll=True)
+    r.click(".rv-win .pf-foot .btn-gold", scroll=False)
+    r.page.locator(".rv-courses-win").wait_for(state="visible", timeout=10000)
+    r.wait(0.6)
+    r.shot("revision_next", ".rv-courses-win")
+    r.point(".rv-courses-win .rv-clist", "revision.next", scroll=False)
+    r.click(r.page.locator(".rv-courses-win .btn", has_text="Stay on this course"), scroll=False)
+    r.point(".sk-gen", "revision.again")
+    r.shot("revision_again", ".sk-gen")
 
 
 def sec_earlier(r):
     r.goto("/department/stage/prog_curriculum/DEMOBBA")
-    card(r, 8)
+    card(r)
+    no_replicate(r)
     r.click("text=2024–2025", nav=True)
     r.point(".pflow-row", "earlier.open", scroll=False)
     r.shot("earlier_batch")
@@ -732,7 +842,8 @@ def sec_earlier(r):
 def sec_submit(r):
     # the B.Com programme's Curriculum, its objectives left empty
     r.goto("/department/stage/prog_curriculum/DEMOBCOM")
-    card(r, 9)
+    card(r)
+    no_replicate(r)
     box = ".field[data-field=objective] textarea"
     r.scroll_to(box)
     r.type(box, "")
@@ -792,7 +903,7 @@ def sec_submit(r):
 
 def sec_reports(r):
     r.goto("/department/")
-    card(r, 10)
+    card(r)
     r.click(".side-nav a[href$='/department/reports']", nav=True, scroll=False)
     r.point(".subs-table", "reports.open", scroll=False)
     r.click("a[href*='/programme/DEMOBBA/report']", nav=True)
@@ -812,7 +923,7 @@ UNMODAL = """() => { const d = document.getElementById('query-dialog'); if (!d |
 
 def sec_more(r):
     r.goto("/department/")
-    card(r, 11)
+    card(r)
     r.click(".side-nav a[href$='/department/versions']", nav=True, scroll=False)
     r.point(".ver-page", "more.versions", scroll=False)
     r.shot("more_versions")
@@ -836,7 +947,8 @@ def sec_more(r):
 
 
 SECTION_RUN = {"start": sec_start, "dept": sec_dept, "prebos": sec_prebos, "bosdocs": sec_bosdocs,
-               "curriculum": sec_curriculum, "syllabus": sec_syllabus, "revision": sec_revision,
+               "curriculum": sec_curriculum, "replicate": sec_replicate, "syllabus": sec_syllabus,
+               "revision": sec_revision,
                "earlier": sec_earlier, "submit": sec_submit, "reports": sec_reports, "more": sec_more}
 
 
@@ -846,7 +958,9 @@ SECTION_RUN = {"start": sec_start, "dept": sec_dept, "prebos": sec_prebos, "bosd
 
 def start_server():
     log = open(WORK / "server.log", "w")
-    srv = subprocess.Popen([sys.executable, "tools/devserver.py", str(PORT)], cwd=ROOT, stdout=log,
+    # --fake-ai: "Extract skill mapping" answers by itself (no key, no internet)
+    # --demo: the demo department, filled with sample data, as the tests make it
+    srv = subprocess.Popen([sys.executable, "tools/devserver.py", str(PORT), "--fake-ai", "--demo"], cwd=ROOT, stdout=log,
                            stderr=subprocess.STDOUT, preexec_fn=os.setsid,
                            env={**os.environ, "UPLOAD_ROOT": str(WORK / "uploads")})
     for _ in range(80):
@@ -880,6 +994,38 @@ def sign_in(page, user, pw):
     page.wait_for_load_state("networkidle")
 
 
+def enter(browser, login, who="Dr. Asha Rao", email="asha.rao@jainuniversity.ac.in"):
+    """A department's own browser: signed in, past "who are you", the intro and the terms."""
+    ctx = browser.new_context(viewport=VIEW)
+    page = ctx.new_page()
+    sign_in(page, *login)
+    if "/department" not in page.url and "/who" not in page.url and "/intro" not in page.url \
+            and "/terms" not in page.url:
+        raise SystemExit(f"{login[0]} could not sign in")
+    for _ in range(4):
+        before = page.url
+        if "/who" in page.url:
+            page.fill("input[name=name]", who)
+            page.fill("input[name=email]", email)
+            page.click("form button[type=submit]")
+        elif "/intro" in page.url:
+            page.click(".intro-skip")
+        elif "/terms" in page.url:
+            page.check("#terms-agree")
+            page.click("#terms-go")
+        else:
+            break
+        # not "networkidle": the intro page streams its film, so the network is never quiet there
+        page.wait_for_url(lambda u: u != before, timeout=20000)
+        page.wait_for_load_state("load")
+    return ctx, page
+
+
+# recorded with the test login (replicating, the skill mapping and the course revision): its programme
+# BCACOM, replicated from the test programme TDEMOBCA
+TEST_SECTIONS = ("replicate", "syllabus", "revision")
+
+
 def record(only=None, voice=False):
     from playwright.sync_api import sync_playwright
     out = []
@@ -894,25 +1040,22 @@ def record(only=None, voice=False):
         if not m:
             raise SystemExit("the demo department could not be made")
         login = m.groups()
-        dept = browser.new_context(viewport=VIEW)
-        dpage = dept.new_page()
-        sign_in(dpage, *login)
-        if "/department" not in dpage.url and "/who" not in dpage.url:
-            raise SystemExit("the demo department could not sign in")
-        if "/who" in dpage.url:
-            dpage.fill("input[name=name]", "Dr. Asha Rao")
-            dpage.fill("input[name=email]", "asha.rao@jainuniversity.ac.in")
-            dpage.click("form button[type=submit]")
-            dpage.wait_for_load_state("networkidle")
-        if "/intro" in dpage.url:
-            dpage.click(".intro-skip")
-            dpage.wait_for_load_state("networkidle")
-        if "/terms" in dpage.url:
-            dpage.check("#terms-agree")
-            dpage.click("#terms-go")
-            dpage.wait_for_load_state("networkidle")
+        dept, dpage = enter(browser, login)
         dpage.request.post(B + "/department/demo/fill-all")
         state = dept.storage_state()
+        # the test login, with its test programme filled
+        text = html.unescape(re.sub(r"<[^>]+>", " ", page.request.post(B + "/admin/test-login").text()))
+        m = re.search(r"username (\S+), password (\S+?)\.\s", text)
+        if not m:
+            raise SystemExit("the test login could not be made")
+        test, tpage = enter(browser, m.groups(), who="Prof. Kiran Das", email="kiran.das@jainuniversity.ac.in")
+        test_state = test.storage_state()
+        wanted = [s["key"] for n, s in enumerate(SECTIONS, start=1) if not only or n in only]
+        if "replicate" not in wanted and any(k in wanted for k in TEST_SECTIONS):
+            # recorded on its own: BCACOM replicated first, without the film
+            api = B + "/department/api/programme/BCACOM/replicate/"
+            tpage.request.post(api + "curriculum", data={"source": "TDEMOBCA", "mode": "replace"})
+            tpage.request.post(api + "syllabus", data={"courses": "all", "mode": "keep"})
 
         for n, s in enumerate(SECTIONS, start=1):
             if only and n not in only:
@@ -923,7 +1066,8 @@ def record(only=None, voice=False):
                 for it in items:
                     dpage.request.post(B + f"/department/api/{it['key']}/DEMOBBA/submit", data=it["data"])
             print(f"section {n}: {s['title']}")
-            r = Rec(browser, s["key"], state=None if s["key"] == "start" else state, voice=voice)
+            r = Rec(browser, s["key"], state=None if s["key"] == "start"
+                    else test_state if s["key"] in TEST_SECTIONS else state, voice=voice)
             try:
                 if s["key"] == "start":
                     sec_start(r, login)
@@ -1065,9 +1209,13 @@ MANUAL = [
                "A red star marks a document you must upload; the others are optional."],
      "tips": ["Several files can go into one box (for example one profile per expert)."],
      "shots": [("bosdocs_top", "BoS Documents")]},
-    {"key": "curriculum", "intro": "The Curriculum stage is filled programme by programme. Each programme has three "
-     "parts — Curriculum, Syllabus and Course Revision — for the current batch, and the same for each earlier batch.",
+    {"key": "curriculum", "intro": "The Curriculum stage is filled programme by programme. Each programme has two "
+     "parts — its Curriculum and its Syllabus — for the current batch, and the same for each earlier batch. Each "
+     "course's revision is answered in the Syllabus, course by course.",
      "steps": ["Open Curriculum, choose UG or PG, and open a programme.",
+               "On entering it, the portal asks “Replicate the Curriculum?” — to copy it from a programme you "
+               "filled before (Section 6). To fill it here, press “No, I'll fill it myself”; the button "
+               "“⇄ Replicate the Curriculum from another programme” at the top asks again.",
                "Programme details: the specialisation; the batch is set for you. For a UG programme the degree is "
                "worked out from its structure.",
                "1. Objective: the programme's objectives, one per line.",
@@ -1086,7 +1234,26 @@ MANUAL = [
      "tips": ["Submit the Curriculum, then go on to the Syllabus: the buttons at the top take you between the parts."],
      "shots": [("curriculum_list", "Programmes"), ("curriculum_outcomes", "Objective, POs and PSOs"),
                ("curriculum_structure", "The programme structure"), ("curriculum_credits", "Credits by classification")]},
-    {"key": "syllabus", "intro": "The Syllabus has one sheet per course, laid out as the University's sample syllabus.",
+    {"key": "replicate", "intro": "A programme that shares most of its courses with one you have filled need not be "
+     "typed again: replicate its Curriculum, then its courses, and change only what differs.",
+     "steps": ["Open the programme's Curriculum. The screen “Replicate the Curriculum?” lists the programmes whose "
+               "Curriculum is filled. Choose one and press “Replicate the Curriculum”.",
+               "If the Curriculum already has courses, choose “Carry on” (keep what you filled, add only the courses "
+               "not here) or “Start over” (replace it with the copy).",
+               "The Curriculum is copied and the portal goes through it box by box. It ends with “The Curriculum "
+               "has been filled” and the time you have saved.",
+               "Press “Check the Curriculum” to check it and change what differs, or “Go to the Syllabus →”.",
+               "In the Syllabus, the courses also taught in other programmes are listed: “Replicate” one, or "
+               "“Replicate all”. Each course's information stays this programme's own; its CO-PO mapping, skill "
+               "mapping and revision are done here, course by course.",
+               "Then check each course in turn (Sections 7 and 8)."],
+     "tips": ["Only what is copied changes: a course you have already written stays, unless you choose to replace it.",
+              "The test login has a test programme (TDEMOBCA) with every part filled, to replicate from. “Fill it "
+              "again” fills it afresh; “Delete all data” in the menu clears everything the test login has filled."],
+     "shots": [("replicate_ask", "Replicate the Curriculum?"), ("replicate_done", "The Curriculum has been filled"),
+               ("replicate_syllabus", "Courses to replicate in the Syllabus")]},
+    {"key": "syllabus", "intro": "The Syllabus has one sheet per course, laid out as the University's sample syllabus. "
+     "Each course has three steps, shown at its top: its content, its skill mapping and its revision.",
      "steps": ["Choose a semester, a course category and a course (or search by code or title).",
                "Course Information — title, code, L-T-P-E, semester, contact hours, credits and CA : ESE — comes "
                "from the Curriculum; change it there.",
@@ -1097,19 +1264,45 @@ MANUAL = [
                "against each PO and PSO, and type the Articulation figure for each column.",
                "Course Content: each module with its title, hours, its COs and its BTL (Bloom's Taxonomy Level — "
                "with two COs, the higher BTL), then the Text Books, Book References and Web References."],
-     "tips": ["“Fill in all courses from the Curriculum” makes a sheet for every course in the structure."],
-     "shots": [("syllabus_nav", "Choosing a course"), ("syllabus_info", "Course Information"),
+     "tips": ["“Fill in all courses from the Curriculum” makes a sheet for every course in the structure.",
+              "The steps at the top of each course tick off as they are done: Course content, Skill mapping, Revision."],
+     "shots": [("syllabus_nav", "Choosing a course"), ("syllabus_steps", "The course's three steps"),
+               ("syllabus_info", "Course Information"),
                ("syllabus_cos", "Course Outcomes and Bloom's levels"), ("syllabus_map", "CO-PO-PSO Mapping"),
                ("syllabus_content", "Course Content")]},
-    {"key": "revision", "intro": "Course Revision compares each course's previous syllabus with the revised one.",
-     "steps": ["The summary counts the courses and gives the average percentage of revision.",
-               "Each course shows its modules, previous beside revised, with the percentage of change."],
-     "tips": ["A course's revision opens from its row in the programme structure as well."],
-     "shots": [("revision_summary", "The summary"), ("revision_courses", "Course by course")]},
-    {"key": "earlier", "intro": "Earlier batches have the same three parts, for the semesters the Office has set "
-     "for each batch.",
+    {"key": "revision", "intro": "Once a course's content is written, its skill mapping is extracted, checked and "
+     "acknowledged; then its revision is answered against its previous version. The Course Revision document is "
+     "made from these answers.",
+     "steps": ["Under the modules, press “Extract skill mapping” (it is ready once every module has a title and "
+               "content, and the COs are written). Each CO and each phrase of each module is marked Employability, "
+               "Entrepreneurship or Skill Development.",
+               "The skill mapping opens: the count of each skill, the COs and the modules in colour. Check it. To "
+               "change one, click a CO's skill or a coloured phrase: it turns Employability → Entrepreneurship → "
+               "Skill Development → No skill, and is saved as you go.",
+               "Tick “I have checked this course's skill mapping” and press “Acknowledge ✓ & go to the course "
+               "revision →”. (“Extract again” maps the course afresh; “Download PDF” prints it.)",
+               "The question: “Is there any change in your course — less than 30% or greater than 30%?” A course "
+               "with no previous version in an earlier batch can be marked “New course” — nothing to revise.",
+               "Greater than 30%: the Course Revision table opens — the previous version beside the revised one, "
+               "every module filled in. The previous Year, Course Code and Course Title come from the earlier "
+               "batch; where none is found, type them. Type each module's % of change and press Done.",
+               "Less than 30%: each module takes its % of change beside it on the sheet, its previous version under "
+               "it; the previous Year, Course Code and Course Title are typed in the Course revision box.",
+               "The course is done: every course of the Syllabus is listed, done or what is left, and “Next course →” "
+               "opens the next one. When every course is done, submit the Syllabus.",
+               "“View / edit skill mapping”, “Extract again” and “Change the course revision” stay under the "
+               "modules, to change them later."],
+     "tips": ["Extracting again, or changing a module's text, asks for the skill mapping to be acknowledged again.",
+              "The Course revision box under each course shows the average change; it warns when the % typed does "
+              "not match the answer (less or greater than 30%)."],
+     "shots": [("revision_extract", "Extract skill mapping"), ("revision_review", "Check the skill mapping"),
+               ("revision_ack", "Tick and acknowledge"), ("revision_ask", "Less or greater than 30%?"),
+               ("revision_table", "The Course Revision table"), ("revision_next", "All the courses — next course"),
+               ("revision_again", "View, extract again, change the revision")]},
+    {"key": "earlier", "intro": "Earlier batches have the same two parts — a Curriculum and a Syllabus — for the "
+     "semesters the Office has set for each batch.",
      "steps": ["Choose the batch at the top of a programme's pages (Earlier · 2024–2025 …).",
-               "List the batch's courses as in the programme structure; the arrows open a course's syllabus or revision."],
+               "List the batch's courses as in the programme structure; the arrows open a course's syllabus."],
      "tips": [],
      "shots": [("earlier_batch", "An earlier batch")]},
     {"key": "submit", "intro": "Everything saves as you type. When a stage or part is complete, submit it.",

@@ -1,6 +1,6 @@
 """Departments › Test login › Add demo programme: one programme in the test
 department with every part filled, the skill mapping too — the source for
-"Fill from another programme"."""
+"Replicate the Curriculum"."""
 
 from test_workflow import login
 
@@ -29,6 +29,8 @@ def test_the_demo_programme_has_every_part(app, client):
             assert m["skills_text"] == m["revised"]
             assert all(s["k"] for s in m["skill_spans"] if any(ch.isalpha() for ch in s["t"]))
         assert all(x.get("skill") for x in c["co_table"] if x.get("text"))
+        # checked and acknowledged, as a department does after its extract
+        assert c.get("skills_ack") is True
     assert {s["k"] for c in courses for m in c["modules"] for s in m["skill_spans"]} >= {
         "employability", "entrepreneurship", "skill_development"}
     # each course's revision answered in the Syllabus, and Course Revision built from it

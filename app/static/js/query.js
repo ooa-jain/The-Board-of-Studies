@@ -73,7 +73,7 @@
 
   // ---- Report a bug
   var PLACES = ["Home", "Department Information", "Pre-BoS", "BoS Documents", "Curriculum",
-                "Syllabus", "Course Revision", "Earlier batches", "Review & submit", "Reports",
+                "Syllabus", "Skill mapping", "Course Revision", "Replicate", "Earlier batches", "Review & submit", "Reports",
                 "Version History", "Help", "Somewhere else"];
   function here() {
     var p = location.pathname;

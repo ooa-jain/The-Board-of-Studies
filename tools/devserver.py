@@ -1,10 +1,15 @@
 """
 Run the portal with an in-memory database — no MongoDB needed.
 
-    python tools/devserver.py [port]
+    python tools/devserver.py [port] [--fake-ai] [--demo]
 
 Everything is wiped when the process stops. Useful for demoing the flow or
 checking a template change before deploying. Logins printed on startup.
+
+--fake-ai: "Extract skill mapping" answers by itself, from keywords, with no
+AI key and no internet (tools/help_media.py records the skill mapping with it).
+--demo: the demo department (POST /admin/demo-department) and its "fill all"
+(POST /department/demo/fill-all), which the live portal does not have.
 """
 
 import sys
@@ -35,10 +40,43 @@ DEMO = [
 ]
 
 
+def fake_ai(app):
+    """A stand-in for Claude Haiku: each phrase tagged from its words —
+    Employability, Entrepreneurship, else Skill Development — and the COs
+    and BTL of a module answered as 1, 2 and level 3."""
+    import re
+    from types import SimpleNamespace
+    from app import skills
+    app.config["ANTHROPIC_API_KEY"] = "local-fake"
+
+    def create(**kw):
+        msg = kw["messages"][0]["content"]
+        lines = [x.split(". ", 1)[1] for x in msg.splitlines() if re.match(r"\d+\. ", x)]
+        out = []
+        for i, line in enumerate(lines, 1):
+            t, tag = line.lower(), "S"
+            if any(w in t for w in ("industry", "career", "job", "manager", "communicat", "team", "profession",
+                                    "media", "responsib", "ethic")):
+                tag = "E"
+            if any(w in t for w in ("budget", "business", "market", "venture", "startup", "innovat", "plan")):
+                tag = "N"
+            out.append(f"{i}:{tag}")
+        if "Course outcomes:" in msg:
+            out += ["COs: 1,2", "BTL: 3"]
+        return SimpleNamespace(content=[SimpleNamespace(type="text", text="\n".join(out))], stop_reason="end_turn")
+
+    skills._client = lambda: SimpleNamespace(messages=SimpleNamespace(create=create))
+
+
 def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
     app = create_app()
     app.config["SESSION_COOKIE_SECURE"] = False
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8102
+    port = int(args[0]) if args else 8102
+    if "--fake-ai" in sys.argv:
+        fake_ai(app)
+    if "--demo" in sys.argv:
+        app.config["TESTING"] = True        # what opens the demo department's routes
 
     with app.app_context():
         db = get_db()

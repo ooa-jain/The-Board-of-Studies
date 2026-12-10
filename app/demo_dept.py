@@ -633,7 +633,7 @@ def fill_all(year):
 # The test login's demo programme: one programme with every part filled —
 # Curriculum, the current Syllabus (Event Management first), each earlier
 # batch's Syllabus, Course Revision, and a skill mapping — to fill other
-# programmes from ("Fill from another programme").
+# programmes from ("Replicate").
 # ---------------------------------------------------------------------------
 
 TEST_DEMO = {"programme_code": "TDEMOBCA",
@@ -659,10 +659,12 @@ def _demo_skill(text):
 
 def with_skill_mapping(syllabus):
     """A sample syllabus with its skill mapping done: every phrase of every
-    module coloured, and every CO."""
+    module coloured, and every CO — checked and acknowledged."""
     from .skills import split_phrases, spans_tags
     import re as _re
     for r in syllabus.get("courses") or []:
+        if isinstance(r, dict) and str(r.get("course_code") or "").strip():
+            r["skills_ack"] = True
         for m in r.get("modules") or []:
             text = str(m.get("revised") or "")
             spans = [{"t": p, "k": _demo_skill(p) if _re.search(r"[A-Za-z]{2}", p) else ""}
