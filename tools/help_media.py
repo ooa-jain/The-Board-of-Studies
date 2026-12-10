@@ -792,7 +792,7 @@ def sec_revision(r):
     r.goto("/department/stage/prog_syllabus/BCACOM")
     card(r)
     r.point(".sk-gen", "revision.extract")
-    r.shot("revision_extract", ".sk-gen")
+    r.shot("revision_extract", ".sk-gen", pad=4)
     r.click(".sk-gen .sk-gen-btn")
     r.say("revision.loader")
     r.page.locator(".skr-panel").wait_for(state="visible", timeout=120000)
@@ -803,7 +803,7 @@ def sec_revision(r):
     r.click(".skr-panel .skr-mod .sk-view .sk-hl", scroll=True)
     r.say("revision.edit")
     r.click(".skr-panel .skr-tick input", scroll=False)
-    r.shot("revision_ack", ".skr-panel .rv-foot")
+    r.shot("revision_ack", ".skr-panel .rv-foot", pad=0)
     r.point(".skr-panel .skr-ack", "revision.ack", scroll=False)
     r.click(".skr-panel .skr-ack", scroll=False)
     r.page.locator(".rv-ask-win").wait_for(state="visible", timeout=8000)
@@ -813,11 +813,11 @@ def sec_revision(r):
     r.click(".rv-ask-win .rv-band[data-band=major]", scroll=False)
     r.page.locator(".rv-win").wait_for(state="visible", timeout=8000)
     r.wait(0.5)
+    r.shot("revision_table", ".rv-win")           # at its top: the previous year, code and title
     r.point(".rv-win .rv-prev-cell", "revision.previous", scroll=False)
     pcts = r.page.locator(".rv-win .rv-pct")
     for k in range(min(pcts.count(), 5)):
         r.type(pcts.nth(k), str(35 + 5 * (k % 3)))
-    r.shot("revision_table", ".rv-win")
     r.point(".rv-win .rv-avg", "revision.pct", scroll=True)
     r.click(".rv-win .pf-foot .btn-gold", scroll=False)
     r.page.locator(".rv-courses-win").wait_for(state="visible", timeout=10000)
@@ -826,7 +826,7 @@ def sec_revision(r):
     r.point(".rv-courses-win .rv-clist", "revision.next", scroll=False)
     r.click(r.page.locator(".rv-courses-win .btn", has_text="Stay on this course"), scroll=False)
     r.point(".sk-gen", "revision.again")
-    r.shot("revision_again", ".sk-gen")
+    r.shot("revision_again", ".sk-gen", pad=4)
 
 
 def sec_earlier(r):
