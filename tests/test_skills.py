@@ -3,6 +3,7 @@ each course outcome and each module phrase Employability / Entrepreneurship /
 Skill Development against the course title; the department can change them;
 the Word syllabus shows them. Course Revision no longer has them."""
 
+import re
 from types import SimpleNamespace
 
 from test_workflow import login, make_department
@@ -67,8 +68,11 @@ def test_split_phrases_keeps_the_text_exactly():
     ps = split_phrases(t)
     assert "".join(ps) == t and len(ps) >= 7
     assert ps[0] == "Event – " and ps[-1] == "Computer Aided Event Management"
-    long = ", ".join(f"topic {i}" for i in range(80))
-    assert "".join(split_phrases(long)) == long and len(split_phrases(long)) == 40
+    long = ", ".join(f"topic {i}" for i in range(120))
+    assert "".join(split_phrases(long)) == long and len(split_phrases(long)) == 80
+    # a long module of 80 topics: each its own phrase, none lumped
+    eighty = ", ".join(f"topic {i}" for i in range(80))
+    assert len(split_phrases(eighty)) == 80
 
 
 def test_tag_phrases_marks_each_phrase(app, monkeypatch):
@@ -80,12 +84,14 @@ def test_tag_phrases_marks_each_phrase(app, monkeypatch):
     with app.app_context():
         spans = skills.tag_phrases("Accounting", text, "Module of practice")
     assert "".join(x["t"] for x in spans) == text
-    assert [x["k"] for x in spans] == ["employability", "", "entrepreneurship", "skill_development"]
+    # the phrase answered "-" is asked again on its own: none left blank
+    assert [x["k"] for x in spans] == ["employability", "employability", "entrepreneurship", "skill_development"]
     assert seen["model"] == "claude-haiku-5-5" and seen["output_config"] == {"effort": "low"}
     assert skills.spans_tags(spans) == ["employability", "entrepreneurship", "skill_development"]
     # judged against the course title, with the module's own title
     asked = seen["messages"][0]["content"]
     assert "Course title: Accounting" in asked and "Module: Module of practice" in asked
+    assert "Whole module: Industry roles" in asked
     assert "course" in seen["system"].lower() and "title" in seen["system"].lower()
 
 
@@ -235,10 +241,10 @@ def test_phrase_answers_with_markdown_or_words_are_read():
 
 
 def test_a_module_answered_all_blank_takes_one_skill_for_the_whole_module(app, monkeypatch):
-    """The model left every phrase blank: a second short call gives the module
-    one skill, and every phrase with words takes it (as the Office's sample)."""
+    """The model left every phrase blank, twice: the whole module's skill is
+    given to every phrase with words (as the Office's sample)."""
     from app import skills
-    answers = iter(["1:-\n2:-\n3:-\nCOs: 2\nBTL: 3", "1:S"])
+    answers = iter(["1:-\n2:-\n3:-\nCOs: 2\nBTL: 3", "1:-", "1:S"])
     calls = []
 
     def create(**kw):
@@ -249,8 +255,39 @@ def test_a_module_answered_all_blank_takes_one_skill_for_the_whole_module(app, m
     with app.app_context():
         got = skills.map_module("Event Management", "Event – Meaning – Why Event Management?",
                                 "Introduction", ["Recognise events", "Employ knowledge"], ["", ""])
-    assert len(calls) == 2
-    assert {s["k"] for s in got["spans"]} == {"skill_development"}
+    assert len(calls) == 3
+    assert [s["k"] for s in got["spans"]] == ["skill_development"] * 3
     assert got["cos"] == ["CO2"]
-    # room for the whole answer
     assert calls[0]["max_tokens"] >= 2048
+    assert "Whole module: Event – Meaning" in calls[0]["messages"][0]["content"]
+
+
+def test_every_phrase_of_every_sample_module_is_mapped(app, monkeypatch):
+    """The answer skips lines and gives "-": still every phrase of every
+    Event Management module gets a skill, and no word is lost."""
+    from app import skills
+    from app.demo_dept import EVENT_MANAGEMENT
+
+    def create(**kw):
+        n = sum(1 for line in kw["messages"][0]["content"].splitlines() if line[:1].isdigit())
+        # odd numbers marked, even ones "-", the last left out
+        text = "\n".join(f"{i}:{'E' if i % 2 else '-'}" for i in range(1, n))
+        return SimpleNamespace(content=[SimpleNamespace(type="text", text=text)], stop_reason="end_turn")
+    monkeypatch.setattr(skills, "_client", lambda: SimpleNamespace(messages=SimpleNamespace(create=create)))
+    app.config["ANTHROPIC_API_KEY"] = "test"
+    with app.app_context():
+        for title, text in EVENT_MANAGEMENT["modules"]:
+            got = skills.map_module("Event Management", text, title)
+            assert "".join(x["t"] for x in got["spans"]) == text
+            assert all(x["k"] for x in got["spans"] if re.search(r"[A-Za-z]{2}", x["t"]))
+        tags = skills.tag_lines("Event Management", EVENT_MANAGEMENT["outcomes"])
+        assert all(tags)
+
+
+def test_the_highlight_animation_is_there():
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    js = (root / "app/static/js/stage.js").read_text(encoding="utf-8")
+    css = (root / "app/static/css/app.css").read_text(encoding="utf-8")
+    assert "sk-anim" in js and "@keyframes sk-sweep" in css
+    assert ".sk-anim" in css.split("prefers-reduced-motion")[-1] or "sk-anim" in css[css.rfind("prefers-reduced-motion"):]

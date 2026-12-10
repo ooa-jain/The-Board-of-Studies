@@ -1481,6 +1481,15 @@
   let skillQueue = Promise.resolve();
   const skillBusy = new WeakSet();
   const skillErrors = new WeakMap();      // module → why it could not be mapped just now
+  const skillFreshRun = new WeakSet();    // a course just mapped: its result plays the highlight animation
+  // a phrase with words (bare punctuation needs no colour)
+  const wordy = t => /[^\W\d_]{2}/u.test(String(t || ""));
+  // every phrase with words coloured, for the text as it stands
+  const fullyMarked = m => m.skills_text === String(m.revised || "") && Array.isArray(m.skill_spans) &&
+    m.skill_spans.every(x => x && (x.k || !wordy(x.t)));
+  const ANIM_STEP = 35, ANIM_CAP = 60;    // ms between phrases; the last phrases start together
+  // the highlighter sweep on one phrase, the n-th of the run
+  const animate = (sp, n) => { sp.classList.add("sk-anim"); sp.style.setProperty("--d", Math.min(n, ANIM_CAP) * ANIM_STEP + "ms"); };
   // opts (the Syllabus's modules): extra() adds the COs to the check,
   // needed() asks for a check the text alone would not, onResult(j) uses the COs and BTL found
   function skillView(m, row, commit, opts) {
@@ -1498,7 +1507,7 @@
       (Array.isArray(m.skill_spans) ? m.skill_spans : []).forEach(x => { if (x && x.k) known[String(x.t).trim()] = x.k; });
       return splitPhrases(text()).map(t => ({ t, k: known[t.trim()] || "" }));
     };
-    function paint() {
+    function paint(anim) {
       box.textContent = "";
       if (!text().trim() || (opts.onlyMapped && !fresh())) { box.hidden = true; return; }
       box.hidden = false;
@@ -1506,6 +1515,7 @@
       const spans = current();
       spans.forEach((x, n) => {
         const sp = el("span", "sk-hl" + (x.k ? " sk-" + x.k : ""), x.t);
+        if (anim === true && x.k) animate(sp, n);
         if (!CTX.readonly) {
           sp.tabIndex = 0;
           sp.setAttribute("role", "button");
@@ -1531,7 +1541,7 @@
       const t = text();
       if (CTX.readonly || !CTX.skills.ai || t.trim().length < 15 || skillBusy.has(m)) return skillQueue;
       // marked for this text with at least one colour: nothing to ask (all blank: asked again)
-      const marked = m.skills_text === t && (m.skill_spans || []).some(x => x && x.k);
+      const marked = fullyMarked(m);
       if (marked && !(opts.needed && opts.needed())) return Promise.resolve();
       skillBusy.add(m);
       note.textContent = "Checking skills…";
@@ -1546,14 +1556,14 @@
         skillErrors.delete(m);
         if (text() !== t) return;            // changed meanwhile: checked again when it settles
         // a colour set by hand for this text stays
-        if (m.skills_text !== t || !(m.skill_spans || []).some(x => x && x.k)) {
+        if (m.skills_text !== t || !fullyMarked(m)) {
           m.skill_spans = j.spans;
           m.skills_text = t;
           m.skills = skillTags(j.spans);
         }
         if (opts.onResult) opts.onResult(j, t);
         commit();
-        paint();
+        paint(true);
         document.dispatchEvent(new Event("skills:changed"));
       }).catch(() => {
         note.textContent = "The AI check is unavailable just now. Click a phrase to set its colour.";
@@ -5236,6 +5246,7 @@
           paintSkillTop(row);
           (genPainters.get(row) || (() => {}))();
           document.dispatchEvent(new Event("skills:changed"));
+          skillFreshRun.add(row);
           skillReport(row);
         }, 450);
       });
@@ -5244,7 +5255,11 @@
     const phrasesOf = m => (Array.isArray(m.skill_spans) && m.skills_text === String(m.revised || ""))
       ? m.skill_spans : splitPhrases(String(m.revised || "")).map(t => ({ t, k: "" }));
     function skillReportBody(row) {
-      const body = el("div", "skr");
+      // just mapped: the colours sweep in, the counts run up (once)
+      const anim = skillFreshRun.has(row);
+      skillFreshRun.delete(row);
+      const body = el("div", "skr" + (anim ? " is-fresh-run" : ""));
+      let seq = 0;
       const legend = el("div", "skr-legend");
       SKILLS.forEach(([k, label]) => legend.appendChild(el("span", `sk-hl sk-${k} sk-static`, label)));
       legend.appendChild(el("span", "sk-hl sk-static skr-none", "No skill"));
@@ -5258,7 +5273,17 @@
       const tally = el("div", "skr-tally");
       SKILLS.forEach(([k, label]) => {
         const t = el("div", `skr-count sk-${k}`);
-        t.appendChild(el("strong", null, String(count[k])));
+        const num = el("strong", null, anim ? "0" : String(count[k]));
+        if (anim && count[k]) {
+          const t0 = performance.now(), dur = 900;
+          const run = now => {
+            const f = Math.min(1, (now - t0) / dur);
+            num.textContent = String(Math.round(count[k] * (1 - Math.pow(1 - f, 3))));
+            if (f < 1) requestAnimationFrame(run);
+          };
+          requestAnimationFrame(run);
+        }
+        t.appendChild(num);
         t.appendChild(el("span", null, label));
         tally.appendChild(t);
       });
@@ -5270,7 +5295,8 @@
       ["CO", "Description", "BTL", "Skill"].forEach(x => ch.appendChild(el("th", null, x)));
       ct.appendChild(ch);
       cos.forEach((c, k) => {
-        const tr = el("tr");
+        const tr = el("tr", anim ? "skr-rise" : null);
+        if (anim) tr.style.setProperty("--d", k * 90 + "ms");
         const tag = c.skill_text === c.text ? (c.skill || "") : "";
         tr.appendChild(el("td", "skr-co", `CO ${k + 1}`));
         tr.appendChild(el("td", tag ? `skr-co-text sk-co-${tag}` : "skr-co-text", c.text));
@@ -5284,7 +5310,8 @@
 
       body.appendChild(el("h4", "skr-h", "Course Content"));
       mods.forEach((m, k) => {
-        const box = el("div", "skr-mod");
+        const box = el("div", "skr-mod" + (anim ? " skr-shine" : ""));
+        if (anim) box.style.setProperty("--d", Math.min(seq, ANIM_CAP) * ANIM_STEP + "ms");
         const head = el("div", "skr-mod-head");
         head.appendChild(el("strong", null, `Module ${k + 1}: ${m.title || ""}`));
         const meta = [];
@@ -5294,9 +5321,13 @@
         head.appendChild(el("span", "skr-meta", meta.join(" · ")));
         box.appendChild(head);
         const p = el("p", "skr-text");
-        phrasesOf(m).forEach(x => p.appendChild(el("span", "sk-hl" + (x.k ? " sk-" + x.k : ""), x.t)));
+        phrasesOf(m).forEach(x => {
+          const sp = el("span", "sk-hl" + (x.k ? " sk-" + x.k : ""), x.t);
+          if (anim && x.k) animate(sp, seq++);
+          p.appendChild(sp);
+        });
         box.appendChild(p);
-        const fresh = Array.isArray(m.skill_spans) && m.skills_text === String(m.revised || "");
+        const fresh = fullyMarked(m);
         const err = skillErrors.get(m);
         if (!fresh || err) {
           box.classList.add("is-unmapped");
@@ -5314,7 +5345,7 @@
     function skillMapped(row) {
       const mods = (Array.isArray(row.modules) ? row.modules : []).filter(m => modText(m));
       const cos = (Array.isArray(row.co_table) ? row.co_table : []).filter(c => String((c && c.text) || "").trim());
-      return skillReady(row) && mods.every(m => Array.isArray(m.skill_spans) && m.skills_text === String(m.revised || "")) &&
+      return skillReady(row) && mods.every(fullyMarked) &&
         cos.every(c => c.skill_text === c.text);
     }
     function skillReportAll(rows) {

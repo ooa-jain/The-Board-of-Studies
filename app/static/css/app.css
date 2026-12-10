@@ -5627,6 +5627,34 @@ body.is-intro { margin: 0; background: #060c1a; color: #fff; }
 .skr-meta, .skr-tags { font-size: .78rem; color: var(--muted, #5f6672); }
 .skr-tags.skr-warn { color: #b42318; font-weight: 600; }
 .skr-mod.is-unmapped { border-color: #f3b8b2; }
+/* Just mapped: each phrase's colour is drawn on like a highlighter pen, left
+   to right, one after another (--d), then pops; each module box shines once;
+   the CO rows rise in turn. */
+.sk-hl.sk-employability { --hl: #a5e4f7; }
+.sk-hl.sk-entrepreneurship { --hl: #fde968; }
+.sk-hl.sk-skill_development { --hl: #86efac; }
+.sk-hl.sk-anim {
+  background: linear-gradient(var(--hl), var(--hl)) no-repeat 0 0 / 0% 100%;
+  animation: sk-sweep .42s cubic-bezier(.25, .8, .3, 1) var(--d, 0ms) forwards,
+             sk-pop .3s ease-out calc(var(--d, 0ms) + .34s);
+}
+@keyframes sk-sweep { to { background-size: 100% 100%; } }
+@keyframes sk-pop { 0%, 100% { transform: none; } 45% { transform: scale(1.06); box-shadow: 0 0 0 3px color-mix(in srgb, var(--hl) 55%, transparent); } }
+.sk-hl.sk-anim { display: inline; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.skr-mod.skr-shine { position: relative; overflow: hidden; }
+.skr-mod.skr-shine::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(-110%);
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .55) 50%, transparent 70%);
+  animation: sk-shine 1.1s ease-out calc(var(--d, 0ms) + .2s) forwards;
+}
+@keyframes sk-shine { to { transform: translateX(110%); } }
+.skr-table tr.skr-rise { opacity: 0; animation: skr-rise .45s ease-out var(--d, 0ms) forwards; }
+@keyframes skr-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .sk-hl.sk-anim { animation: none; background-size: 100% 100%; }
+  .skr-mod.skr-shine::after { display: none; }
+  .skr-table tr.skr-rise { animation: none; opacity: 1; }
+}
 .skr-text { margin: 6px 0; line-height: 1.7; }
 .skr-text .sk-hl { border-radius: 4px; padding: 1px 2px; }
 @media (max-width: 600px) { .skr-tally { grid-template-columns: 1fr; } }

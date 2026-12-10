@@ -6033,6 +6033,12 @@ html[data-theme="dark"] .skr-tags.skr-warn {
 html[data-theme="dark"] .skr-mod.is-unmapped {
   border-color: #58332f;
 }
+html[data-theme="dark"] .sk-hl.sk-anim {
+  background: linear-gradient(#1d4a58, #1d4a58) no-repeat 0 0 / 0% 100%;
+}
+html[data-theme="dark"] .skr-mod.skr-shine::after {
+  background: linear-gradient(100deg, transparent 30%, rgba(18, 21, 25, 0.55) 50%, transparent 70%);
+}
 html[data-theme="dark"] table.sheet .bta-sel.is-auto,
 html[data-theme="dark"] table.sheet .co-pick.is-auto > .co-sum {
   border-color: #f5c26b;

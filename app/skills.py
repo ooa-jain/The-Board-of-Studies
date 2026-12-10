@@ -93,18 +93,19 @@ _KINDS = (
 PHRASES_SYSTEM = (
     "You mark the topics of one module of a university course syllabus, as the Office highlights a syllabus. "
     "For each numbered phrase, say which it develops: " + _KINDS +
-    "Give one letter (E, N or S) to every phrase that names a topic; use - only for a phrase that is a bare "
-    "heading or joining words. Reply with one line per phrase and nothing else, like:\n1:E\n2:S\n3:-"
+    "Read the whole module first and understand its topics; then judge each phrase within that module. "
+    "Every numbered phrase is part of the module: give EVERY one exactly one letter (E, N or S) — never -, "
+    "never skip a number. Reply with one line per phrase and nothing else, like:\n1:E\n2:S\n3:S"
 )
 LINES_SYSTEM = (
     "You mark the course outcomes (COs) of a university course syllabus, as the Office highlights a syllabus. "
     "For each numbered outcome, say which it develops: " + _KINDS +
-    "Give exactly one letter per outcome (E, N or S), or - only if it fits none. Reply with one line per "
-    "outcome and nothing else, like:\n1:S\n2:E"
+    "Give EVERY outcome exactly one letter (E, N or S) — never -, never skip a number. Reply with one line "
+    "per outcome and nothing else, like:\n1:S\n2:E"
 )
-MAX_PHRASES = 40
+MAX_PHRASES = 80
 ANSWER_TOKENS = 2048   # billed as used: room enough that an answer is never cut off
-PHRASE_CHARS = 160     # of each phrase's text sent
+PHRASE_CHARS = 300     # of each phrase's text sent
 _CUT = re.compile(r"(\s[–—-]\s|[;\n]|[,.](?=\s|$))")   # not inside Node.js or 1,000
 
 
@@ -191,10 +192,57 @@ def tag_phrases(course_title, text, module_title=""):
     if not any(re.search(r"\w", p) for p in phrases):
         return None
     title = str(module_title or "").strip()[:150]
-    tags = _ask(PHRASES_SYSTEM, course_title, phrases, f"Module: {title}" if title else "")
+    context = _module_context(title, text)
+    tags = _ask(PHRASES_SYSTEM, course_title, phrases, "\n".join(context + ["Module phrases:"]))
     if tags is None:
         return None
+    tags = _fill(course_title, phrases, tags, context, text)
     return [{"t": p, "k": k} for p, k in zip(phrases, tags)]
+
+
+WHOLE_CHARS = 1500     # of the whole module's text sent as context
+
+
+def _module_context(title, text):
+    """The module as a whole, so each phrase is judged within its topic."""
+    out = [f"Module: {title}"] if title else []
+    whole = " ".join(str(text or "").split())[:WHOLE_CHARS]
+    if whole:
+        out.append(f"Whole module: {whole}")
+    return out
+
+
+def _wordy(p):
+    return bool(re.search(r"[^\W\d_]{2}", str(p)))
+
+
+def _fill(course_title, items, tags, context=(), whole_text=""):
+    """No item with words left blank: the blank ones are asked again on their
+    own (with the module as context); anything still blank takes the whole
+    module's skill, else the most common skill among the rest, else Skill
+    Development. Items with no words (bare punctuation) stay blank."""
+    tags = list(tags) + [""] * (len(items) - len(tags))
+    blank = [i for i, (p, k) in enumerate(zip(items, tags)) if _wordy(p) and not k]
+    if not blank:
+        return tags
+    again = _ask(PHRASES_SYSTEM, course_title, [items[i] for i in blank],
+                 "\n".join(list(context) + ["Phrases still to mark:"]))
+    for i, k in zip(blank, again or []):
+        if k:
+            tags[i] = k
+    blank = [i for i in blank if not tags[i]]
+    if not blank:
+        return tags
+    fallback = ""
+    if whole_text:
+        one = _ask(LINES_SYSTEM, course_title, [str(whole_text)], "\n".join(context[:1]), chars=WHOLE_CHARS)
+        fallback = one[0] if one else ""
+    if not fallback:
+        have = [k for k in tags if k]
+        fallback = max(set(have), key=have.count) if have else "skill_development"
+    for i in blank:
+        tags[i] = fallback
+    return tags
 
 
 MAP_SYSTEM = PHRASES_SYSTEM + (
@@ -230,20 +278,17 @@ def map_module(course_title, text, module_title="", cos=None, levels=None):
     if not any(re.search(r"\w", p) for p in phrases):
         return None
     title = str(module_title or "").strip()[:150]
-    context = [f"Module: {title}"] if title else []
+    module = _module_context(title, text)
+    context = list(module)
     if any(cos):
         context.append("Course outcomes:")
         context += [f"CO{k}: {' '.join(c.split())[:PHRASE_CHARS] or '(blank)'}" for k, c in enumerate(cos, 1)]
-        context.append("Module phrases:")
+    context.append("Module phrases:")
     got = _ask(MAP_SYSTEM if any(cos) else PHRASES_SYSTEM, course_title, phrases, "\n".join(context), raw=True)
     if got is None:
         return None
     tags, answer = got
-    if not any(tags):
-        whole = _ask(LINES_SYSTEM, course_title, [str(text)],
-                     f"Module: {title}" if title else "", chars=1200)
-        if whole and whole[0]:
-            tags = ["" if not re.search(r"\w\w", p) else whole[0] for p in phrases]
+    tags = _fill(course_title, phrases, tags, module, text)
     out = {"spans": [{"t": p, "k": k} for p, k in zip(phrases, tags)], "cos": [], "btl": ""}
     if any(cos):
         chosen, btl = parse_map(answer, len(cos))
@@ -257,12 +302,23 @@ def map_module(course_title, text, module_title="", cos=None, levels=None):
 
 
 def tag_lines(course_title, lines):
-    """The course outcomes, whole: one tag each ("" for none); None when the
-    check cannot run."""
+    """The course outcomes, whole: one tag each, none left blank (a blank one
+    is asked again, else takes the most common); None when the check cannot run."""
     lines = [str(x or "") for x in (lines or [])][:MAX_PHRASES]
     if not any(re.search(r"\w", x) for x in lines):
         return None
-    return _ask(LINES_SYSTEM, course_title, lines)
+    tags = _ask(LINES_SYSTEM, course_title, lines)
+    if tags is None:
+        return None
+    blank = [i for i, (x, k) in enumerate(zip(lines, tags)) if _wordy(x) and not k]
+    if blank:
+        again = _ask(LINES_SYSTEM, course_title, [lines[i] for i in blank]) or []
+        for i, k in zip(blank, again):
+            tags[i] = k
+        have = [k for k in tags if k]
+        common = max(set(have), key=have.count) if have else "skill_development"
+        tags = [k or (common if _wordy(x) else "") for x, k in zip(lines, tags)]
+    return tags
 
 
 def spans_tags(spans):
