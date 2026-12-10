@@ -797,6 +797,8 @@ def stage(stage_key, programme_code=None):
                            programmes_done=_programmes_done(sub, dept),
                            suggest_phrases=_suggest_phrases(sub, dept),
                            skill_tags=_skill_tags(dept, stage_key, programme),
+                           fill_from=(fill_from_ctx(sub, dept, programme)
+                                      if programme and stage_def.get("parent") else None),
                            board=board, groups=grouped_board(board))
 
 
@@ -1051,6 +1053,108 @@ def api_save(stage_key, programme_code=None):
     people.keep(dept["dept_code"], _year(), stage_key, programme_code, data, _person())
     _tell(dept, "saved", stage_key, programme, changes=describe_changes(stage_key, before, data))
     return jsonify({"ok": True, "saved_at": now().isoformat()})
+
+
+# ---------------------------------------------------------------------------
+# Fill a programme from another, step by step (app/programme_fill.py)
+# ---------------------------------------------------------------------------
+
+def _fill_guard(programme_code):
+    from . import programme_fill as PF
+    dept = _dept()
+    sub = get_or_create_submission(dept["dept_code"], _year())
+    programme = next((p for p in programmes_of(sub, dept) if p.get("programme_code") == programme_code), None)
+    if not programme:
+        return None, None, None, (jsonify({"ok": False, "error": "Unknown programme."}), 404)
+    if sub.get("status") == "sealed" and not acting():
+        return None, None, None, (jsonify({"ok": False, "error": "The record is final."}), 409)
+    return dept, sub, programme, None
+
+
+def fill_from_ctx(sub, dept, programme):
+    """What the page needs to offer filling this programme from another."""
+    from . import programme_fill as PF
+    if not programme:
+        return None
+    code = programme["programme_code"]
+    srcs = PF.sources(sub, dept, code)
+    j = PF.job(sub, code)
+    if not srcs and not j:
+        return None
+    return {"programme": code, "name": programme.get("programme_name") or code,
+            "sources": srcs, "job": j,
+            "begun": sum(1 for k in PF._keys() if PF.has_data(sub, code, k)),
+            "urls": {"info": url_for("dept.api_fill_info", programme_code=code),
+                     "step": url_for("dept.api_fill_step", programme_code=code),
+                     "job": url_for("dept.api_fill_job", programme_code=code)}}
+
+
+@bp.get("/api/programme/<programme_code>/fill")
+@department_required
+def api_fill_info(programme_code):
+    """The steps to fill this programme from ?source=, with what each side has."""
+    from . import programme_fill as PF
+    dept, sub, programme, bad = _fill_guard(programme_code)
+    if bad:
+        return bad
+    srcs = PF.sources(sub, dept, programme_code)
+    source = request.args.get("source") or (PF.job(sub, programme_code) or {}).get("source") \
+        or (srcs[0]["code"] if srcs else "")
+    if source not in {s["code"] for s in srcs}:
+        return jsonify({"ok": False, "error": "No programme to fill from yet."}), 400
+    return jsonify({"ok": True, "source": source, "sources": srcs,
+                    "steps": PF.steps(sub, source, programme_code), "job": PF.job(sub, programme_code)})
+
+
+@bp.post("/api/programme/<programme_code>/fill/step")
+@department_required
+def api_fill_step(programme_code):
+    """One step: body {source, key, mode}."""
+    from . import programme_fill as PF
+    dept, sub, programme, bad = _fill_guard(programme_code)
+    if bad:
+        return bad
+    body = request.get_json(silent=True) or {}
+    source, key, mode = body.get("source"), body.get("key"), body.get("mode")
+    srcs = {s["code"]: s for s in PF.sources(sub, dept, programme_code)}
+    if source not in srcs or key not in PF._keys() + [PF.SKILLS_STEP]:
+        return jsonify({"ok": False, "error": "Unknown step."}), 400
+    got = PF.copy_step(dept, _year(), sub, source, programme_code, key, mode, programme, office=acting())
+    j = PF.job(sub, programme_code) or PF.start_job(source, mode)
+    j.update(source=source, mode="replace" if mode == "replace" else "keep", stopped=False)
+    if key not in j["done"]:
+        j["done"].append(key)
+    PF.set_job(dept["dept_code"], _year(), programme_code, j)
+    if got["result"] in ("copied", "merged"):
+        audit(_me()["username"], "programme.fill", f"{dept['dept_code']} {programme_code} {key} from {source}")
+        _tell(dept, "saved", "prog_syllabus" if key == PF.SKILLS_STEP else key, programme,
+              changes=[{"section": PF.label(key), "field": "Filled from another programme",
+                        "before": "", "after": srcs[source]["name"]}])
+    return jsonify({"ok": True, **got, "job": j})
+
+
+@bp.post("/api/programme/<programme_code>/fill/job")
+@department_required
+def api_fill_job(programme_code):
+    """body {action: start | stop | clear, source, mode}."""
+    from . import programme_fill as PF
+    dept, sub, programme, bad = _fill_guard(programme_code)
+    if bad:
+        return bad
+    body = request.get_json(silent=True) or {}
+    action = body.get("action")
+    if action == "start":
+        j = PF.start_job(body.get("source") or "", body.get("mode"))
+    elif action == "stop":
+        j = PF.job(sub, programme_code)
+        if j:
+            j["stopped"] = True
+    elif action == "clear":
+        j = None
+    else:
+        return jsonify({"ok": False, "error": "Unknown action."}), 400
+    PF.set_job(dept["dept_code"], _year(), programme_code, j)
+    return jsonify({"ok": True, "job": j})
 
 
 def _stored_status(sub, stage_key, programme_code=None):

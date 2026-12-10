@@ -240,6 +240,8 @@
     revision_year: {{ (revision_year or '')|tojson }},
     // Course Revision (the test department): each module's skill tags, and Claude Haiku's check
     skills: {{ (skill_tags or None)|tojson }},
+    // fill this programme from another one, step by step (programme-fill.js)
+    fill_from: {{ (fill_from or None)|tojson }},
     // a syllabus: the programme's POs and PSOs (its mapping's columns, each with its
     // description) and where they are added, its Objective (each course's Course
     // Objectives starts from it) and the verbs that suggest each CO's Bloom's level
@@ -286,4 +288,5 @@
 <script src="{{ url_for('static', filename='js/review.js') }}"></script>
 <script src="{{ url_for('static', filename='js/submit-all.js') }}"></script>
 <script src="{{ url_for('static', filename='js/stage.js') }}"></script>
+{% if fill_from %}<script src="{{ url_for('static', filename='js/programme-fill.js') }}"></script>{% endif %}
 {% endblock %}
