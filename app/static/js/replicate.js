@@ -1,4 +1,6 @@
 /* Replicate from another programme, a page at a time — text only, no voice.
+   Bo (bo.js), the portal's folder mascot, is the guide: her words type in
+   while her mouth moves, and she waves on the big screens. Silent.
 
    Curriculum: on entering, a big screen asks "Replicate the Curriculum?" — a
    programme filled before is chosen, only its Curriculum is copied, box by
@@ -13,7 +15,13 @@
   "use strict";
   const CTX = window.STAGE_CTX || {};
   const R = CTX.replicate;
-  const MASCOT = (CTX.urls && CTX.urls.static ? CTX.urls.static : "/static/") + "img/folder-mascot.png";
+  const STATIC = CTX.urls && CTX.urls.static ? CTX.urls.static : "/static/";
+  // Bo: her drawing (bo.js), or her picture if bo.js is missing
+  const bo = (size, cls) => {
+    if (window.Bo) { const b = window.Bo.make(size, { cls }); return b; }
+    const img = el("img", cls); img.src = STATIC + "img/bo.svg"; img.alt = ""; return img;
+  };
+  const boSay = (who, node, text) => (window.Bo ? window.Bo.say(who, node, text) : (node.textContent = text, Promise.resolve()));
   const reduce = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   function el(tag, cls, text) {
@@ -37,20 +45,26 @@
     : Promise.resolve();
   const shortName = n => String(n || "").replace(/\s*\(.*$/, "").slice(0, 70);
 
-  /* The mascot and its words (the Syllabus panel): a speech bubble, text only. */
+  /* Bo and her words (the Syllabus panel): a speech bubble, text only. The words
+     type in while her mouth moves; a screen reader gets them whole, at once. */
   function guide(cls, text) {
     const box = el("section", "rp-guide " + (cls || ""));
-    box.setAttribute("aria-live", "polite");
-    const img = el("img", "rp-mascot");
-    img.src = MASCOT; img.alt = "";
+    const img = bo(0, "rp-mascot");
     const bubble = el("div", "rp-bubble");
-    const words = el("p", "rp-say", text);
+    const words = el("p", "rp-say");
+    words.setAttribute("aria-hidden", "true");
+    const heard = el("p", "sr-only");
+    heard.setAttribute("aria-live", "polite");
     bubble.appendChild(words);
+    bubble.appendChild(heard);
     const body = el("div", "rp-body");
     bubble.appendChild(body);
     box.appendChild(img);
     box.appendChild(bubble);
-    return { box, img, words, body, say(t) { words.textContent = t; } };
+    const say = t => { heard.textContent = t; return boSay(img, words, t); };
+    say(text);
+    if (window.Bo) setTimeout(() => window.Bo.wave(img), 300);
+    return { box, img, words, body, say };
   }
   // "2 minutes 10 seconds"
   function duration(sec) {
@@ -69,8 +83,15 @@
     card.setAttribute("role", "dialog");
     card.setAttribute("aria-modal", "true");
     card.setAttribute("aria-label", o.title);
-    if (o.tick) card.appendChild(el("div", "rp-screen-tick", "✓"));
-    else { const img = el("img", "rp-screen-mascot"); img.src = MASCOT; img.alt = ""; card.appendChild(img); }
+    // Bo waves (and hops, when something is done) above the words
+    const her = bo(0, "rp-screen-mascot");
+    if (o.tick) {
+      const top = el("div", "rp-screen-top");
+      top.appendChild(her);
+      top.appendChild(el("div", "rp-screen-tick", "✓"));
+      card.appendChild(top);
+    } else card.appendChild(her);
+    if (window.Bo) setTimeout(() => { if (o.tick) window.Bo.hop(her); window.Bo.wave(her); }, 280);
     card.appendChild(el("h2", "rp-screen-title", o.title));
     (o.lines || []).forEach(([cls, t]) => card.appendChild(el("p", "rp-screen-line " + (cls || ""), t)));
     const body = el("div", "rp-screen-body");
@@ -181,8 +202,7 @@
       if (!boxes.length || reduce) { done(); return; }
       const values = boxes.map(b => b.value);
       boxes.forEach(b => { b.value = ""; b.classList.add("rp-blank"); });
-      const walker = el("img", "rp-walker");
-      walker.src = MASCOT; walker.alt = "";
+      const walker = bo(0, "rp-walker");
       document.body.appendChild(walker);
       const bar = el("div", "rp-walkbar");
       bar.setAttribute("role", "status");

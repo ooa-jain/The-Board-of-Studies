@@ -93,7 +93,7 @@
 {# the test login: its test programme, chosen here, with every part filled #}
 {% set have_test = (data.programmes_offered or [])|selectattr('programme_code', 'equalto', 'TDEMOBCA')|list %}
 <div class="test-prog">
-  <img class="test-prog-art" src="{{ url_for('static', filename='img/folder-mascot.png') }}" alt="" width="64" height="64">
+  <img class="test-prog-art" src="{{ url_for('static', filename='img/bo.svg') }}" alt="" width="64" height="64">
   <div class="test-prog-text">
     <strong>Test programme — TDEMOBCA</strong>
     <span>{% if have_test %}Added: its Curriculum, every batch’s Syllabus, each course’s revision and skill mapping are filled. Choose it again to fill it afresh.

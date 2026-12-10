@@ -7432,14 +7432,19 @@
       if (WIDE_SECTIONS.includes(section.type) && !["cards", "sheet"].includes(section.display) && section.title) expandable(block, h, section.title);
       if (section.help) {
         const help = autoNote(el("div", "section-help", section.help));
-        // Pre-BoS and BoS Documents: the folder mascot above the uploads
+        // Pre-BoS and BoS Documents: Bo, the folder mascot, beside the uploads, waving
         if (["pre_bos", "bos_documents"].includes(CTX.key) && (section.fields || []).some(f => f.type === "file")
             && !document.querySelector(".upload-mascot")) {
           help.classList.add("has-mascot");
-          const img = el("img", "upload-mascot");
-          img.src = CTX.urls.static + "img/folder-mascot.png";
-          img.alt = "";
-          img.width = 110; img.height = 92;
+          let img;
+          if (window.Bo) {
+            img = window.Bo.make(0, { cls: "upload-mascot" });
+            setTimeout(() => window.Bo.wave(img), 600);
+          } else {
+            img = el("img", "upload-mascot");
+            img.src = CTX.urls.static + "img/bo.svg";
+            img.alt = "";
+          }
           help.appendChild(img);
         }
         block.appendChild(help);

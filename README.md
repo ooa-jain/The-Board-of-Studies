@@ -64,6 +64,12 @@ skill mapping (extracted, checked, acknowledged) and its revision are all in.
 **Test login:** its test programme (TDEMOBCA) has every part filled, to replicate from; "Fill it
 again" fills it afresh and "Delete all data" (sidebar) clears everything the test login filled.
 
+**Bo, the guide:** the portal's orange folder mascot, a "she" with a bow (`app/static/js/bo.js`).
+On the workflow page (`/workflow`) she says hi and runs through every step in her own voice, with
+scenes for the Curriculum (replicate, or fill it yourself), the Syllabus (replicate all) and the
+skill mapping and course revision; in the Help walkthrough video she introduces herself and speaks
+every section. Inside the portal she guides without a voice. See `docs/HANDOFF.md` §7.
+
 ---
 
 ## The rules that are enforced

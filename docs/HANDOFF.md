@@ -155,7 +155,7 @@ Status values: open, draft, submitted, returned, locked, approved.
 - **PO/PSO**: × on every item (first included); later ones move up and every
   course's mapping/articulation keys move with them (`workflow.follow_outcomes`).
 - **Help page** for departments: walkthrough video (12 sections, clickable,
-  voice) + user manual PDF in `app/static/help/`.
+  Bo's voice) + user manual PDF in `app/static/help/`.
 - PDF keyword check + "Train keywords" from a department's file; optional
   uploads set by the Office; view-only "See your submission" for departments;
   syllabus sheet in the university layout; PO/PSO from the Curriculum drive the
@@ -181,6 +181,21 @@ The voice uses edge-tts (`pip install edge-tts`; it reaches
 → `app/static/help/voice-clips.zip` → download it → on the dev machine
 `python3 tools/help_media.py --use-clips voice-clips.zip` → commit the media.
 "BoS" is spoken as the letters "B O S" (`_speech()`), captions keep "BoS".
+
+**Bo, the guide.** The orange folder mascot as a "she" with a bow (`app/static/js/bo.js`, drawing
+also `app/static/img/bo.svg` — `tests/test_bo.py` keeps the two the same): `Bo.make`, `Bo.talk`
+(mouth), `Bo.wave`, `Bo.hop`, `Bo.say` (words type in). Her voice is edge-tts `en-US-AnaNeural`
+(`VOICE` in help_media.py), a stock voice, used in two places only:
+- the Help video: she says hi on the first card ("Hi! I'm Bo…", `start.hi`), sits beside each
+  caption with her mouth moving, and says bye on the last card (`end.bye`);
+- the workflow page (`/workflow`): her lines are in `app/static/workflow/lines.js`, her clips in
+  `app/static/workflow/voice/` with `voice.json` (line → clip, and the words it was made from — a
+  clip whose words no longer match is not played). After changing a line:
+  `python3 tools/help_media.py --workflow-voice` (only the changed lines are made again).
+  The page has three scenes (Curriculum: replicate or fill it yourself; Syllabus: replicate all;
+  Skill mapping & revision) and a 🔊 Sound button (M), remembered in the browser.
+Inside the portal Bo is silent (the replicate guide, the big screens, the Pre-BoS upload):
+no voice there, by request — `test_the_pages_carry_the_steps_and_the_bands_with_no_voice`.
 
 ## 8. Tests
 

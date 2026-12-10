@@ -49,7 +49,8 @@ WORK = Path(os.environ.get("HELP_WORK") or ROOT / "uploads" / "_help_work")
 VIEW = {"width": 1280, "height": 720}
 PORT = int(os.environ.get("HELP_PORT") or 5399)
 B = f"http://127.0.0.1:{PORT}"
-VOICE = "en-IN-NeerjaNeural"          # a clear Indian-English voice
+VOICE = "en-US-AnaNeural"             # Bo's voice: a bright, playful cartoon voice (a stock edge-tts voice)
+WF = ROOT / "app" / "static" / "workflow"   # the workflow page: Bo's lines (lines.js) and her clips (voice/)
 
 # ---------------------------------------------------------------------------
 # what is said, section by section (the manual's words are further down)
@@ -71,6 +72,7 @@ SECTIONS = [
 ]
 
 SAY = {
+    "start.hi": "Hi! I'm Bo, your guide to the BoS portal. Let me run you through it, section by section.",
     "start.intro": "Welcome to the Board of Studies portal of JAIN University. This walkthrough shows how a department "
                    "fills its record, stage by stage.",
     "start.signin": "Open the portal and sign in with the username and password the Office of Academic Affairs "
@@ -207,12 +209,16 @@ SAY = {
     "more.sections": "Go through the video lists its sections. Choose one, and the video opens there.",
     "more.bug": "Report a bug sends the Office what went wrong and where, with a screenshot. You get a ticket "
                 "number.",
-    "more.help": "And Help brings you back to this video and to the user manual. Thank you.",
+    "more.help": "And Help brings you back to this video and to the user manual.",
+    "end.bye": "That's all from me. Thank you, and bye for now!",
 }
 
 # the pointer, the spotlight, the caption and the title card, drawn over every page.
 # The title card plays the campus clip behind a navy veil; its words come in one
 # after the other, and a strip of the eleven sections shows where the video is.
+# Bo, the guide (her drawing, mouth, wave and hop): put in each page ahead of the overlay
+BO_JS = (ROOT / "app" / "static" / "js" / "bo.js").read_text(encoding="utf-8") + "\n"
+
 OVERLAY_JS = r"""
 (() => {
   if (window.__help) return;
@@ -229,18 +235,27 @@ OVERLAY_JS = r"""
     box-shadow: 0 0 0 9999px rgba(8,18,40,.42), 0 0 0 7px rgba(245,158,11,.25), 0 0 26px rgba(245,158,11,.55); }
   #hx-ring.on { animation: hx-ringpulse 1.4s ease-in-out infinite; }
   @keyframes hx-ringpulse { 50% { box-shadow: 0 0 0 9999px rgba(8,18,40,.42), 0 0 0 12px rgba(245,158,11,.12), 0 0 34px rgba(245,158,11,.7); } }
-  #hx-cap { position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 18px); width: max-content;
-    max-width: 1060px; z-index: 2147483645; pointer-events: none; color: #fff;
+  #hx-cap { position: fixed; left: 162px; bottom: 34px; transform: translateY(18px); width: max-content;
+    max-width: 1080px; z-index: 2147483645; pointer-events: none; color: #fff;
     background: linear-gradient(135deg, rgba(14,42,92,.97), rgba(29,78,216,.95));
-    font: 600 20px/1.45 Inter, "Segoe UI", system-ui, sans-serif; padding: 13px 26px 13px 54px; border-radius: 16px;
+    font: 600 20px/1.45 Inter, "Segoe UI", system-ui, sans-serif; padding: 13px 26px; border-radius: 16px;
     box-shadow: 0 14px 34px rgba(0,0,0,.32); opacity: 0; text-align: left;
     transition: opacity .35s ease, transform .45s cubic-bezier(.2,.8,.2,1); }
-  #hx-cap.on { opacity: 1; transform: translate(-50%, 0); }
-  #hx-cap .wave { position: absolute; left: 20px; top: 50%; display: flex; gap: 3px; align-items: center;
-    height: 18px; transform: translateY(-50%); }
-  #hx-cap .wave i { width: 3px; border-radius: 2px; background: #fbbf24; animation: hx-wave .9s ease-in-out infinite; }
-  #hx-cap .wave i:nth-child(2) { animation-delay: .15s } #hx-cap .wave i:nth-child(3) { animation-delay: .3s }
-  @keyframes hx-wave { 0%,100% { height: 5px } 50% { height: 18px } }
+  #hx-cap.on { opacity: 1; transform: none; }
+  #hx-cap::before { content: ""; position: absolute; left: -9px; bottom: 22px; width: 18px; height: 18px;
+    background: rgba(18,52,122,.97); transform: rotate(45deg); border-radius: 3px; }
+  #hx-cap .who { display: block; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #fbbf24; }
+  #hx-cap.right { left: auto; right: 162px; }
+  #hx-cap.right::before { left: auto; right: -9px; }
+  #hx-bo { position: fixed; left: 20px; bottom: 14px; width: 136px; height: 136px; z-index: 2147483647;
+    pointer-events: none; opacity: 0; transform: translateY(60px) scale(.6);
+    transition: opacity .35s ease, transform .5s cubic-bezier(.3,1.5,.5,1), left .7s ease, bottom .7s ease, width .7s ease, height .7s ease;
+    filter: drop-shadow(0 10px 16px rgba(0,0,0,.35)); }
+  #hx-bo.on { opacity: 1; transform: none; }
+  #hx-bo.right { left: calc(100% - 156px); }
+  #hx-bo.big { left: calc(50% - 115px); bottom: calc(100% - 300px); width: 230px; height: 230px; }
+  #hx-bo .bo { width: 100%; height: 100%; --bo-limb: #1f2430; }
+  #hx-card.has-big .in { margin-top: 200px; }
   #hx-card { position: fixed; inset: 0; z-index: 2147483647; display: flex; flex-direction: column;
     align-items: center; justify-content: center; text-align: center; color: #fff; opacity: 0; overflow: hidden;
     pointer-events: none; transition: opacity .5s ease; background: #081a3a;
@@ -284,14 +299,20 @@ OVERLAY_JS = r"""
     const c = document.createElement("div"); c.id = "hx-cursor"; c.innerHTML = arrow; document.body.appendChild(c);
     const r = document.createElement("div"); r.id = "hx-ring"; document.body.appendChild(r);
     const cap = document.createElement("div"); cap.id = "hx-cap";
-    cap.innerHTML = '<span class="wave"><i></i><i></i><i></i></span><span class="tx"></span>';
+    cap.innerHTML = '<span class="who">Bo</span><span class="tx"></span>';
     document.body.appendChild(cap);
     const card = document.createElement("div"); card.id = "hx-card";
     card.innerHTML = '<video muted playsinline loop src="/static/video/campus.mp4"></video><div class="veil"></div>' +
       '<div class="in"><div class="no"></div><div class="k"></div><div class="t"></div><div class="s"></div><div class="bar"></div></div>' +
       '<div class="dots"></div>';
     document.body.appendChild(card);
+    // Bo, the guide (bo.js, put in ahead of this): she pops up when she talks
+    const her = document.createElement("div"); her.id = "hx-bo";
+    if (window.Bo) her.appendChild(window.Bo.make(0));
+    document.body.appendChild(her);
   };
+  const bo = () => { const h = $("hx-bo"); return h && h.querySelector(".bo"); };
+  const talk = ms => { const b = bo(); if (b && window.Bo && ms > 0) window.Bo.talk(b, ms); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", make); else make();
   const $ = id => document.getElementById(id);
   document.addEventListener("mousemove", e => {
@@ -304,11 +325,18 @@ OVERLAY_JS = r"""
   }, true);
   window.__help = {
     at(x, y) { make(); const c = $("hx-cursor"); c.style.left = x + "px"; c.style.top = y + "px"; },
-    cap(text) { make(); const c = $("hx-cap");
-      if (text) { c.classList.remove("on"); void c.offsetWidth; c.querySelector(".tx").textContent = text; c.classList.add("on"); }
-      else c.classList.remove("on"); },
+    // a line: the caption, Bo beside it, her mouth moving for ms
+    cap(text, ms) { make(); const c = $("hx-cap"), h = $("hx-bo");
+      if (text) { c.classList.remove("on"); void c.offsetWidth; c.querySelector(".tx").textContent = text; c.classList.add("on");
+        if (!$("hx-card").classList.contains("on")) h.classList.remove("big");
+        h.classList.add("on"); talk(ms); }
+      else { c.classList.remove("on"); if (!$("hx-card").classList.contains("on")) h.classList.remove("on");
+        const b = bo(); if (b && window.Bo) window.Bo.quiet(b); } },
+    talk(ms) { make(); talk(ms); },
     // k: kicker, t: title, s: sub; n: section number (or 0), of: how many sections
-    card(k, t, s, n, of) { make(); const c = $("hx-card");
+    card(k, t, s, n, of, big) { make(); const c = $("hx-card"), h = $("hx-bo");
+      h.classList.remove("right"); h.classList.toggle("big", !!big); c.classList.toggle("has-big", !!big); h.classList.add("on");
+      const b = bo(); if (b && window.Bo) { if (big) window.Bo.hop(b); setTimeout(() => window.Bo.wave(b), big ? 500 : 200); }
       c.querySelector(".k").textContent = k; c.querySelector(".t").textContent = t;
       c.querySelector(".s").textContent = s || ""; c.querySelector(".no").textContent = n ? String(n) : "";
       const dots = c.querySelector(".dots"); dots.innerHTML = "";
@@ -318,12 +346,17 @@ OVERLAY_JS = r"""
       try { v.currentTime = ((n || 0) * 0.83) % 9; v.play(); } catch (e) {}
       c.classList.remove("on"); void c.offsetWidth; c.style.opacity = 1;
       requestAnimationFrame(() => c.classList.add("on")); },
-    uncard() { const c = $("hx-card"); if (c) { c.style.opacity = 0; c.classList.remove("on");
+    uncard() { const c = $("hx-card"), h = $("hx-bo");
+      if (h) { h.classList.remove("on", "big"); const b = bo(); if (b && window.Bo) window.Bo.quiet(b); }
+      if (c) { c.style.opacity = 0; c.classList.remove("on");
       const v = c.querySelector("video"); if (v) setTimeout(() => v.pause(), 600); } },
     ring(x, y, w, h) { make(); const r = $("hx-ring"); Object.assign(r.style, { left: x + "px", top: y + "px",
-      width: w + "px", height: h + "px", opacity: 1 }); r.classList.add("on"); },
+      width: w + "px", height: h + "px", opacity: 1 }); r.classList.add("on");
+      // what is pointed at is in Bo's corner: she and the caption go to the other side
+      const right = x < 180 && y + h > innerHeight - 190;
+      $("hx-bo").classList.toggle("right", right); $("hx-cap").classList.toggle("right", right); },
     unring() { const r = $("hx-ring"); if (r) { r.style.opacity = 0; r.classList.remove("on"); } },
-    hide(on) { ["hx-cursor", "hx-ring", "hx-cap", "hx-card"].forEach(id => { const n = $(id); if (n) n.style.visibility = on ? "hidden" : ""; });
+    hide(on) { ["hx-cursor", "hx-ring", "hx-cap", "hx-card", "hx-bo"].forEach(id => { const n = $(id); if (n) n.style.visibility = on ? "hidden" : ""; });
       document.querySelectorAll(".toast, .toasts, [class*=toast]").forEach(t => t.style.visibility = on ? "hidden" : ""); },
   };
 })();
@@ -356,7 +389,6 @@ def spoken():
     """Every line the voice says: the captions and the title cards."""
     lines = list(SAY.values())
     lines += [f"Section {n}. {s['title']}." for n, s in enumerate(SECTIONS, start=1)]
-    lines += ["Thank you."]
     return list(dict.fromkeys(lines))
 
 
@@ -376,6 +408,54 @@ def make_voice():
     for text in todo:
         asyncio.run(one(text, _clip(text)))
         print("  voice:", text[:60])
+
+
+def workflow_lines():
+    """Bo's lines on the workflow page, from app/static/workflow/lines.js (JSON after "window.BO_LINES =")."""
+    text = (WF / "lines.js").read_text(encoding="utf-8")
+    return json.loads(text.split("=", 1)[1].strip().rstrip(";"))
+
+
+def bo_speech(line):
+    """What Bo says for a workflow line: its "speak", or its bubble without the marks."""
+    text = line.get("speak") or line["say"]
+    text = re.sub(r"[✓☑✨⇄✍→…]", " ", text).replace("—", ",")
+    return _speech(" ".join(text.split()))
+
+
+def make_workflow_voice():
+    """Bo's voice for the workflow page: one clip per line in WF/voice, and voice.json (line → clip).
+    Only the lines that changed are made again; clips of lines gone are removed."""
+    import asyncio
+    import edge_tts
+    proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
+    out = WF / "voice"
+    out.mkdir(parents=True, exist_ok=True)
+    try:
+        old = json.loads((out / "voice.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        old = {}
+    lines, index = workflow_lines(), {}
+    for key, line in lines.items():
+        speech = bo_speech(line)
+        v = hashlib.sha1(f"{VOICE}|trim|{speech}".encode()).hexdigest()[:10]
+        clip = out / f"{key}.mp3"
+        if old.get(key, {}).get("v") != v or not clip.exists() or clip.stat().st_size < 1000:
+            raw = out / f"{key}.raw.mp3"
+            asyncio.run(edge_tts.Communicate(speech, VOICE, rate="+4%", proxy=proxy).save(str(raw)))
+            # the silence before and after cut, so her mouth stops when the words do
+            trim = "silenceremove=start_periods=1:start_threshold=-50dB"
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-af",
+                            f"{trim},areverse,{trim},areverse,apad=pad_dur=0.1", "-ac", "1", "-ar", "24000",
+                            "-b:a", "48k", str(clip)], check=True)
+            raw.unlink()
+            print("  bo:", speech[:60])
+        index[key] = {"file": clip.name, "v": v, "say": line["say"], "ms": int(_duration(clip) * 1000)}
+    for clip in out.glob("*.mp3"):
+        if clip.stem not in lines:
+            clip.unlink()
+    (out / "voice.json").write_text(json.dumps(index, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"made {out / 'voice.json'} ({len(index)} clips, {sum(f.stat().st_size for f in out.glob('*.mp3')) // 1024} KB)")
 
 
 def pack_voice(dest):
@@ -420,7 +500,7 @@ class Rec:
         self.key, self.voice = key, voice
         self.ctx = browser.new_context(viewport=VIEW, record_video_dir=str(WORK / "raw"), record_video_size=VIEW,
                                        storage_state=state, device_scale_factor=1)
-        self.ctx.add_init_script(OVERLAY_JS)
+        self.ctx.add_init_script(BO_JS + OVERLAY_JS)
         self.page = self.ctx.new_page()
         self.page.set_default_timeout(15000)
         self.t0 = time.monotonic()
@@ -464,14 +544,16 @@ class Rec:
         words = len(text.split())
         return max(2.4, words / 2.5 + 0.6)
 
-    def card(self, kicker, title, sub="", speak=None, n=0):
-        self.js("([k, t, s, n, of]) => { __help.cap(''); __help.card(k, t, s, n, of); }",
-                [kicker, title, sub, n, len(SECTIONS)])
+    def card(self, kicker, title, sub="", speak=None, n=0, big=False):
+        """A title card; Bo waves in the corner — or, big, in the middle (her hi, and her bye)."""
+        self.js("([k, t, s, n, of, big]) => { __help.cap(''); __help.card(k, t, s, n, of, big); }",
+                [kicker, title, sub, n, len(SECTIONS), big])
         if self.begin is None:
             self.begin = self.t()
         self.wait(1.1)                                 # the words come in one after another
         start = self.t()
         text = speak or title
+        self.js("ms => __help.talk(ms)", int((self._hold(text) - 0.45) * 1000))
         self.wait(max(2.6, self._hold(text)))
         self.cues.append((start, self.t(), text, None))
         self.js("__help.uncard()")
@@ -480,7 +562,7 @@ class Rec:
     def say(self, key, extra=0.0):
         text = SAY[key]
         self.caption = text
-        self.js("t => __help.cap(t)", text)
+        self.js("([t, ms]) => __help.cap(t, ms)", [text, int((self._hold(text) - 0.45) * 1000)])
         start = self.t()
         self.wait(self._hold(text) + extra)
         self.cues.append((start, self.t(), text, key))
@@ -624,6 +706,8 @@ def card(r, n=None):
 
 def sec_start(r, login):
     r.goto("/")
+    r.card("BoS Academic Portal · JAIN (Deemed-to-be University)", "Hi! I'm Bo", "Your guide to the BoS portal",
+           speak=SAY["start.hi"], big=True)
     r.card("BoS Academic Portal · JAIN (Deemed-to-be University)", "How the portal works",
            "A walkthrough for departments · Office of Academic Affairs", speak=SAY["start.intro"])
     card(r)
@@ -956,7 +1040,8 @@ def sec_more(r):
     r.click(".qd-close", scroll=False)
     r.click(".side-nav a[href$='/department/help']", nav=True, scroll=False)
     r.point("main, .help-watch, .help-manual", "more.help", scroll=False)
-    r.card("BoS Academic Portal", "Thank you", "Questions? Write to the Office of Academic Affairs.", speak="Thank you.")
+    r.card("BoS Academic Portal", "Thank you", "Questions? Write to the Office of Academic Affairs.", speak=SAY["end.bye"],
+           big=True)
 
 
 SECTION_RUN = {"start": sec_start, "dept": sec_dept, "prebos": sec_prebos, "bosdocs": sec_bosdocs,
@@ -1393,6 +1478,7 @@ def manual(chapters):
           {pics}
         </section>""")
     logo = (ROOT / "app" / "static" / "img" / "jain-logo.png").as_uri()
+    bo = (ROOT / "app" / "static" / "img" / "bo.svg").as_uri()
     doc = f"""<!doctype html><html><head><meta charset="utf-8"><title>BoS Academic Portal — User manual</title>
 <style>
   @page {{ size: A4; margin: 18mm 16mm 18mm 16mm; }}
@@ -1404,6 +1490,10 @@ def manual(chapters):
   .cover h1 {{ font-size: 34pt; margin: 10px 0 6px; line-height: 1.1; }}
   .cover p {{ font-size: 13pt; opacity: .9; max-width: 140mm; }}
   .cover .bar {{ width: 70px; height: 5px; background: #f59e0b; border-radius: 3px; margin: 22px 0; }}
+  .cover .bo {{ display: flex; align-items: flex-end; gap: 14px; margin-top: 34px; }}
+  .cover .bo img {{ width: 120px; background: none; padding: 0; border-radius: 0; }}
+  .cover .bo span {{ background: #fff; color: #0e2a5c; font-weight: 700; padding: 10px 14px; border-radius: 14px 14px 14px 2px;
+    font-size: 11.5pt; max-width: 110mm; margin-bottom: 60px; }}
   .toc {{ page-break-after: always; }}
   .toc h2 {{ color: #0e2a5c; }}
   .toc ol {{ list-style: none; padding: 0; }}
@@ -1429,7 +1519,8 @@ def manual(chapters):
 <div class="cover"><img src="{logo}"><div class="k">JAIN (Deemed-to-be University) · Office of Academic Affairs</div>
   <h1>BoS Academic Portal<br>User manual</h1><div class="bar"></div>
   <p>How a department fills its Board of Studies record, stage by stage — with a picture of each page.
-     The walkthrough video, section by section, is under Help in the portal.</p></div>
+     The walkthrough video, section by section, is under Help in the portal.</p>
+  <div class="bo"><img src="{bo}"><span>Hi! I'm Bo, your guide to the BoS portal. I'll be in the video too.</span></div></div>
 <div class="toc"><h2>Contents</h2><ol>{toc}</ol></div>
 {''.join(body)}
 </body></html>"""
@@ -1461,7 +1552,12 @@ def main():
     ap.add_argument("--voice-clips", action="store_true",
                     help="only make the spoken lines, zipped to app/static/help/voice-clips.zip")
     ap.add_argument("--use-clips", metavar="ZIP", help="take the spoken lines from a --voice-clips zip")
+    ap.add_argument("--workflow-voice", action="store_true",
+                    help="only make Bo's voice for the workflow page (app/static/workflow/voice)")
     args = ap.parse_args()
+    if args.workflow_voice:
+        make_workflow_voice()
+        return
     if args.voice_clips:
         make_voice()
         pack_voice(OUT / "voice-clips.zip")

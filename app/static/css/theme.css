@@ -141,3 +141,6 @@ html[data-theme="dark"] body .sk-hl.sk-entrepreneurship { --hl: #5a4a10; }
 html[data-theme="dark"] body .sk-hl.sk-skill_development { --hl: #17533a; }
 /* the highlighter sweep, in each skill's own dark tint (after the rules above, as in app.css) */
 html[data-theme="dark"] body .sk-hl.sk-anim { background: linear-gradient(var(--hl), var(--hl)) no-repeat 0 0 / 0% 100%; }
+
+/* Bo (bo.js): her arms and legs light on the dark theme */
+html[data-theme="dark"] body .bo { --bo-limb: #c9d6ec; }

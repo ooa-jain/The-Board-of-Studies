@@ -12,18 +12,24 @@
     --bg: #eef2f8; --card: #ffffff; --ink: #14213d; --muted: #5b6678; --line: #d3dbe7;
     --navy: #1f2a44; --blue: #2e75b6; --blue-2: #4a90d9; --blue-soft: #e4eefa; --ok: #2f8a55; --ok-soft: #e3f3ea;
     --red: #c2412f; --red-soft: #fbe9e6; --paper: #ffffff; --limb: #1f2a44; --shadow: 0 10px 28px rgba(20, 33, 61, .10);
+    --gold: #f2b01e; --gold-soft: #fff6dc; --bo-tag: #f5c04a; --emp-bg: #d8f1fa; --emp: #0b5368; --ent-bg: #fff1b8; --ent: #6b5200;
+    --dev-bg: #d5f5e3; --dev: #155c37;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       --bg: #0e1219; --card: #171c26; --ink: #e6ebf3; --muted: #9aa5b6; --line: #2a3242;
       --navy: #a6c1f2; --blue: #5b9be0; --blue-2: #7fb3ec; --blue-soft: #19253a; --ok: #5cc28a; --ok-soft: #14281d;
       --red: #f08a7a; --red-soft: #2c1a17; --paper: #e9eef6; --limb: #c9d6ec; --shadow: 0 10px 28px rgba(0, 0, 0, .4);
+      --gold: #f5c04a; --gold-soft: #2e2611; --bo-tag: #8a4b00; --emp-bg: #1d4a58; --emp: #a6e3f7; --ent-bg: #5a4a10; --ent: #ffe27a;
+      --dev-bg: #17533a; --dev: #8ff0b4;
     }
   }
   :root[data-theme="dark"] {
     --bg: #0e1219; --card: #171c26; --ink: #e6ebf3; --muted: #9aa5b6; --line: #2a3242;
     --navy: #a6c1f2; --blue: #5b9be0; --blue-2: #7fb3ec; --blue-soft: #19253a; --ok: #5cc28a; --ok-soft: #14281d;
     --red: #f08a7a; --red-soft: #2c1a17; --paper: #e9eef6; --limb: #c9d6ec; --shadow: 0 10px 28px rgba(0, 0, 0, .4);
+      --gold: #f5c04a; --gold-soft: #2e2611; --bo-tag: #8a4b00; --emp-bg: #1d4a58; --emp: #a6e3f7; --ent-bg: #5a4a10; --ent: #ffe27a;
+      --dev-bg: #17533a; --dev: #8ff0b4;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; }
@@ -107,39 +113,146 @@
   @keyframes ring { 15% { transform: rotate(22deg); } 30% { transform: rotate(-20deg); } 45% { transform: rotate(14deg); }
     60% { transform: rotate(-10deg); } 75% { transform: rotate(5deg); } 100% { transform: rotate(0); } }
 
-  /* ---- the character ---- */
-  .hero { position: absolute; left: 0; top: 0; z-index: 5; width: 84px; height: 96px; pointer-events: none; will-change: transform; }
+  /* ---- the character: Bo (her drawing is /static/js/bo.js) ---- */
+  .hero { position: absolute; left: 0; top: 0; z-index: 5; width: 104px; height: 104px; pointer-events: none; will-change: transform; }
   .hero-inner { width: 100%; height: 100%; transform-origin: 50% 100%; transition: transform .25s; }
   .hero.left .hero-inner { transform: scaleX(-1); }
-  .hero svg { width: 100%; height: 100%; overflow: visible; }
-  .hero .lb { stroke: var(--limb); }
-  .hero .lf { fill: var(--limb); }
-  .hero .body { transform-origin: 42px 92px; }
-  .hero.idle .body { animation: bob 1.6s ease-in-out infinite; }
+  .hero .bo { width: 100%; height: 100%; --bo-limb: var(--limb); }
+  .hero.idle .bo-body { animation: bob 1.6s ease-in-out infinite; }
   @keyframes bob { 50% { transform: translateY(-3px) scaleY(1.02); } }
-  .hero.walk .body { animation: step .38s ease-in-out infinite; }
+  .hero.walk .bo-body { animation: step .38s ease-in-out infinite; }
   @keyframes step { 50% { transform: translateY(-4px); } }
-  .hero .leg-l, .hero .leg-r { transform-box: fill-box; transform-origin: 50% 0; }
-  .hero.walk .leg-l { animation: legs .38s ease-in-out infinite alternate; }
-  .hero.walk .leg-r { animation: legs .38s ease-in-out infinite alternate-reverse; }
+  .hero .bo-leg-l, .hero .bo-leg-r { transform-box: fill-box; transform-origin: 50% 0; }
+  .hero.walk .bo-leg-l { animation: legs .38s ease-in-out infinite alternate; }
+  .hero.walk .bo-leg-r { animation: legs .38s ease-in-out infinite alternate-reverse; }
   @keyframes legs { from { transform: rotate(-24deg); } to { transform: rotate(24deg); } }
-  .hero .arm-r { transform-box: fill-box; transform-origin: 0 100%; }
-  .hero.wave .arm-r { animation: wave .5s ease-in-out 3 alternate; }
-  @keyframes wave { from { transform: rotate(-5deg); } to { transform: rotate(-40deg); } }
-  .hero.walk .arm-r, .hero.walk .arm-l { animation: swing .38s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 0; }
+  .hero .bo-arm-l { transform-origin: 13px 70px; }
+  .hero.walk .bo-arm-l, .hero.walk .bo:not(.is-waving) .bo-arm-r { animation: swing .38s ease-in-out infinite alternate; }
   @keyframes swing { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
-  .hero .eyes { transform-box: fill-box; transform-origin: 50% 50%; animation: blink 4s infinite; }
-  @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
-  .hero .sad { display: none; }
-  .hero.is-sad .smile { display: none; }
-  .hero.is-sad .sad { display: inline; }
-  .hero.jump .body { animation: squash .7s ease-in-out; }
+  .hero.jump .bo-body { animation: squash .7s ease-in-out; }
   @keyframes squash { 0% { transform: scale(1.1, .85); } 30% { transform: scale(.9, 1.12); } 85% { transform: scale(1.08, .9); } 100% { transform: scale(1); } }
   .say { position: absolute; z-index: 6; max-width: 250px; padding: 9px 12px; border-radius: 14px; background: var(--navy); color: var(--card);
     font-size: .86rem; font-weight: 600; line-height: 1.35; box-shadow: var(--shadow); opacity: 0; transform: scale(.6);
     transform-origin: 0 100%; transition: opacity .25s, transform .3s cubic-bezier(.3, 1.6, .5, 1); pointer-events: none; }
   .say.on { opacity: 1; transform: scale(1); }
   .say.red { background: var(--red); }
+  .say.is-bo::before { content: "Bo"; display: block; font-size: .68rem; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--bo-tag); margin-bottom: 1px; }
+
+  /* ---- a scene: a little window of the portal, played while Bo talks ---- */
+  .grid, svg.wires { transition: opacity .4s, filter .4s; }
+  .stage.has-scene .grid, .stage.has-scene svg.wires { opacity: .18; filter: blur(1.5px); }
+  .scene { position: absolute; z-index: 4; left: 0; right: 0; top: var(--sc-top, 178px); margin: 0 auto; width: min(620px, calc(100% - 28px));
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 60px rgba(20, 33, 61, .28);
+    overflow: hidden; opacity: 0; transform: translateY(16px) scale(.94); pointer-events: none;
+    transition: opacity .3s, transform .45s cubic-bezier(.3, 1.5, .5, 1); }
+  .scene.on { opacity: 1; transform: none; }
+  .sc-top { display: flex; align-items: center; gap: 6px; padding: 8px 12px 8px 116px; background: var(--navy); color: var(--card);
+    font-weight: 700; font-size: .84rem; }
+  .sc-top i { width: 9px; height: 9px; border-radius: 50%; background: var(--card); opacity: .35; }
+  .sc-top span { margin-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sc-body { position: relative; padding: 14px 16px 16px; min-height: 250px; font-size: .88rem; }
+  .sc-step { display: none; }
+  .sc-step.on { display: block; animation: noteIn .35s ease-out; }
+  .sc-q { margin: 2px 0 10px; font-size: 1.12rem; font-weight: 800; color: var(--navy); }
+  .sc-small { margin: 0 0 8px; color: var(--muted); font-size: .8rem; font-weight: 600; }
+  .sc-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sc-choice, .sc-btn, .sc-prog, .sc-check { transition: transform .2s, background .3s, border-color .3s, color .3s, box-shadow .3s; }
+  .sc-choice { display: flex; align-items: center; gap: 10px; padding: 12px; border: 2px solid var(--line); border-radius: 12px;
+    font-weight: 700; color: var(--ink); background: var(--card); opacity: 0; transform: scale(.85); }
+  .sc-choice.in { opacity: 1; transform: none; }
+  .sc-choice b { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: var(--blue-soft);
+    color: var(--blue); font-size: 1.1rem; }
+  .sc-choice.is-picked { border-color: var(--blue); background: var(--blue-soft); box-shadow: 0 0 0 4px rgba(46, 117, 182, .15); }
+  .is-pressed { transform: scale(.94) !important; }
+  .sc-progs { display: none; margin-top: 12px; }
+  .sc-progs.on { display: grid; gap: 6px; animation: noteIn .35s ease-out; }
+  .sc-prog { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; font-weight: 600; }
+  .sc-prog em { font-style: normal; color: var(--ok); font-size: .8rem; }
+  .sc-prog.is-picked { border-color: var(--blue); background: var(--blue-soft); }
+  .sc-row { display: grid; grid-template-columns: minmax(0, 14em) 1fr 20px; align-items: center; gap: 10px; padding: 6px 0;
+    border-bottom: 1px dashed var(--line); }
+  .sc-row span { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sc-row i { height: 12px; border-radius: 6px; background: var(--bg); overflow: hidden; }
+  .sc-row i b { display: block; height: 100%; width: 0; border-radius: 6px; background: repeating-linear-gradient(90deg, var(--blue-2) 0 18px, transparent 18px 24px);
+    transition: width .45s ease-out; }
+  .sc-row.fill i b { width: 100%; }
+  .sc-row em { font-style: normal; color: var(--ok); font-weight: 900; transform: scale(0); transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+  .sc-row.done em { transform: scale(1); }
+  .sc-yay { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--gold-soft); border: 2px solid var(--gold);
+    font-size: 1.05rem; font-weight: 800; color: var(--ink); text-align: center; transform: scale(0); }
+  .sc-yay.on { animation: stampin .5s cubic-bezier(.3, 1.6, .5, 1) forwards; }
+  .sc-type { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+  .sc-label { display: block; font-size: .76rem; font-weight: 700; color: var(--muted); }
+  .sc-typed { margin: 4px 0 0; min-height: 2.8em; }
+  .sc-typed::after { content: "▏"; color: var(--blue); animation: blinkc 1s steps(1) infinite; }
+  @keyframes blinkc { 50% { opacity: 0; } }
+  table.sc-t { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: .82rem; font-variant-numeric: tabular-nums; }
+  .sc-t th, .sc-t td { padding: 5px 6px; border: 1px solid var(--line); text-align: center; }
+  .sc-t th { background: var(--blue-soft); color: var(--navy); font-weight: 700; }
+  .sc-t td:first-child, .sc-t th:first-child { text-align: left; font-weight: 700; }
+  .sc-t td.is-total { background: var(--ok-soft); color: var(--ok); font-weight: 900; }
+  .sc-ugc { display: inline-block; margin-top: 12px; padding: 3px 12px; border: 3px solid var(--ok); color: var(--ok); border-radius: 8px;
+    font-weight: 900; letter-spacing: .08em; transform: scale(0) rotate(-12deg); }
+  .sc-ugc.on { animation: stampin .5s cubic-bezier(.3, 1.6, .5, 1) forwards; }
+  .sc-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .sc-tab { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-weight: 700; font-size: .8rem;
+    transition: all .3s; }
+  .sc-tab.is-on { background: var(--navy); border-color: var(--navy); color: var(--card); }
+  .sc-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; }
+  .sc-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; background: var(--navy);
+    color: var(--card); font-weight: 800; }
+  .sc-btn.gold { background: var(--gold); color: #1d1a24; }
+  .sc-btn.is-done { background: var(--ok); color: #fff; }
+  .sc-btn.flash { animation: flashb .5s ease-in-out 3; }
+  @keyframes flashb { 50% { box-shadow: 0 0 0 7px rgba(242, 176, 30, .45); } }
+  .sc-count { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .sc-count b { color: var(--ok); font-size: 1.1rem; }
+  .sc-courses { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .sc-courses li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line);
+    opacity: 0; transform: translateX(-10px); transition: opacity .3s, transform .3s, background .3s; }
+  .sc-courses li:last-child { border-bottom: 0; }
+  .sc-courses li.in { opacity: 1; transform: none; }
+  .sc-courses li.done { background: var(--ok-soft); }
+  .sc-courses code { font-size: .78rem; color: var(--muted); }
+  .sc-courses li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .sc-dot { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--blue-soft);
+    color: transparent; font-size: .72rem; font-style: normal; font-weight: 900; transition: all .3s; }
+  li.done .sc-dot { background: var(--ok); color: #fff; animation: pop .4s; }
+  .sc-map td { width: 11%; height: 30px; }
+  .sc-map td b { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; transform: scale(0);
+    transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+  .sc-map td b.on { transform: scale(1); }
+  .sc-map b.v3 { background: var(--blue); color: #fff; }
+  .sc-map b.v2 { background: var(--blue-2); color: #fff; }
+  .sc-map b.v1 { background: var(--blue-soft); color: var(--navy); }
+  .sc-mod { margin: 0 0 10px; padding: 10px 12px; border-left: 4px solid var(--blue); background: var(--bg); border-radius: 8px; line-height: 1.7; }
+  .sk { border-radius: 5px; padding: 1px 3px; transition: background .4s, color .4s, box-shadow .4s; }
+  .sk.on.emp, .sc-k.emp { background: var(--emp-bg); color: var(--emp); }
+  .sk.on.ent, .sc-k.ent { background: var(--ent-bg); color: var(--ent); }
+  .sk.on.dev, .sc-k.dev { background: var(--dev-bg); color: var(--dev); }
+  .sk.on { font-weight: 700; box-shadow: 0 0 0 2px currentColor inset; animation: pop .45s; }
+  .sc-counts { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .sc-k { padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: .8rem; font-variant-numeric: tabular-nums; }
+  .sc-check { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+  .sc-check i { display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--line); border-radius: 6px;
+    font-style: normal; color: #fff; font-size: .8rem; transition: all .25s; }
+  .sc-check.on i { background: var(--ok); border-color: var(--ok); animation: pop .4s; }
+  .sc-check.on i::before { content: "✓"; }
+  .sc-t.sc-rev td { text-align: left; }
+  .sc-t.sc-rev td.pc { text-align: center; color: var(--red); font-weight: 800; }
+  .sc-t.sc-rev tbody tr { display: none; }
+  .sc-t.sc-rev tbody tr.in { display: table-row; animation: noteIn .3s ease-out; }
+  .sc-gauge { display: flex; align-items: center; gap: 8px; font-weight: 800; color: var(--navy); }
+  .sc-gauge svg { width: 84px; height: 46px; }
+  .sc-gauge .needle { transform-origin: 55px 54px; transform: rotate(-90deg); transition: transform 1.2s cubic-bezier(.3, 1.4, .5, 1); }
+  .ptr { position: absolute; z-index: 8; left: 0; top: 0; width: 26px; height: 30px; pointer-events: none; opacity: 0;
+    transition: transform .7s cubic-bezier(.45, .1, .3, 1), opacity .25s; }
+  .ptr.on { opacity: 1; }
+  .ptr svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .3)); }
+  .ptr .ring { fill: none; stroke: var(--gold); stroke-width: 3; opacity: 0; transform-origin: 3px 3px; }
+  .ptr.click .ring { animation: ripple .45s ease-out; }
+  @keyframes ripple { from { opacity: 1; transform: scale(.3); } to { opacity: 0; transform: scale(1.6); } }
 
   /* flying papers, sparks and confetti */
   .fly { position: absolute; left: 0; top: 0; z-index: 4; width: 22px; height: 28px; border-radius: 3px; background: var(--paper);
@@ -177,8 +290,14 @@
     .stage { padding: 120px 14px 18px; }
     .grid { gap: 110px 22px; }
     .station { min-height: 0; padding: 12px 10px 10px; }
-    .hero { width: 64px; height: 74px; }
+    .hero { width: 78px; height: 78px; }
     .say { max-width: 180px; font-size: .8rem; }
+    .scene { --sc-top: 150px; }
+    .sc-top { padding-left: 92px; }
+    .sc-body { padding: 12px; font-size: .82rem; }
+    .sc-choices { grid-template-columns: 1fr; }
+    .sc-row { grid-template-columns: minmax(0, 8em) 1fr 18px; }
+    .sc-t th, .sc-t td { padding: 4px 3px; }
   }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
@@ -204,36 +323,14 @@
     <svg class="wires" id="wires" aria-hidden="true"></svg>
     <div class="grid" id="grid"></div>
 
-    <div class="hero idle" id="hero" aria-hidden="true">
-      <div class="hero-inner">
-        <svg viewBox="0 0 84 96">
-          <g class="leg-l"><path class="lb" d="M33 74 L31 90" stroke-width="4" stroke-linecap="round"/><ellipse class="lf" cx="29" cy="91" rx="6" ry="3.4"/></g>
-          <g class="leg-r"><path class="lb" d="M51 74 L53 90" stroke-width="4" stroke-linecap="round"/><ellipse class="lf" cx="55" cy="91" rx="6" ry="3.4"/></g>
-          <g class="body">
-            <g class="arm-l"><path class="lb" d="M14 50 Q4 56 6 66" fill="none" stroke-width="4" stroke-linecap="round"/><circle class="lf" cx="6" cy="67" r="4"/></g>
-            <!-- the papers inside the folder -->
-            <rect x="22" y="10" width="26" height="32" rx="3" fill="#fff" stroke="#c9d3e2" transform="rotate(-8 35 26)"/>
-            <path d="M26 18h16M26 23h16M26 28h11" stroke="#7fb3ec" stroke-width="2" transform="rotate(-8 35 26)"/>
-            <rect x="38" y="12" width="26" height="30" rx="3" fill="#fff" stroke="#c9d3e2" transform="rotate(7 51 27)"/>
-            <path d="M42 20h16M42 25h14M42 30h16" stroke="#7fb3ec" stroke-width="2" transform="rotate(7 51 27)"/>
-            <!-- the folder -->
-            <path d="M12 30 h22 l5 -6 h28 a5 5 0 0 1 5 5 v42 a6 6 0 0 1 -6 6 h-48 a6 6 0 0 1 -6 -6 z" fill="#2e75b6"/>
-            <path d="M10 38 h64 a4 4 0 0 1 4 4 l-3 29 a6 6 0 0 1 -6 6 h-50 a6 6 0 0 1 -6 -6 l-7 -29 a4 4 0 0 1 4 -4 z" fill="#4a90d9"/>
-            <!-- the face -->
-            <g class="eyes">
-              <ellipse cx="33" cy="52" rx="5" ry="6" fill="#fff"/><circle cx="34" cy="53" r="3" fill="#14213d"/><circle cx="35" cy="51.5" r="1" fill="#fff"/>
-              <ellipse cx="51" cy="52" rx="5" ry="6" fill="#fff"/><circle cx="52" cy="53" r="3" fill="#14213d"/><circle cx="53" cy="51.5" r="1" fill="#fff"/>
-            </g>
-            <circle cx="25" cy="61" r="3.5" fill="#ff9fb2" opacity=".7"/><circle cx="59" cy="61" r="3.5" fill="#ff9fb2" opacity=".7"/>
-            <path class="smile" d="M35 62 Q42 70 49 62" fill="#14213d"/>
-            <path class="smile" d="M38 65 Q42 68 46 65" fill="#ff7b93"/>
-            <path class="sad" d="M35 67 Q42 60 49 67" fill="none" stroke="#14213d" stroke-width="3" stroke-linecap="round"/>
-            <g class="arm-r"><path class="lb" d="M72 50 Q82 46 80 36" fill="none" stroke-width="4" stroke-linecap="round"/><circle class="lf" cx="80" cy="35" r="4"/></g>
-          </g>
-        </svg>
-      </div>
+    <div class="hero idle" id="hero" aria-hidden="true"><div class="hero-inner" id="hero-inner"></div></div>
+    <div class="scene" id="scene" aria-hidden="true">
+      <div class="sc-top"><i></i><i></i><i></i><span id="sc-title"></span></div>
+      <div class="sc-body" id="sc-body"></div>
     </div>
-    <div class="say" id="say"></div>
+    <div class="ptr" id="ptr" aria-hidden="true"><svg viewBox="0 0 26 30"><circle class="ring" cx="3" cy="3" r="14"/>
+      <path d="M3 2 L3 24 L9 18.5 L13 27 L17 25 L13 16.8 L21 16.5 Z" fill="#fff" stroke="#1d1a24" stroke-width="2" stroke-linejoin="round"/></svg></div>
+    <div class="say is-bo" id="say"></div>
     <div class="bigstamp" id="bigstamp">APPROVED ✓</div>
 
     <div class="note" id="note" role="status" aria-live="polite">
@@ -245,50 +342,49 @@
       <button type="button" id="back" title="Step back (←)">◀ Back</button>
       <button type="button" id="play" class="primary" title="Play or pause (space)">▶ Play</button>
       <button type="button" id="next" title="Next step (→)">Next ▶</button>
+      <button type="button" id="sound" aria-pressed="true" title="Bo's voice on or off (M)">🔊 Sound</button>
       <select id="speed" aria-label="Speed"><option value="1">1×</option><option value="1.6">1.6×</option><option value="0.7">Slow</option></select>
       <label><input type="checkbox" id="loop" checked> Show “returned for correction”</label>
       <div class="progress" aria-hidden="true"><div id="bar"></div></div>
       <span class="count" id="count"></span>
     </div>
-    <p class="keys">Click any step to jump to it. Keys: space plays or pauses, ← and → step.</p>
+    <p class="keys">Bo walks you through it — press Play to hear her. Click any step to jump to it. Keys: space plays or pauses, ← and → step, M turns her voice on or off.</p>
   </section>
 </div>
 
+<script src="/static/js/bo.js"></script>
+<script src="/static/workflow/lines.js"></script>
 <script>
 (function () {
   "use strict";
+  // Bo's lines are in lines.js (window.BO_LINES); her voice clips in voice/, made by
+  // python tools/help_media.py --workflow-voice.
+  const LINES = window.BO_LINES || {};
   const STATIONS = [
-    { title: "Department signs in", facts: [["1", " login per department"], ["", "SPOC named"]],
-      say: "Hello! I'm signing in for our department.",
+    { title: "Department signs in", facts: [["1", " login per department"], ["", "SPOC named"]], line: "s1",
       text: "The department's SPOC signs in with the department's login, says who is working, and accepts the terms of use." },
-    { title: "Department Information", facts: [["5", " programmes"], ["20", " faculty"], ["120", " first-year students"]],
-      say: "5 programmes ticked, and our numbers are in.",
+    { title: "Department Information", facts: [["5", " programmes"], ["20", " faculty"], ["120", " first-year students"]], line: "s2",
       text: "The department ticks the programmes it runs this year and gives its faculty and student numbers." },
-    { title: "Pre-BoS", facts: [["3", " documents"], ["9", " of 9 keywords"], ["100", "% match"]], papers: 3,
-      say: "DIAC, DPAC and minutes — every file checked ✓",
+    { title: "Pre-BoS", facts: [["3", " documents"], ["9", " of 9 keywords"], ["100", "% match"]], papers: 3, line: "s3",
       text: "The signed DIAC and DPAC compositions and the Pre-BoS minutes are uploaded. Every file is checked; a wrong document says so at once." },
-    { title: "BoS Documents", facts: [["8", " documents"], ["6", " meeting photos"], ["", "25 Jun 2026"]], papers: 8,
-      say: "All 8 BoS documents are in.",
+    { title: "BoS Documents", facts: [["8", " documents"], ["6", " meeting photos"], ["", "25 Jun 2026"]], papers: 8, line: "s4",
       text: "The BoS meeting date, composition, minutes, attendance, expert profiles, photographs and feedback." },
-    { title: "Curriculum", facts: [["9", " POs"], ["4", " PSOs"], ["44", " courses"], ["128", " credits"]], meter: true,
-      say: "44 courses, 128 credits — UGC check passed!",
-      text: "For each programme — typed, or replicated from another programme box by box: objectives, POs and PSOs, the regulations and the course structure. The credit tables fill themselves and are checked against UGC Table 2." },
-    { title: "Syllabus", facts: [["44", " syllabus sheets"], ["3", " COs each"], ["", "CO-PO-PSO mapping"]], papers: 5,
-      say: "44 syllabus sheets, mapped to POs and PSOs.",
-      text: "Every course in the structure gets its syllabus — typed, or its shared courses replicated: course outcomes with Bloom's levels, the mapping to POs and PSOs, modules and books." },
-    { title: "Skill mapping & revision", facts: [["44", " skill mappings acknowledged"], ["18", "% average change"]], gauge: 18,
-      say: "Skill mapping checked ✓ — 18% changed.",
-      text: "In the Syllabus, course by course: the skill mapping is extracted, checked and acknowledged; then the revision — less or greater than 30% changed — with each module's % of change against the earlier batch. The Course Revision document is made from it." },
-    { title: "Approval and submission", facts: [], chain: ["HoD", "Director / Dean", "Office", "Sealed"],
-      say: "HoD ✓  Dean ✓  Office ✓ — we're done!",
+    { title: "Curriculum", facts: [["9", " POs"], ["4", " PSOs"], ["44", " courses"], ["128", " credits"]], meter: true, scene: "curriculum",
+      text: "For each programme, two ways: replicate it from a programme already filled — box by box, in a few seconds — or fill it yourself: objectives, POs and PSOs, the regulations and the course structure. The credit tables fill themselves and are checked against UGC Table 2." },
+    { title: "Syllabus", facts: [["44", " syllabus sheets"], ["39", " replicated"], ["", "CO-PO-PSO mapping"]], papers: 5, scene: "syllabus",
+      text: "Every course in the structure gets its syllabus. Courses also taught in another programme are replicated — one, or all at once; the newly added ones are typed: course outcomes with Bloom's levels, the CO-PO-PSO mapping, modules and books." },
+    { title: "Skill mapping & revision", facts: [["44", " skill mappings acknowledged"], ["18", "% average change"]], gauge: 18, scene: "skill",
+      text: "In the Syllabus, course by course: Extract skill mapping colours each skill (Employability, Entrepreneurship, Skill Development); the department checks it, ticks and acknowledges. Then the revision — less or greater than 30% changed — with the earlier and the revised course and each module's % of change. The Course Revision document is made from it." },
+    { title: "Approval and submission", facts: [], chain: ["HoD", "Director / Dean", "Office", "Sealed"], line: "s8",
       text: "The HoD and the Director or Dean approve, the department submits everything together, and the Office of Academic Affairs reviews and seals it." },
   ];
   const BACK = { at: 4, title: "Returned for correction",
-    sayBack: "Oh! The Office sent Curriculum back.", sayFix: "Fixed it and submitted again!",
     text: "If the Office finds something to fix, it sends the stage back with a note. The department's bell rings; it corrects the stage and submits again." };
 
   const stage = document.getElementById("stage"), grid = document.getElementById("grid"), wires = document.getElementById("wires");
   const hero = document.getElementById("hero"), say = document.getElementById("say");
+  const bo = window.Bo.make(0, { still: true });
+  document.getElementById("hero-inner").appendChild(bo);
   const SVG = "http://www.w3.org/2000/svg";
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let cols = 4, step = 0, playing = false, timer = null, anim = null, heroAt = { x: 0, y: 0 }, runId = 0, done7 = false;
@@ -298,6 +394,9 @@
   // ---- the cards
   const CHECK = '<svg viewBox="0 0 18 18"><path d="M3 9.5l4 4 8-9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const BELL = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10.3 20a1.94 1.94 0 0 0 3.4 0" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const GAUGE = '<path d="M10 54 A45 45 0 0 1 100 54" fill="none" stroke="var(--line)" stroke-width="9" stroke-linecap="round"/>' +
+    '<path d="M10 54 A45 45 0 0 1 32 15" fill="none" stroke="var(--blue)" stroke-width="9" stroke-linecap="round"/>' +
+    '<g class="needle"><path d="M55 54 L55 16" stroke="var(--navy)" stroke-width="3.5" stroke-linecap="round"/></g><circle cx="55" cy="54" r="5" fill="var(--navy)"/>';
   const cards = STATIONS.map((s, i) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "station";
@@ -318,9 +417,7 @@
     }
     if (s.gauge) {
       const g = document.createElementNS(SVG, "svg"); g.setAttribute("viewBox", "0 0 110 60"); g.setAttribute("class", "gauge");
-      g.innerHTML = '<path d="M10 54 A45 45 0 0 1 100 54" fill="none" stroke="var(--line)" stroke-width="9" stroke-linecap="round"/>' +
-        '<path d="M10 54 A45 45 0 0 1 32 15" fill="none" stroke="var(--blue)" stroke-width="9" stroke-linecap="round"/>' +
-        '<g class="needle"><path d="M55 54 L55 16" stroke="var(--navy)" stroke-width="3.5" stroke-linecap="round"/></g><circle cx="55" cy="54" r="5" fill="var(--navy)"/>';
+      g.innerHTML = GAUGE;
       b.appendChild(g);
     }
     if (s.chain) {
@@ -358,7 +455,7 @@
   const box = el => { const r = el.getBoundingClientRect(), s = stage.getBoundingClientRect();
     return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2, w: r.width, h: r.height,
              top: r.top - s.top, left: r.left - s.left }; };
-  // where the character stands on a card: on its top edge
+  // where Bo stands on a card: on its top edge
   const spot = i => { const c = box(cards[i]); return { x: c.x, y: c.top + 2 }; };
   let segs = [], backPath = null;
   function drawWires() {
@@ -383,10 +480,11 @@
     backPath.setAttribute("d", `M${sx},${sy} H${gx - dir * r} Q${gx},${sy} ${gx},${sy - r} V${top + r} ` +
       `Q${gx},${top} ${gx - dir * r},${top} H${d.x + dir * r} Q${d.x},${top} ${d.x},${top + r} V${d.y}`);
     backPath.setAttribute("class", "wire-back"); wires.appendChild(backPath);
-    paint(); putHero(steps()[step]);
+    paint();
+    if (sceneOn) { const p = sceneSpot(); setHero(p.x, p.y); } else putHero(steps()[step]);
   }
 
-  // ---- the character
+  // ---- Bo
   function setHero(x, y) {
     heroAt = { x, y };
     const w = hero.offsetWidth, h = hero.offsetHeight;
@@ -395,7 +493,7 @@
   }
   function setMode(mode) { ["idle", "walk", "jump"].forEach(m => hero.classList.toggle(m, m === mode)); }
   function face(left) { hero.classList.toggle("left", left); }
-  function mood(sad) { hero.classList.toggle("is-sad", sad); }
+  function mood(sad) { bo.classList.toggle("is-sad", sad); }
   function putHero(s) { if (!s) return; const p = spot(s.i); mood(false); setMode("idle"); setHero(p.x, p.y); }
   function talk(text, red) {
     say.textContent = text; say.classList.toggle("red", !!red);
@@ -428,6 +526,76 @@
       anim = requestAnimationFrame(tick);
     });
   }
+  // a hop in an arc, from where Bo is to p
+  function hopTo(p, ms) {
+    const path = document.createElementNS(SVG, "path");
+    const mx = (heroAt.x + p.x) / 2, my = Math.min(heroAt.y, p.y) - 80;
+    path.setAttribute("d", `M${heroAt.x},${heroAt.y} Q${mx},${my} ${p.x},${p.y}`);
+    return walk(path, false, "jump", ms).then(() => face(false));
+  }
+
+  // ---- her voice: the clip for each line (voice/voice.json), played only if it was made from the same words
+  let VOICE = {}, audio = null, endLine = null;
+  fetch("/static/workflow/voice/voice.json", { cache: "no-cache" }).then(r => (r.ok ? r.json() : {}))
+    .then(j => { VOICE = j || {}; }).catch(() => {});
+  let soundOn = true;
+  try { soundOn = localStorage.getItem("bo-sound") !== "off"; } catch (e) { /* storage blocked: sound on */ }
+  const soundBtn = document.getElementById("sound");
+  function soundLabel() {
+    soundBtn.textContent = soundOn ? "🔊 Sound" : "🔇 Muted";
+    soundBtn.setAttribute("aria-pressed", String(soundOn));
+  }
+  soundBtn.addEventListener("click", () => {
+    soundOn = !soundOn; soundLabel();
+    try { localStorage.setItem("bo-sound", soundOn ? "on" : "off"); } catch (e) { /* not kept */ }
+    if (audio) audio.muted = !soundOn;      // the line goes on, silent, so the timing stays
+  });
+  soundLabel();
+  // stop the line being said, at once
+  function hush() {
+    if (audio) { const a = audio; audio = null; a.pause(); }
+    if (endLine) { const e = endLine; endLine = null; e(); }
+    Bo.quiet(bo);
+  }
+  const readTime = text => Math.max(1600, String(text).split(/\s+/).length * 390 + 400);
+  // Bo says a line: the bubble, her mouth and (sound on) her voice; resolves when it has been said
+  function speak(key, red) {
+    hush();
+    const line = LINES[key] || { say: key };
+    talk(line.say, red);
+    return new Promise(done => {
+      let over = false;
+      const end = () => { if (over) return; over = true; if (endLine === end) endLine = null; Bo.quiet(bo); done(); };
+      endLine = end;
+      const byTime = () => { const ms = readTime(line.say) / speed(); Bo.talk(bo, ms - 300); setTimeout(end, ms); };
+      const clip = VOICE[key];
+      if (!soundOn || !clip || clip.say !== line.say) { byTime(); return; }
+      const a = new Audio(`/static/workflow/voice/${clip.file}?v=${clip.v}`);
+      audio = a; a.playbackRate = speed();
+      a.addEventListener("playing", () => { if (audio === a) Bo.talk(bo); });
+      a.addEventListener("ended", () => { if (audio === a) audio = null; Bo.quiet(bo); setTimeout(end, 220); });
+      a.addEventListener("error", () => { if (audio === a) { audio = null; byTime(); } });
+      a.play().catch(() => { if (audio === a) { audio = null; byTime(); } });
+    });
+  }
+  document.getElementById("speed").addEventListener("change", () => { if (audio) audio.playbackRate = speed(); });
+
+  // a run of beats: each awaited beat stops the run if the step was changed meanwhile
+  const STOP = { stop: true };
+  function beats(id) {
+    const live = () => { if (id !== runId) throw STOP; };
+    const after = p => { const q = p.then(live); q.catch(() => {}); return q; };
+    return {
+      live,
+      wait: ms => after(wait(ms)),
+      say: (key, red) => after(speak(key, red)),
+      hop: (p, ms) => after(hopTo(p, ms)),
+      walk: (path, rev, mode, ms) => after(walk(path, rev, mode, ms)),
+      point: el => after(pointAt(el)),
+      click: el => after(clickAt(el)),
+      type: (el, text, ms) => after(typeIn(el, text, ms)),
+    };
+  }
 
   // ---- effects
   function papers(n, target, id) {
@@ -459,7 +627,7 @@
   }
   function confetti() {
     if (still) return;
-    const s = stage.getBoundingClientRect(), cs = ["#2e75b6", "#4a90d9", "#2f8a55", "#5cc28a", "#c2412f", "#7fb3ec", "#1f2a44"];
+    const s = stage.getBoundingClientRect(), cs = ["#2e75b6", "#4a90d9", "#2f8a55", "#5cc28a", "#c2412f", "#7fb3ec", "#f2b01e", "#ff5c9a"];
     for (let k = 0; k < 90; k++) {
       const p = document.createElement("div"); p.className = "spark";
       p.style.background = cs[k % cs.length]; p.style.width = (6 + Math.random() * 6) + "px"; p.style.height = (8 + Math.random() * 8) + "px";
@@ -470,15 +638,226 @@
                 { duration: 1800 + Math.random() * 1400, delay: Math.random() * 500, easing: "cubic-bezier(.2,.6,.4,1)", fill: "backwards" }).onfinish = () => p.remove();
     }
   }
-  function countUp(card) {
-    card.querySelectorAll("b[data-to]").forEach(b => {
-      const to = +b.dataset.to;
-      if (still) { b.textContent = to; return; }
-      const t0 = performance.now(), dur = 900 / speed();
-      const tick = t => { const k = Math.min(1, (t - t0) / dur); b.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); };
+  function countTo(b, to, ms) {
+    if (still) { b.textContent = to; return; }
+    const t0 = performance.now(), dur = (ms || 900) / speed();
+    const tick = t => { const k = Math.min(1, (t - t0) / dur); b.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }
+  const countUp = card => card.querySelectorAll("b[data-to]").forEach(b => countTo(b, +b.dataset.to));
+  // the words type into el
+  function typeIn(el, text, ms) {
+    if (still) { el.textContent = text; return Promise.resolve(); }
+    return new Promise(done => {
+      const t0 = performance.now(), dur = (ms || 900) / speed();
+      const tick = t => { const k = Math.min(1, (t - t0) / dur); el.textContent = text.slice(0, Math.round(text.length * k));
+        if (k < 1) requestAnimationFrame(tick); else done(); };
       requestAnimationFrame(tick);
     });
   }
+
+  // ---- the scene window and the pointer
+  const scene = document.getElementById("scene"), scBody = document.getElementById("sc-body"), ptr = document.getElementById("ptr");
+  let sceneOn = false;
+  const $ = (sel, all) => (all ? [...scBody.querySelectorAll(sel)] : scBody.querySelector(sel));
+  function openScene(title, html) {
+    document.getElementById("sc-title").textContent = title;
+    scBody.innerHTML = html;
+    scene.classList.add("on"); scene.setAttribute("aria-hidden", "false");
+    stage.classList.add("has-scene"); sceneOn = true;
+    // a phone: the window opens where Bo is (the steps are one under another), not at the top
+    scene.style.top = "";
+    if (window.innerWidth < 760) {
+      const c = box(cards[steps()[step].i]);
+      scene.style.top = Math.max(150, Math.min(c.top, stage.clientHeight - scene.offsetHeight - 16)) + "px";
+    }
+    // and it is in sight, with room above it for Bo and her words
+    const r = scene.getBoundingClientRect();
+    if (r.top < 180 || r.bottom > window.innerHeight - 8)
+      window.scrollBy({ top: r.top - 190, behavior: still ? "auto" : "smooth" });
+  }
+  function closeScene() {
+    scene.classList.remove("on"); scene.setAttribute("aria-hidden", "true");
+    stage.classList.remove("has-scene"); ptr.classList.remove("on"); sceneOn = false;
+  }
+  // Bo stands on the window's top edge, at its left
+  const sceneSpot = () => ({ x: scene.offsetLeft + (window.innerWidth < 760 ? 46 : 60), y: scene.offsetTop + 2 });
+  const show = (el, on) => el.classList.toggle("on", on !== false);
+  function only(sel) { $(".sc-step", true).forEach(x => x.classList.toggle("on", x.matches(sel))); }
+  function pointAt(el) {
+    const b = box(el);
+    if (!ptr.classList.contains("on")) {   // it comes in from the window's lower right, not the page's corner
+      const w = box(scene);
+      ptr.style.transitionDuration = "0s";
+      ptr.style.transform = `translate(${w.left + w.w - 40}px, ${w.top + w.h - 30}px)`;
+      void ptr.offsetWidth;
+    }
+    ptr.style.transitionDuration = still ? "0s" : `${.7 / speed()}s, .25s`;
+    ptr.classList.add("on");
+    ptr.style.transform = `translate(${b.left + Math.min(b.w * .6, 60)}px, ${b.y - 4}px)`;
+    return wait(780);
+  }
+  function clickAt(el) {
+    ptr.classList.remove("click"); void ptr.offsetWidth; ptr.classList.add("click");
+    el.classList.add("is-pressed"); setTimeout(() => el.classList.remove("is-pressed"), 260);
+    return wait(340);
+  }
+
+  // ---- the three scenes: Curriculum, Syllabus, Skill mapping & revision
+  const SCENES = {
+    async curriculum(R) {
+      openScene("Curriculum · BCA", `
+        <div class="sc-step sc-ask on">
+          <p class="sc-q">Replicate the Curriculum?</p>
+          <div class="sc-choices">
+            <span class="sc-choice"><b>⇄</b> Replicate from another programme</span>
+            <span class="sc-choice"><b>✍</b> Fill it myself</span>
+          </div>
+          <div class="sc-progs"><p class="sc-small">Choose a programme you have filled</p>
+            <span class="sc-prog">BSc Computer Science <em>Filled ✓</em></span>
+            <span class="sc-prog">BCom (Honours) <em>Filled ✓</em></span></div>
+        </div>
+        <div class="sc-step sc-form">
+          <p class="sc-small">Copying from BSc Computer Science, box by box…</p>
+          ${["Programme objectives", "POs · 9", "PSOs · 4", "Regulations", "Course structure · 44 courses"]
+            .map(r => `<div class="sc-row"><span>${r}</span><i><b></b></i><em>✓</em></div>`).join("")}
+          <div class="sc-yay">🎉 Yay! You saved <b>27 minutes</b></div>
+        </div>
+        <div class="sc-step sc-self">
+          <div class="sc-type"><span class="sc-label">Programme Educational Objectives</span><p class="sc-typed"></p></div>
+          <table class="sc-t sc-credits"><tr><th>Semester</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>Total</th></tr>
+            <tr><td>Credits</td>${[22, 22, 21, 21, 21, 21].map(n => `<td><b data-to="${n}">0</b></td>`).join("")}<td class="is-total"><b data-to="128">0</b></td></tr></table>
+          <span class="sc-ugc">UGC ✓</span>
+        </div>`);
+      await R.hop(sceneSpot(), 900);
+      const ch = $(".sc-choice", true);
+      let line = R.say("cur1");
+      await R.wait(450); ch[0].classList.add("in"); await R.wait(260); ch[1].classList.add("in");
+      await line;
+      // one way: replicate
+      line = R.say("cur2");
+      await R.point(ch[0]); await R.click(ch[0]); ch[0].classList.add("is-picked");
+      show($(".sc-progs")); await R.wait(350);
+      const prog = $(".sc-prog");
+      await R.point(prog); await R.click(prog); prog.classList.add("is-picked");
+      await R.wait(250); ptr.classList.remove("on"); only(".sc-form");
+      for (const row of $(".sc-row", true)) { row.classList.add("fill"); await R.wait(420); row.classList.add("done"); }
+      await line;
+      show($(".sc-yay")); sparks($(".sc-yay"), ["#f2b01e", "#ff5c9a", "#2f8a55", "#4a90d9"]); Bo.hop(bo); Bo.wave(bo);
+      await R.say("cur3");
+      // the other way: fill it yourself
+      only(".sc-ask"); ch[0].classList.remove("is-picked"); show($(".sc-progs"), false);
+      line = R.say("cur4");
+      await R.point(ch[1]); await R.click(ch[1]); ch[1].classList.add("is-picked");
+      await R.wait(250); ptr.classList.remove("on"); only(".sc-self");
+      await R.type($(".sc-typed"), "To prepare graduates who build, test and run software responsibly…", 1500);
+      $(".sc-credits b[data-to]", true).forEach(b => countTo(b, +b.dataset.to, 1100));
+      await R.wait(1200);
+      show($(".sc-ugc"));
+      await line;
+      await R.wait(400);
+    },
+
+    async syllabus(R) {
+      const COURSES = [["27BCA1C01", "Programming in C"], ["27BCA1C02", "Digital Fundamentals"], ["27BCA1C03", "Mathematics for Computing"],
+        ["27BCA1C04", "Communicative English"], ["27BCA2C01", "Data Structures"], ["27BCA2C02", "Database Systems"]];
+      const MAP = [[3, 2, 1, 0, 2, 3, 2, 1], [2, 3, 0, 1, 3, 2, 1, 2], [1, 2, 3, 2, 0, 1, 3, 2]];
+      openScene("Syllabus · BCA", `
+        <div class="sc-tabs"><span class="sc-tab">Newly added · 5</span><span class="sc-tab">Same course in other programmes · 39</span></div>
+        <div class="sc-step sc-same on">
+          <div class="sc-line"><span class="sc-btn gold">⇄ Replicate all 39</span><span class="sc-count"><b>0</b> of 39 replicated</span></div>
+          <ul class="sc-courses">${COURSES.map(([c, n]) => `<li><i class="sc-dot">✓</i><code>${c}</code><span>${n}</span></li>`).join("")}</ul>
+        </div>
+        <div class="sc-step sc-new">
+          <p class="sc-small">27BCA3C05 · Cloud Computing (newly added) — CO-PO-PSO Mapping</p>
+          <table class="sc-t sc-map"><tr><th></th>${["PO1", "PO2", "PO3", "PO4", "PO5", "PO6", "PSO1", "PSO2"].map(x => `<th>${x}</th>`).join("")}</tr>
+            ${MAP.map((r, i) => `<tr><td>CO${i + 1}</td>${r.map(v => `<td><b class="v${v}">${v || "–"}</b></td>`).join("")}</tr>`).join("")}</table>
+        </div>`);
+      await R.hop(sceneSpot(), 900);
+      const tabs = $(".sc-tab", true), rows = $(".sc-courses li", true);
+      let line = R.say("syl1");
+      await R.wait(300); tabs[1].classList.add("is-on");
+      for (const li of rows) { await R.wait(160); li.classList.add("in"); }
+      await line;
+      line = R.say("syl2");
+      const all = $(".sc-btn");
+      await R.point(all); await R.click(all); all.classList.add("is-done"); all.textContent = "Replicating…";
+      ptr.classList.remove("on");
+      countTo($(".sc-count b"), 39, 2300);
+      for (const li of rows) { await R.wait(360); li.classList.add("done"); }
+      all.textContent = "39 replicated ✓";
+      await line;
+      tabs[1].classList.remove("is-on"); tabs[0].classList.add("is-on"); only(".sc-new");
+      line = R.say("syl3");
+      for (const b of $(".sc-map b", true)) { await R.wait(150); b.classList.add("on"); }
+      await line;
+      await R.wait(400);
+    },
+
+    async skill(R) {
+      openScene("Syllabus · 27BCA1C01 Programming in C", `
+        <div class="sc-step sc-skill on">
+          <p class="sc-small">Module 1</p>
+          <p class="sc-mod">Students <span class="sk dev">write C programs</span> for <span class="sk emp">real problems</span>,
+            <span class="sk emp">debug them in teams</span>, <span class="sk ent">pitch a small app idea</span> to a mock client,
+            and <span class="sk dev">keep their code in Git</span>.</p>
+          <span class="sc-btn sc-extract">✨ Extract skill mapping</span>
+          <div class="sc-counts"><span class="sc-k emp">Employability <b>0</b></span><span class="sc-k ent">Entrepreneurship <b>0</b></span>
+            <span class="sc-k dev">Skill Development <b>0</b></span></div>
+          <div class="sc-line"><span class="sc-check"><i></i> I have checked the skill mapping</span><span class="sc-btn sc-ack">Acknowledge</span></div>
+        </div>
+        <div class="sc-step sc-rev">
+          <p class="sc-q">Is the revision less than 30% or greater than 30%?</p>
+          <div class="sc-choices"><span class="sc-choice in"><b>&lt;</b> Less than 30%</span><span class="sc-choice in"><b>&gt;</b> Greater than 30%</span></div>
+          <table class="sc-t sc-rev"><thead><tr><th></th><th>Previous · 2025</th><th>Revised · 2027</th><th>% change</th></tr></thead>
+            <tbody>
+              <tr><td>Year</td><td>2025</td><td>2027</td><td class="pc"></td></tr>
+              <tr><td>Course code</td><td>25BCA1C01</td><td>27BCA1C01</td><td class="pc"></td></tr>
+              <tr><td>Course title</td><td>Programming in C</td><td>Programming in C</td><td class="pc"></td></tr>
+              <tr><td>Module 1</td><td>C basics</td><td>C basics, Git</td><td class="pc" data-to="40"></td></tr>
+              <tr><td>Module 2</td><td>Arrays</td><td>Arrays, testing</td><td class="pc" data-to="34"></td></tr>
+            </tbody></table>
+          <div class="sc-line"><span class="sc-gauge"><svg viewBox="0 0 110 60">${GAUGE}</svg><span><b>0</b>% changed</span></span>
+            <span class="sc-btn gold sc-next">This course is done → Next course</span></div>
+        </div>`);
+      await R.hop(sceneSpot(), 900);
+      let line = R.say("skl1");
+      const ex = $(".sc-extract");
+      await R.point(ex); await R.click(ex); ex.classList.add("is-done");
+      ptr.classList.remove("on");
+      const counts = $(".sc-k b", true);
+      [6, 2, 5].forEach((n, k) => countTo(counts[k], n, 1800));
+      for (const sk of $(".sk", true)) { await R.wait(340); sk.classList.add("on"); }
+      await line;
+      line = R.say("skl2");
+      const check = $(".sc-check"), ack = $(".sc-ack");
+      await R.point(check.querySelector("i")); await R.click(check); check.classList.add("on");
+      await R.point(ack); await R.click(ack); ack.classList.add("is-done"); ack.textContent = "Acknowledged ✓";
+      ptr.classList.remove("on");
+      await line;
+      only(".sc-rev");
+      await R.say("skl3");
+      line = R.say("skl4");
+      const greater = $(".sc-rev .sc-choice", true)[1];
+      await R.point(greater); await R.click(greater); greater.classList.add("is-picked");
+      ptr.classList.remove("on");
+      for (const tr of $(".sc-rev tbody tr", true)) {
+        tr.classList.add("in");
+        const pc = tr.querySelector(".pc[data-to]");
+        if (pc) { pc.innerHTML = "<b>0</b>%"; countTo(pc.querySelector("b"), +pc.dataset.to, 700); }
+        await R.wait(380);
+      }
+      $(".sc-gauge .needle").style.transform = `rotate(${-90 + 180 * 37 / 100}deg)`;
+      countTo($(".sc-gauge b"), 37, 1200);
+      await line;
+      line = R.say("skl5");
+      const next = $(".sc-next");
+      await R.point(next); await R.click(next); next.classList.add("flash");
+      ptr.classList.remove("on");
+      await line;
+      await R.wait(300);
+    },
+  };
 
   // ---- the state of every card for a step (no motion)
   const note = document.getElementById("note");
@@ -511,55 +890,66 @@
     document.getElementById("count").textContent = `Step ${step + 1} of ${list.length}`;
   }
 
-  // ---- arriving at a step: the show
+  // ---- arriving at a step: the show (a scene, or Bo's line), then the card lights up
   async function arrive(s, id) {
-    const card = cards[s.i], st = STATIONS[s.i];
-    card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop");
-    hero.classList.remove("wave"); void hero.offsetWidth; hero.classList.add("wave");
-    talk(st.say);
-    countUp(card);
-    if (st.papers) papers(st.papers, card, id);
-    sparks(card, ["#2e75b6", "#4a90d9", "#2f8a55"]);
-    if (s.i === 7) {
-      const chain = card.querySelectorAll(".chain span");
-      for (let k = 0; k < chain.length; k++) { await wait(550); if (id !== runId) return; chain[k].classList.add("is-on"); }
-      await wait(350); if (id !== runId) return;
-      done7 = true;
-      document.getElementById("bigstamp").classList.add("on");
-      setMode("jump");
-      stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
-      confetti();
-    }
-    setTimeout(() => hero.classList.remove("wave"), 1500);
+    const card = cards[s.i], st = STATIONS[s.i], R = beats(id);
+    try {
+      if (st.scene) {
+        talk("");
+        await SCENES[st.scene](R);
+        closeScene();
+        talk("");
+        await R.hop(spot(s.i), 800);
+      }
+      card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop");
+      Bo.wave(bo);
+      countUp(card);
+      if (st.papers) papers(st.papers, card, id);
+      sparks(card, ["#2e75b6", "#4a90d9", "#2f8a55"]);
+      if (s.i === 7) {
+        const line = R.say(st.line);
+        const chain = card.querySelectorAll(".chain span");
+        for (let k = 0; k < chain.length; k++) { await R.wait(550); chain[k].classList.add("is-on"); }
+        await R.wait(350);
+        done7 = true;
+        document.getElementById("bigstamp").classList.add("on");
+        setMode("jump"); Bo.hop(bo);
+        stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
+        confetti();
+        await line;
+        Bo.wave(bo);
+        await R.say("bye");
+      } else if (st.line) await R.say(st.line);
+    } catch (e) { if (e !== STOP) throw e; }
   }
 
   async function backLoop(id) {
-    const c4 = cards[BACK.at], c0 = cards[0];
-    mood(true); talk(BACK.sayBack, true);
-    await wait(1400); if (id !== runId) return;
-    talk("");
-    const start = backPath.getPointAtLength(0);
-    const side = document.createElementNS(SVG, "path");
-    side.setAttribute("d", `M${heroAt.x},${heroAt.y} L${start.x},${start.y}`);
-    await walk(side, false, "walk", 600); if (id !== runId) return;
-    await walk(backPath, false, "walk", 2400); if (id !== runId) return;
-    const bell = c0.querySelector(".bell"); bell.classList.add("is-on", "ring");
-    talk("Fixing it…", true);
-    await wait(1500); if (id !== runId) return;
-    bell.classList.remove("ring");
-    mood(false); talk(BACK.sayFix);
-    hero.classList.add("wave");
-    await wait(1300); if (id !== runId) return;
-    talk("");
-    await walk(backPath, true, "walk", 2200); if (id !== runId) return;
-    const p4 = spot(BACK.at);
-    const up = document.createElementNS(SVG, "path"); up.setAttribute("d", `M${heroAt.x},${heroAt.y} L${p4.x},${p4.y}`);
-    await walk(up, false, "jump", 600); if (id !== runId) return;
-    face(false);
-    bell.classList.remove("is-on");
-    c4.querySelector(".redfix").classList.remove("on");
-    backPath.classList.remove("is-on");
-    talk("Resubmitted ✓");
+    const c0 = cards[0], c4 = cards[BACK.at], R = beats(id);
+    try {
+      mood(true);
+      await R.say("back1", true);
+      talk("");
+      const start = backPath.getPointAtLength(0);
+      const side = document.createElementNS(SVG, "path");
+      side.setAttribute("d", `M${heroAt.x},${heroAt.y} L${start.x},${start.y}`);
+      await R.walk(side, false, "walk", 600);
+      await R.walk(backPath, false, "walk", 2400);
+      const bell = c0.querySelector(".bell"); bell.classList.add("is-on", "ring");
+      await R.say("back2", true);
+      bell.classList.remove("ring");
+      mood(false); Bo.wave(bo);
+      await R.say("back3");
+      talk("");
+      await R.walk(backPath, true, "walk", 2200);
+      const p4 = spot(BACK.at);
+      const up = document.createElementNS(SVG, "path"); up.setAttribute("d", `M${heroAt.x},${heroAt.y} L${p4.x},${p4.y}`);
+      await R.walk(up, false, "jump", 600);
+      face(false);
+      bell.classList.remove("is-on");
+      c4.querySelector(".redfix").classList.remove("on");
+      backPath.classList.remove("is-on");
+      await R.say("back4");
+    } catch (e) { if (e !== STOP) throw e; }
   }
 
   // ---- moving between steps
@@ -568,51 +958,86 @@
     to = Math.max(0, Math.min(list.length - 1, to));
     const id = ++runId;
     if (anim) { cancelAnimationFrame(anim); anim = null; }
+    hush(); closeScene();
     const from = list[step], next = list[to];
     talk("");
     done7 = false;
     document.getElementById("bigstamp").classList.remove("on");
     if (!animate || to !== step + 1 || still) {
       step = to; paint(); putHero(next); face(false);
-      if (next.kind === "station") arrive(next, id);
-      else if (animate === undefined) { mood(true); talk(BACK.sayBack, true); }
+      if (next.kind === "station") return arrive(next, id);
+      if (animate === undefined) { mood(true); talk(LINES.back1 ? LINES.back1.say : "", true); }
       return;
     }
-    if (next.kind === "back") { step = to; paint(); await backLoop(id); return; }
+    if (next.kind === "back") { step = to; paint(); return backLoop(id); }
     const path = segs[from.i];
     const jump = Math.abs(spot(from.i).y - spot(next.i).y) > 4;
     await walk(path, false, jump ? "jump" : "walk", jump ? 1000 : 1300);
     if (id !== runId) return;
     step = to; paint(); face(false);
-    arrive(next, id);
+    return arrive(next, id);
+  }
+
+  // the start: Bo on the first step, waving, and how to begin
+  function rest() {
+    runId++; hush(); closeScene();
+    if (anim) { cancelAnimationFrame(anim); anim = null; }
+    step = 0; done7 = false; paint(); putHero(steps()[0]); face(false);
+    talk(LINES.idle ? LINES.idle.say : ""); Bo.wave(bo);
+  }
+  // Play from the start: she hops, waves and says hi, then the first step
+  async function hello(id) {
+    const R = beats(id);
+    try {
+      Bo.hop(bo); Bo.wave(bo);
+      await R.say("hi");
+      await R.say(STATIONS[0].line);
+      return true;
+    } catch (e) { if (e !== STOP) throw e; return false; }
   }
 
   // ---- play, pause, step
   const playBtn = document.getElementById("play");
   async function tickPlay() {
     if (!playing) return;
-    if (step >= steps().length - 1) { pause(); return; }
-    const next = steps()[step + 1];
+    if (step >= steps().length - 1) { stopPlaying(); return; }
     await go(step + 1, true);
     if (!playing) return;
-    timer = setTimeout(tickPlay, (next.kind === "back" ? 1500 : next.i === 7 ? 5000 : 3000) / speed());
+    timer = setTimeout(tickPlay, (steps()[step].kind === "back" ? 500 : 800) / speed());
   }
+  function stopPlaying() { playing = false; clearTimeout(timer); playBtn.textContent = "▶ Play"; }
   function play() {
-    if (step >= steps().length - 1) go(0);
+    if (step >= steps().length - 1) rest();
     playing = true; playBtn.textContent = "❚❚ Pause";
-    timer = setTimeout(tickPlay, 1800 / speed());
+    if (step === 0) {
+      const id = ++runId;
+      hush(); closeScene(); paint(); putHero(steps()[0]); face(false);
+      hello(id).then(ok => { if (ok && playing && id === runId) timer = setTimeout(tickPlay, 500 / speed()); });
+    } else timer = setTimeout(tickPlay, 400 / speed());
   }
-  function pause() { playing = false; clearTimeout(timer); playBtn.textContent = "▶ Play"; }
+  // pause: the show stops where it is; Bo back on the step, its words in her bubble
+  function pause() {
+    const was = playing;
+    stopPlaying();
+    if (!was) return;
+    runId++; hush(); closeScene();
+    if (anim) { cancelAnimationFrame(anim); anim = null; }
+    const s = steps()[step];
+    paint(); putHero(s); face(false);
+    const line = s.kind === "station" ? LINES[STATIONS[s.i].line] : LINES.back1;
+    talk(line ? line.say : "", s.kind === "back");
+  }
   playBtn.addEventListener("click", () => (playing ? pause() : play()));
   document.getElementById("next").addEventListener("click", () => { pause(); go(step + 1, true); });
   document.getElementById("back").addEventListener("click", () => { pause(); go(step - 1, false); });
-  document.getElementById("restart").addEventListener("click", () => { pause(); go(0, false); });
-  loop.addEventListener("change", () => { pause(); step = 0; go(0, false); });
+  document.getElementById("restart").addEventListener("click", () => { pause(); rest(); });
+  loop.addEventListener("change", () => { pause(); rest(); });
   document.addEventListener("keydown", e => {
     if (e.target.closest("select, input")) return;
     if (e.key === " ") { e.preventDefault(); playing ? pause() : play(); }
     if (e.key === "ArrowRight") { pause(); go(step + 1, true); }
     if (e.key === "ArrowLeft") { pause(); go(step - 1, false); }
+    if (e.key === "m" || e.key === "M") soundBtn.click();
   });
 
   // ---- light and dark
@@ -626,7 +1051,8 @@
   let resizeT = null;
   window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(place, 120); });
   place();
-  go(0, false);
+  rest();
+  window.__flow = { go, play, pause, rest, get step() { return step; }, get playing() { return playing; } };
 })();
 </script>
 </body>

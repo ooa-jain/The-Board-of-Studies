@@ -264,8 +264,9 @@ def test_the_pages_carry_the_steps_and_the_bands_with_no_voice():
     assert not (root / "app/static/js/programme-fill.js").exists()
     # the big screen asks; text only — no voice anywhere
     assert "Replicate the Curriculum?" in js and "Go to the Syllabus" in js
-    for voice in ("speechSynthesis", "SpeechSynthesisUtterance", "bos-voice", "BosVoice", "rp-hear", "rp-mute"):
-        assert voice not in js and voice not in stage and voice not in css
+    bo = (root / "app/static/js/bo.js").read_text()      # Bo, the guide: silent in the portal too
+    for voice in ("speechSynthesis", "SpeechSynthesisUtterance", "bos-voice", "BosVoice", "rp-hear", "rp-mute", "Audio("):
+        assert voice not in js and voice not in stage and voice not in css and voice not in bo
     assert "Newly added courses" in js and "Same course in other programmes" in js and "Replicate all" in js
     # each course: content, skill mapping, revision, next
     assert "Changed more than 30%" in stage and "Changed less than 30%" in stage
@@ -274,7 +275,7 @@ def test_the_pages_carry_the_steps_and_the_bands_with_no_voice():
     assert "Every course is done." in js
     for cls in (".rp-guide", ".rv-steps", ".rv-band", ".rv-table", ".rv-pct", ".rp-screen", ".rv-ask-win"):
         assert cls in css
-    assert "prefers-reduced-motion" in css.split("/* Replicate from another programme, with the folder mascot")[1]
+    assert "prefers-reduced-motion" in css.split("/* Replicate from another programme, with Bo (bo.js), the folder mascot")[1]
 
 
 def test_the_ask_always_comes_and_the_syllabus_only_extracts_the_skill_mapping():
