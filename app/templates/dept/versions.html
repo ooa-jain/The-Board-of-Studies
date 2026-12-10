@@ -32,7 +32,7 @@
         {% elif v.locked %}<span class="ver-badge is-locked" title="Submitted — ask the Office to send it back to change it">Submitted</span>
         {% else %}
         <form method="post" action="{{ url_for('dept.version_restore', vid=v._id|string) }}"
-              onsubmit="return confirm('Put this version back as the draft of {{ v.title|e }}? What is there now stays in the list, so you can come back to it.')">
+              onsubmit="return window.confirm('Put this version back as the draft of {{ v.title|e }}? What is there now stays in the list, so you can come back to it.')">
           <button class="btn btn-sm btn-ghost" type="submit">Restore</button>
         </form>
         {% endif %}

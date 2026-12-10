@@ -43,13 +43,13 @@
       <div class="tm-acts">
         <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.team_edit', username=u.username) }}">Edit access</a>
         <form method="post" action="{{ url_for('admin.team_password', username=u.username) }}"
-              onsubmit="return confirm('Make a new password for {{ (u.name or u.username)|e }}? The old one stops working.')">
+              onsubmit="return window.confirm('Make a new password for {{ (u.name or u.username)|e }}? The old one stops working.')">
           <button class="btn btn-ghost btn-sm">New password</button></form>
         {% if not u.is_me %}
         <form method="post" action="{{ url_for('admin.team_toggle', username=u.username) }}">
           <button class="btn btn-ghost btn-sm">{{ 'Turn on' if u.off else 'Turn off' }}</button></form>
         <form method="post" action="{{ url_for('admin.team_delete', username=u.username) }}"
-              onsubmit="return confirm('Remove {{ (u.name or u.username)|e }} from the portal? They will not be able to sign in.')">
+              onsubmit="return window.confirm('Remove {{ (u.name or u.username)|e }} from the portal? They will not be able to sign in.')">
           <button class="btn btn-ghost btn-sm is-danger">Remove</button></form>
         {% endif %}
       </div>

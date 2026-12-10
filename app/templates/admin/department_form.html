@@ -102,7 +102,7 @@
         <td class="small">{{ p.year_introduced or '—' }}</td>
         <td class="de-act">
           <form method="post" action="{{ url_for('admin.department_master_remove', dept_code=dept.dept_code, programme_code=p.programme_code) }}"
-                onsubmit="return confirm('Remove {{ p.programme_code }} from {{ dept.dept_name|e }}\'s programmes for good?')">
+                onsubmit="return window.confirm('Remove {{ p.programme_code }} from {{ dept.dept_name|e }}\'s programmes for good?')">
             <button class="btn btn-ghost btn-sm" type="submit">Remove</button>
           </form>
         </td>

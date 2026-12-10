@@ -995,12 +995,9 @@ def test_login_create():
         prepare_test_department(db)
         dept = db.departments.find_one({"dept_code": TEST_CODE})
     username, password = issue_department_login(db, dept, actor=_actor())
-    from . import demo_dept
-    demo_dept.ensure_test_demo(dept, _year())
     audit(_actor(), "test_login.created", TEST_CODE)
     flash(f"Test login ready — username {username}, password {password}. Sign in with it in a private window. "
-          f"Its first programme, {demo_dept.TEST_DEMO['programme_code']} (Demo Programme), has every part "
-          "filled, to fill the others from.", "success")
+          "In Department Information it can choose the test programme, with all its data filled.", "success")
     return redirect(url_for("admin.departments"))
 
 

@@ -482,9 +482,6 @@ def progress_page():
 
 def _dashboard_ctx():
     dept = _dept()
-    # the test login: its demo programme, every part filled, to fill the others from
-    from . import demo_dept
-    demo_dept.ensure_test_demo(dept, _year())
     sub = get_or_create_submission(dept["dept_code"], _year())
     open_comments = list(get_db().comments.find({"dept_code": dept["dept_code"], "academic_year": _year(),
                                                  "status": "open"}).sort("at", -1))
@@ -1104,6 +1101,68 @@ def replicate_ctx(sub, dept, programme, stage_key):
     else:
         out.update(PF.syllabus_matches(sub, dept, code))
     return out
+
+
+# ---------------------------------------------------------------------------
+# The test login only: add the test programme (every part filled), and
+# delete everything it has filled in, to start again.
+# ---------------------------------------------------------------------------
+
+TEST_CODE = "TEST"
+
+
+def _test_dept():
+    dept = _dept()
+    if (dept or {}).get("dept_code") != TEST_CODE:
+        abort(404)
+    return dept
+
+
+@bp.post("/test/programme")
+@department_required
+def test_programme():
+    """Department Information (test login): the test programme added, with
+    its Curriculum, every batch's Syllabus, each course's revision and skill
+    mapping filled."""
+    from . import demo_dept
+    _test_dept()
+    year = _year()
+    prog, n = demo_dept.fill_test_demo(TEST_CODE, year)
+    get_db().submissions.update_one({"dept_code": TEST_CODE, "academic_year": year},
+                                    {"$set": {"test_demo_added": True}})
+    audit(_me()["username"], "test.programme", f"{TEST_CODE} {prog['programme_code']} {n} parts")
+    flash(f"Test programme {prog['programme_code']} added — every part filled. "
+          "Open another programme to replicate from it.", "success")
+    return redirect(url_for("dept.stage", stage_key="prog_curriculum", programme_code=prog["programme_code"]))
+
+
+@bp.post("/test/clear")
+@department_required
+def test_clear():
+    """Sidebar (test login): delete everything this login has filled in and
+    uploaded, every year — the department and its login are kept."""
+    import shutil
+    _test_dept()
+    if (request.form.get("confirm") or "").strip().upper() != "DELETE":
+        flash("Nothing was deleted.", "error")
+        return redirect(url_for("dept.dashboard"))
+    db = get_db()
+    from .drive_store import trash_later
+    trash_later([r.get("drive_id") for r in db.files.find({"dept_code": TEST_CODE}, {"drive_id": 1})])
+    counts = {col: db[col].delete_many({"dept_code": TEST_CODE}).deleted_count
+              for col in ("submissions", "files", "comments", "notifications", "versions")}
+    root = Path(current_app.config["UPLOAD_ROOT"])
+    for year_dir in (root.iterdir() if root.is_dir() else []):
+        if (year_dir / TEST_CODE).is_dir():
+            shutil.rmtree(year_dir / TEST_CODE, ignore_errors=True)
+    # the test programme is chosen again from Department Information, not added back
+    get_or_create_submission(TEST_CODE, _year())
+    db.submissions.update_one({"dept_code": TEST_CODE, "academic_year": _year()},
+                              {"$set": {"test_demo_added": True}})
+    audit(_me()["username"], "test.cleared", TEST_CODE, counts)
+    flash(f"All the test login's data is deleted ({counts['submissions']} record(s), {counts['files']} file(s)). "
+          "Start again from Department Information.", "success")
+    return redirect(url_for("dept.dashboard"))
 
 
 @bp.post("/api/programme/<programme_code>/replicate/<what>")

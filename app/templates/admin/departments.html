@@ -81,21 +81,21 @@
     <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.submission_detail', dept_code=test_dept.dept_code) }}">Open it</a>
     {# sample syllabus courses (COs and modules written), to try the skill mapping #}
     <form method="post" action="{{ url_for('admin.test_sample_syllabus') }}"
-          onsubmit="return confirm('Fill the test login’s first programme with a sample syllabus? Its own syllabus there is replaced.')">
+          onsubmit="return window.confirm('Fill the test login’s first programme with a sample syllabus? Its own syllabus there is replaced.')">
       <button class="btn btn-ghost btn-sm">Fill sample syllabus</button></form>
     <form method="post" action="{{ url_for('admin.test_demo_programme') }}"
           title="One programme with every part filled — to fill the other programmes from">
       <button class="btn btn-ghost btn-sm">Add demo programme (all sample data)</button></form>
     <form method="post" action="{{ url_for('admin.generate_credentials', dept_code=test_dept.dept_code) }}"
-          onsubmit="return confirm('Make a new password for the test login?')">
+          onsubmit="return window.confirm('Make a new password for the test login?')">
       <button class="btn btn-ghost btn-sm">New password</button></form>
     {% if can('departments', 'delete') %}
     <form method="post" action="{{ url_for('admin.wipe_department', dept_code=test_dept.dept_code) }}"
-          onsubmit="return confirm('Clear everything the test login has filled in, to start again?')">
+          onsubmit="return window.confirm('Clear everything the test login has filled in, to start again?')">
       <input type="hidden" name="confirm" value="{{ test_dept.dept_code }}"><input type="hidden" name="back" value="page">
       <button class="btn btn-ghost btn-sm">Clear its data</button></form>
     <form method="post" action="{{ url_for('admin.department_delete', dept_code=test_dept.dept_code) }}"
-          onsubmit="return confirm('Remove the test login and everything it has filled in?')">
+          onsubmit="return window.confirm('Remove the test login and everything it has filled in?')">
       <input type="hidden" name="confirm" value="{{ test_dept.dept_code }}">
       <button class="btn btn-ghost btn-sm is-danger">Remove</button></form>
     {% endif %}

@@ -72,7 +72,7 @@
         <button class="btn btn-ghost" form="kw-reset">Back to standard lists</button>
       </div>
     </form>
-    <form method="post" action="{{ url_for('admin.keywords_reset') }}" id="kw-reset" onsubmit="return confirm('Put every box back to its standard keywords?')"></form>
+    <form method="post" action="{{ url_for('admin.keywords_reset') }}" id="kw-reset" onsubmit="return window.confirm('Put every box back to its standard keywords?')"></form>
   </div>
 </section>
 

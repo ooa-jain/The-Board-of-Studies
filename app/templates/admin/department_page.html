@@ -114,7 +114,7 @@
             <td class="right nowrap">
               <button class="btn btn-ghost btn-sm" type="button" data-toggle="pedit-{{ loop.index }}">Edit</button>
               <form method="post" class="inline" action="{{ url_for('admin.department_programme_run', dept_code=dept.dept_code, programme_code=r.programme_code) }}"
-                    {% if runs %}onsubmit="return confirm('Take {{ r.programme_code|e }} off the list for {{ year|ay }}? Its record is kept, and it can be put back.')"{% endif %}>
+                    {% if runs %}onsubmit="return window.confirm('Take {{ r.programme_code|e }} off the list for {{ year|ay }}? Its record is kept, and it can be put back.')"{% endif %}>
                 <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="run" value="{{ '0' if runs else '1' }}">
                 <button class="btn btn-ghost btn-sm">{{ 'Remove' if runs else 'Put back' }}</button>
               </form>
@@ -205,7 +205,7 @@
       <div class="panel-head"><h3>Delete</h3></div>
       <div class="dp-danger-body">
         <form method="post" action="{{ url_for('admin.wipe_department', dept_code=dept.dept_code) }}"
-              onsubmit="return confirm('Delete everything {{ dept.dept_name|e }} has entered and uploaded? This cannot be undone.')">
+              onsubmit="return window.confirm('Delete everything {{ dept.dept_name|e }} has entered and uploaded? This cannot be undone.')">
           <input type="hidden" name="back" value="page">
           <div><strong>Delete this department's data</strong>
             <p class="small muted">Every stage, programme and uploaded file, in every year. The department and its login stay.</p></div>
@@ -213,7 +213,7 @@
           <button class="btn btn-danger btn-sm">Delete data</button>
         </form>
         <form method="post" action="{{ url_for('admin.department_delete', dept_code=dept.dept_code) }}"
-              onsubmit="return confirm('Delete {{ dept.dept_name|e }} itself — its login and all its data? This cannot be undone.')">
+              onsubmit="return window.confirm('Delete {{ dept.dept_name|e }} itself — its login and all its data? This cannot be undone.')">
           <input type="hidden" name="back" value="page">
           <div><strong>Delete this department</strong>
             <p class="small muted">Removes the department from the portal, with its login and all its data.</p></div>

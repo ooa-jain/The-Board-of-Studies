@@ -5533,6 +5533,14 @@ html[data-theme="dark"] .side-link.side-btn {
   border: 0;
   background: none;
 }
+html[data-theme="dark"] .side-link.side-danger,
+html[data-theme="dark"] .side-link.side-danger svg {
+  color: #e38b82;
+  stroke: currentColor;
+}
+html[data-theme="dark"] .side-link.side-danger:hover {
+  background: #2d120f;
+}
 html[data-theme="dark"] .qd-field small {
   color: #aab2c1;
 }
@@ -6495,6 +6503,16 @@ html[data-theme="dark"] .rv-table td.rv-avg {
 }
 html[data-theme="dark"] #btn-submit.rv-ready {
   box-shadow: 0 0 0 0 rgba(34, 192, 138, 0.6);
+}
+html[data-theme="dark"] .test-prog {
+  border: 1.5px dashed #2d63c8;
+  background: #0d1627;
+}
+html[data-theme="dark"] .test-prog-text strong {
+  color: #a9c4ef;
+}
+html[data-theme="dark"] .test-prog-text span {
+  color: #aeb8cb;
 }
 
 /* ---- erp.css ---- */

@@ -89,6 +89,23 @@
 </div>
 {% endif %}
 
+{% if stage.key == 'dept_info' and dept.dept_code == 'TEST' %}
+{# the test login: its test programme, chosen here, with every part filled #}
+{% set have_test = (data.programmes_offered or [])|selectattr('programme_code', 'equalto', 'TDEMOBCA')|list %}
+<div class="test-prog">
+  <img class="test-prog-art" src="{{ url_for('static', filename='img/folder-mascot.png') }}" alt="" width="64" height="64">
+  <div class="test-prog-text">
+    <strong>Test programme — TDEMOBCA</strong>
+    <span>{% if have_test %}Added: its Curriculum, every batch’s Syllabus, each course’s revision and skill mapping are filled. Choose it again to fill it afresh.
+      {% else %}Choose the test programme and all its data is filled — the Curriculum, every batch’s Syllabus, each course’s revision and skill mapping — to replicate the other programmes from.{% endif %}</span>
+  </div>
+  <form method="post" action="{{ url_for('dept.test_programme') }}" class="test-prog-go"
+        {% if have_test %}onsubmit="return window.confirm('Fill the test programme again? What you changed in it is replaced.')"{% endif %}>
+    <button class="btn btn-gold btn-sm">{{ 'Fill it again' if have_test else 'Choose the test programme — fill all its data' }}</button>
+  </form>
+  {% if have_test %}<a class="btn btn-ghost btn-sm" href="{{ url_for('dept.stage', stage_key='prog_curriculum', programme_code='TDEMOBCA') }}">Open it →</a>{% endif %}
+</div>
+{% endif %}
 <div class="stage-layout">
   <div>
     {% if credit_matrix and credit_matrix.track %}

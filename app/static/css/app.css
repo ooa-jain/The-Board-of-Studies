@@ -5326,6 +5326,10 @@ a.subm-doc:hover { border-color: var(--ink-800, #0e2a5c); }
 
 /* Query and Report a bug in the department's menu: buttons that look like the menu's links */
 .side-link.side-btn { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+/* the test login only: Delete all data */
+.side-form { margin: 0; }
+.side-link.side-danger, .side-link.side-danger svg { color: #c0392b; stroke: currentColor; }
+.side-link.side-danger:hover { background: #fdecea; }
 .qd-field { display: grid; gap: 4px; font-size: .85rem; font-weight: 600; }
 .qd-field small { font-weight: 400; color: var(--ink-faint); font-size: .76rem; }
 .qd-field input.is-auto { background: var(--ink-050); color: var(--ink-soft); }
@@ -5960,3 +5964,12 @@ table.sheet .bta-sel.is-auto, table.sheet .co-pick.is-auto > .co-sum { border-st
   .rp-mascot, .rp-mascot.is-talking, .rp-mascot.is-working, .pf-confetti i, #btn-submit.rv-ready { animation: none; }
   .rp-float { transition: none; }
 }
+
+/* Department Information, the test login only: choose the test programme */
+.test-prog { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 0 0 16px; padding: 12px 16px;
+  border: 1.5px dashed #2d63c8; border-radius: 14px; background: #f3f7ff; }
+.test-prog-art { width: 56px; height: 56px; object-fit: contain; flex: none; }
+.test-prog-text { flex: 1 1 320px; display: flex; flex-direction: column; gap: 2px; }
+.test-prog-text strong { color: #12305f; }
+.test-prog-text span { font-size: .92rem; color: #45526b; }
+.test-prog-go { margin: 0; }

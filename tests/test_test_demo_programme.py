@@ -45,25 +45,52 @@ def test_the_demo_programme_has_every_part(app, client):
         assert PF.curriculum_sources(sub, dept, other)[0]["code"] == "TDEMOBCA"
 
 
-def test_the_test_login_has_the_demo_programme_from_the_start(app, client):
+def test_the_test_login_chooses_its_test_programme_and_deletes_all_its_data(app, client):
+    import re
     from app.db import get_db
     from app.workflow import programmes_of
     login(client, app.config["ADMIN_USERNAME"], app.config["ADMIN_PASSWORD"])
-    r = client.post("/admin/test-login", follow_redirects=True)
-    assert "TDEMOBCA" in r.get_data(as_text=True)
+    r = client.post("/admin/test-login", follow_redirects=True).get_data(as_text=True)
+    user, pw = re.search(r"username (\S+), password (\S+?)\.", r).groups()
+    with app.app_context():
+        sub = get_db().submissions.find_one({"dept_code": "TEST"}) or {}
+        assert "TDEMOBCA" not in (sub.get("programmes") or {}), "not added until it is chosen"
+    client.get("/logout")
+    login(client, user, pw)
+    with app.app_context():
+        get_db().submissions.update_one({"dept_code": "TEST"}, {"$set": {"terms": {"accepted": True}}})
+    # Department Information offers it; the sidebar has Delete all data
+    page = client.get("/department/stage/dept_info").get_data(as_text=True)
+    assert "Choose the test programme — fill all its data" in page and "Delete all data" in page
+    r = client.post("/department/test/programme")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/department/stage/prog_curriculum/TDEMOBCA")
     with app.app_context():
         db = get_db()
         sub = db.submissions.find_one({"dept_code": "TEST"})
         dept = db.departments.find_one({"dept_code": "TEST"})
         assert programmes_of(sub, dept)[0]["programme_code"] == "TDEMOBCA"
         assert sub["programmes"]["TDEMOBCA"]["prog_syllabus"]["data"]["courses"]
-        assert sub.get("test_demo_added")
-        # removed by hand, it is not added back that year
-        from app.demo_dept import ensure_test_demo
-        assert ensure_test_demo(dept, sub["academic_year"]) is None
-        # a real department never gets it
-        assert ensure_test_demo({"dept_code": "COM"}, sub["academic_year"]) is None
+    page = client.get("/department/stage/dept_info").get_data(as_text=True)
+    assert "Fill it again" in page
+    # Delete all data: everything gone, and the programme is not added back by itself
+    assert client.post("/department/test/clear", data={"confirm": "DELETE"}).status_code == 302
+    with app.app_context():
+        sub = get_db().submissions.find_one({"dept_code": "TEST"}) or {}
+        assert not (sub.get("programmes") or {}) and not (sub.get("stages") or {})
+        assert get_db().audit.find_one({"action": "test.cleared"})
+    client.get("/department/")
+    with app.app_context():
+        sub = get_db().submissions.find_one({"dept_code": "TEST"}) or {}
+        assert "TDEMOBCA" not in (sub.get("programmes") or {})
 
+
+def test_only_the_test_login_has_the_test_buttons(app, client):
+    from test_workflow import make_department
+    u, p = make_department(app)
+    login(client, u, p)
+    assert client.post("/department/test/programme").status_code == 404
+    assert client.post("/department/test/clear", data={"confirm": "DELETE"}).status_code == 404
+    assert "Delete all data" not in client.get("/department/stage/dept_info").get_data(as_text=True)
 
 def test_a_curriculum_begun_is_offered_start_over_or_carry_on():
     import pathlib

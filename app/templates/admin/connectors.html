@@ -38,7 +38,7 @@
         <div class="conn-acts">
           <form method="post" action="{{ url_for('admin.connector_test', cid=c._id) }}"><button class="btn btn-ghost btn-sm">Send test</button></form>
           <form method="post" action="{{ url_for('admin.connector_toggle', cid=c._id) }}"><button class="btn btn-ghost btn-sm">{{ 'Pause' if c.active else 'Resume' }}</button></form>
-          <form method="post" action="{{ url_for('admin.connector_delete', cid=c._id) }}" onsubmit="return confirm('Remove {{ c.name|e }}?')"><button class="btn btn-ghost btn-sm is-danger">Remove</button></form>
+          <form method="post" action="{{ url_for('admin.connector_delete', cid=c._id) }}" onsubmit="return window.confirm('Remove {{ c.name|e }}?')"><button class="btn btn-ghost btn-sm is-danger">Remove</button></form>
         </div>
       </div>
       {% else %}

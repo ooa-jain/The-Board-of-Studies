@@ -26,7 +26,7 @@
     <div class="flex">
       <a class="btn btn-sm" href="{{ url_for('admin.team_edit', username=kochi.username) }}">Change what it can view and edit</a>
       <form method="post" action="{{ url_for('admin.team_password', username=kochi.username) }}"
-            onsubmit="return confirm('Make a new password for {{ kochi.username }}? The old one stops working.')">
+            onsubmit="return window.confirm('Make a new password for {{ kochi.username }}? The old one stops working.')">
         <input type="hidden" name="pw_mode" value="generate">
         <button class="btn btn-ghost btn-sm" type="submit">New password</button>
       </form>
@@ -158,7 +158,7 @@
 {% endif %}
 {% if batches.current and can('settings', 'edit') %}
 <form id="next-batch-form" method="post" action="{{ url_for('admin.next_batch') }}"
-      onsubmit="return confirm('Start Batch of {{ (batches.current[:4]|int) + 1 }}–{{ (batches.current[:4]|int) + 2 }}? Batch of {{ batches.current }} becomes an earlier batch, with every programme\'s syllabus moved to it as it is.')">
+      onsubmit="return window.confirm('Start Batch of {{ (batches.current[:4]|int) + 1 }}–{{ (batches.current[:4]|int) + 2 }}? Batch of {{ batches.current }} becomes an earlier batch, with every programme\'s syllabus moved to it as it is.')">
   <input type="hidden" name="from" value="{{ batches.current }}">
 </form>
 {% endif %}
