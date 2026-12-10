@@ -197,7 +197,30 @@
 
   /* ---------- Curriculum: do you want to replicate? ---------- */
   if (R.page === "prog_curriculum") {
-    if (!(R.sources || []).length || session.get(NO) === "1") return;
+    // after "No thanks": a small way back to the question, this visit
+    const later = box => {
+      const show = btn("btn-ghost btn-sm rp-show", "⇄ Replicate the Curriculum from another programme");
+      show.addEventListener("click", () => { session.set(NO, ""); show.replaceWith(box); });
+      mount(show);
+    };
+    if (!(R.sources || []).length) {
+      // nothing to copy from yet: the question still comes, and says why
+      const g = guide("rp-ask", "Do you want to replicate the Curriculum from a previous programme? " +
+        "No other programme has its Curriculum filled yet — fill this one here" +
+        (R.test_url ? ", or choose the test programme in Department Information and replicate from it." : "."));
+      const acts = el("div", "rp-acts");
+      if (R.test_url) {
+        const t = el("a", "btn btn-gold", "Choose the test programme");
+        t.href = R.test_url;
+        acts.appendChild(t);
+      }
+      const ok = btn("btn-ghost", "Fill it here");
+      ok.addEventListener("click", () => { session.set(NO, "1"); g.box.remove(); later(g.box); });
+      acts.appendChild(ok);
+      g.body.appendChild(acts);
+      if (session.get(NO) === "1") later(g.box); else mount(g.box);
+      return;
+    }
     const g = guide("rp-ask", "Do you want to replicate the Curriculum from a previous programme? " +
       "Choose one — only the Curriculum is copied, and you check it after.");
     const row = el("div", "rp-row");
@@ -231,7 +254,7 @@
     const no = btn("btn-ghost", "No thanks");
     acts.appendChild(go); acts.appendChild(no);
     g.body.appendChild(acts);
-    no.addEventListener("click", () => { session.set(NO, "1"); g.box.remove(); });
+    no.addEventListener("click", () => { session.set(NO, "1"); g.box.remove(); later(g.box); });
     go.addEventListener("click", async () => {
       go.disabled = no.disabled = true;
       go.textContent = "Replicating…";
@@ -250,7 +273,7 @@
       go.disabled = no.disabled = false;
       go.textContent = "Replicate the Curriculum";
     });
-    mount(g.box);
+    if (session.get(NO) === "1") later(g.box); else mount(g.box);
     return;
   }
 

@@ -5973,3 +5973,14 @@ table.sheet .bta-sel.is-auto, table.sheet .co-pick.is-auto > .co-sum { border-st
 .test-prog-text strong { color: #12305f; }
 .test-prog-text span { font-size: .92rem; color: #45526b; }
 .test-prog-go { margin: 0; }
+
+/* The current Syllabus: the skill mapping is extracted (a button), not shown
+   in the course — no coloured phrases under the modules, no CO skill chips */
+.sheet-wrap.rv-mode .sk-view,
+.sheet-wrap.rv-mode .sk-co-chip { display: none !important; }
+.sheet-wrap.rv-mode .sh-co-desc.sk-co textarea { background: #fff !important; }
+.sheet-wrap.rv-mode .sk-gen { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sheet-wrap.rv-mode .sk-gen .sk-gen-msg { flex: 1 1 260px; }
+.rv-box.is-flash { animation: rv-flash 1.4s ease-out 1; }
+@keyframes rv-flash { 0% { box-shadow: 0 0 0 0 rgba(45, 99, 200, .55); } 100% { box-shadow: 0 0 0 14px rgba(45, 99, 200, 0); } }
+@media (prefers-reduced-motion: reduce) { .rv-box.is-flash { animation: none; } }

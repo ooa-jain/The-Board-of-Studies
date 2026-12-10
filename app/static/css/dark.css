@@ -6514,6 +6514,9 @@ html[data-theme="dark"] .test-prog-text strong {
 html[data-theme="dark"] .test-prog-text span {
   color: #aeb8cb;
 }
+html[data-theme="dark"] .sheet-wrap.rv-mode .sh-co-desc.sk-co textarea {
+  background: #121519 !important;
+}
 
 /* ---- erp.css ---- */
 html[data-theme="dark"] body.erp {

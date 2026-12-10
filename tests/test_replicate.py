@@ -227,3 +227,32 @@ def test_the_pages_carry_the_steps_the_voice_and_the_bands():
     for cls in (".rp-guide", ".rv-steps", ".rv-band", ".rv-table", ".rv-pct"):
         assert cls in css
     assert "prefers-reduced-motion" in css.split("/* Replicate from another programme, with the speaking mascot")[1]
+
+
+def test_the_ask_always_comes_and_the_syllabus_only_extracts_the_skill_mapping():
+    import pathlib
+    root = pathlib.Path(__file__).parent.parent
+    js = (root / "app/static/js/replicate.js").read_text()
+    stage = (root / "app/static/js/stage.js").read_text()
+    css = (root / "app/static/css/app.css").read_text()
+    # asked on any programme: with nothing to copy from yet, it says why; after
+    # "No thanks", a way back to the question
+    assert "No other programme has its Curriculum filled yet" in js and "Choose the test programme" in js
+    assert "⇄ Replicate the Curriculum from another programme" in js
+    # the Syllabus: the skill mapping extracted, not shown; then on to the revision
+    assert '"sheet-wrap" + (REV ? " rv-mode" : "")' in stage
+    assert "✓ Skill mapping extracted" in stage and "Go to the revision →" in stage
+    assert "if (REV) { toRevision(row, true); return; }" in stage
+    assert ".sheet-wrap.rv-mode .sk-view" in css
+
+
+def test_the_test_login_is_sent_to_choose_its_test_programme(app):
+    from app.dept import replicate_ctx
+    sub = {"programmes": {}}
+    with app.test_request_context():
+        r = replicate_ctx(sub, {"dept_code": "TEST", "programmes_master": []},
+                          {"programme_code": "BCACOM", "programme_name": "BCA"}, "prog_curriculum")
+        assert r["test_url"].endswith("/department/stage/dept_info")
+        r = replicate_ctx(sub, {"dept_code": "COM", "programmes_master": []},
+                          {"programme_code": "BCACOM", "programme_name": "BCA"}, "prog_curriculum")
+        assert "test_url" not in r

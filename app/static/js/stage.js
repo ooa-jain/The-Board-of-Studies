@@ -5292,6 +5292,7 @@
           paintSkillTop(row);
           (genPainters.get(row) || (() => {}))();
           document.dispatchEvent(new Event("skills:changed"));
+          if (REV) { toRevision(row, true); return; }
           skillFreshRun.add(row);
           skillReport(row);
         }, 450);
@@ -5637,6 +5638,30 @@
         const done = list.filter(m => String(m.title || "").trim() && modText(m).length >= 15).length;
         const ready = skillReady(row), mapped = skillMapped(row);
         gen.className = "sk-gen" + (mapped ? " is-mapped" : ready ? " is-ready" : "");
+        if (REV) {
+          // just the button: extracted, the course goes on to its revision
+          const msg = el("div", "sk-gen-msg");
+          msg.appendChild(el("strong", null, mapped ? "✓ Skill mapping extracted" : ready ? "Extract the skill mapping"
+            : `${done} of ${list.length} modules complete`));
+          msg.appendChild(el("span", null, mapped ? (revisable(row) ? "Now the revision of this course, below."
+            : "A new course — nothing to revise: on to the next course.")
+            : ready ? "Every module has a title and content." : "Give every module a title and content, and write the COs."));
+          gen.appendChild(msg);
+          if (!CTX.readonly && CTX.skills.ai && (ready || mapped)) {
+            const b = el("button", "btn " + (mapped ? "btn-ghost" : "btn-gold") + " sk-gen-btn",
+              mapped ? "Extract again" : "Extract skill mapping");
+            b.type = "button";
+            b.addEventListener("click", () => generateSkills(row, b, mapped));
+            gen.appendChild(b);
+          }
+          if (mapped && revisable(row)) {
+            const go = el("button", "btn btn-gold", "Go to the revision →");
+            go.type = "button";
+            go.addEventListener("click", () => toRevision(row));
+            gen.appendChild(go);
+          }
+          return;
+        }
         const msg = el("div", "sk-gen-msg");
         msg.appendChild(el("strong", null, mapped ? "Skill mapping done" : ready ? "Ready to extract the skill mapping"
           : `${done} of ${list.length} modules complete`));
@@ -5954,7 +5979,8 @@
     }
 
     function sheet(row, i) {
-      const wrap = el("section", "sheet-wrap");
+      // the current Syllabus: the skill mapping is extracted, not shown here
+      const wrap = el("section", "sheet-wrap" + (REV ? " rv-mode" : ""));
       wrap.dataset.row = i;
       if (row.course_code) wrap.id = "course-" + String(row.course_code).trim().toUpperCase();
       const cap = el("div", "sheet-cap");
@@ -6096,8 +6122,27 @@
        version, did it change more or less than 30%? More: the whole Course
        Revision table opens, every module filled in. Less: each module takes
        its % of change beside it and its previous version under it. */
+    // the skill mapping extracted: on to the course's revision (or, a new
+    // course, on to the next course)
+    const revBoxes = new WeakMap();
+    function toRevision(row, justDone) {
+      const box = revBoxes.get(row);
+      if (!box || !box.isConnected) return;
+      box.scrollIntoView({ behavior: "smooth", block: "center" });
+      box.classList.remove("is-flash"); void box.offsetWidth; box.classList.add("is-flash");
+      const name = row.course_title || row.course_code || "this course";
+      if (!revisable(row)) {
+        say((justDone ? "Skill mapping extracted. " : "") + `${name} is a new course — nothing to revise. On to the next course.`);
+        return;
+      }
+      say((justDone ? "Skill mapping extracted. " : "") +
+        `Now the revision of ${name}: has it changed more or less than 30 per cent?`);
+      const first = box.querySelector(".rv-band:not(.is-on)") || box.querySelector(".rv-band");
+      if (first && !row.rev_band) setTimeout(() => first.focus({ preventScroll: true }), 500);
+    }
     function revisionBox(row) {
       const box = el("div", "rv-box");
+      revBoxes.set(row, box);
       const paint = () => {
         box.textContent = "";
         const p = prevOf(row);

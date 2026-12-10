@@ -1098,6 +1098,9 @@ def replicate_ctx(sub, dept, programme, stage_key):
     if stage_key == "prog_curriculum":
         out["sources"] = PF.curriculum_sources(sub, dept, code)
         out["has"] = PF.curriculum_filled(PF._data(sub, code, "prog_curriculum"))
+        # the test login, with nothing to replicate from yet: where its test programme is chosen
+        if (dept or {}).get("dept_code") == TEST_CODE:
+            out["test_url"] = url_for("dept.stage", stage_key="dept_info")
     else:
         out.update(PF.syllabus_matches(sub, dept, code))
     return out
