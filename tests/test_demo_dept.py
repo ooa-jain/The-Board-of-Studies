@@ -36,6 +36,8 @@ def test_every_demo_stage_and_part_submits_as_filled(app, client):
         if STAGE_BY_KEY[key].get("parts"):
             for code, by_part in parts.items():
                 for part, data in by_part.items():
+                    if part == "prog_revision":     # built from the Syllabus, not submitted on its own
+                        continue
                     j = client.post(f"/department/api/{part}/{code}/submit", json=data).get_json()
                     errs = [i["message"] for i in j.get("issues", []) if i["level"] == "error"]
                     assert j["ok"], (code, part, errs[:5])
@@ -88,7 +90,7 @@ def test_only_the_step_that_completes_the_record_reviews_first(app, client):
     for key in ("dept_info", "pre_bos", "bos_documents"):
         assert client.post(f"/department/api/{key}/submit", json=sub["stages"][key]["data"]).get_json()["ok"]
     parts = [(code, part) for code in ("DEMOBBA", "DEMOBCOM", "DEMOBCA")
-             for part in ("prog_curriculum", "prog_syllabus", "prog_revision")]
+             for part in ("prog_curriculum", "prog_syllabus")]
     for code, part in parts[:-1]:
         data = sub["programmes"][code][part]["data"]
         assert client.post(f"/department/api/{part}/{code}/submit", json=data).get_json()["ok"]
@@ -117,7 +119,8 @@ def test_review_and_submit_all_stages_at_once(app, client):
     rec = client.get("/department/api/record").get_json()
     titles = [i["title"] for i in rec["items"]]
     assert titles[:3] == ["Department Information", "Pre-BoS", "BoS Documents"]
-    assert any("Course Revision" in t for t in titles)
+    # Course Revision is answered in each Syllabus: no step of its own in the record
+    assert not any("Course Revision" in t for t in titles)
     assert all(i["data"] for i in rec["items"]), "every stage is filled"
 
     j = client.post("/department/api/submit-all").get_json()

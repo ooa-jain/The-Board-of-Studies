@@ -52,7 +52,7 @@ def test_the_record_goes_with_the_finished_programmes_only(app, client):
         (v or {}).get("status") == "submitted" for v in fresh["programmes"][left].values())
 
     # the programme left out is still filled and submitted on its own
-    for part in ("prog_curriculum", "prog_syllabus", "prog_revision"):
+    for part in ("prog_curriculum", "prog_syllabus"):
         data = sub["programmes"][left][part]["data"]
         r = client.post(f"/department/api/{part}/{left}/submit", json=data).get_json()
         assert r["ok"], (part, [i["message"] for i in r.get("issues", []) if i["level"] == "error"][:5])
