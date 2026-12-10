@@ -534,10 +534,54 @@
     return walk(path, false, "jump", ms).then(() => face(false));
   }
 
-  // ---- her voice: the clip for each line (voice/voice.json), played only if it was made from the same words
-  let VOICE = {}, audio = null, endLine = null;
-  fetch("/static/workflow/voice/voice.json", { cache: "no-cache" }).then(r => (r.ok ? r.json() : {}))
-    .then(j => { VOICE = j || {}; }).catch(() => {});
+  // ---- her voice: the clip for each line (voice/voice.json), played only if it was made from the same words.
+  // One audio element, reused for every line: Safari and every browser on iPhone and iPad let a page
+  // play sound only on an element a tap has started, so it is started (silently) on the first tap or key,
+  // and each line after that plays on it. The clips are loaded ahead, so she speaks the moment a line starts.
+  const VOICE_DIR = "/static/workflow/voice/";
+  let VOICE = {}, endLine = null, lineNo = 0, current = null, unlocked = false;
+  const READY = {};                                  // line → a blob: URL of its clip, once loaded
+  const voiceEl = new Audio();
+  voiceEl.preload = "auto";
+  fetch(VOICE_DIR + "voice.json", { cache: "no-cache" }).then(r => (r.ok ? r.json() : {}))
+    .then(j => { VOICE = j || {}; preload(); }).catch(() => {});
+  // in the order of the show, two at a time
+  function preload() {
+    const order = ["hi", "s1", "s2", "s3", "s4", "cur1", "cur2", "cur3", "cur4", "back1", "back2", "back3", "back4",
+      "syl1", "syl2", "syl3", "skl1", "skl2", "skl3", "skl4", "skl5", "s8", "bye"];
+    const keys = order.filter(k => VOICE[k]).concat(Object.keys(VOICE).filter(k => !order.includes(k)));
+    const next = () => {
+      const key = keys.shift();
+      if (!key) return;
+      const clip = VOICE[key];
+      fetch(`${VOICE_DIR}${clip.file}?v=${clip.v}`).then(r => (r.ok ? r.blob() : null))
+        .then(b => { if (b && b.size > 500) READY[key] = URL.createObjectURL(b); }).catch(() => {}).then(next);
+    };
+    next(); next();
+  }
+  // a moment of silence (a WAV made here), played on the first tap or key so the element may speak later
+  const SILENCE = (() => {
+    const n = 800, buf = new ArrayBuffer(44 + n * 2), d = new DataView(buf);
+    const str = (o, s) => [...s].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0)));
+    str(0, "RIFF"); d.setUint32(4, 36 + n * 2, true); str(8, "WAVEfmt "); d.setUint32(16, 16, true);
+    d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 16000, true);
+    d.setUint16(32, 2, true); d.setUint16(34, 16, true); str(36, "data"); d.setUint32(40, n * 2, true);
+    return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+  })();
+  function unlock() {
+    if (unlocked || current) return;
+    voiceEl.src = SILENCE; voiceEl.muted = false;    // played with sound (it is all zeros): a muted play may not count
+    const p = voiceEl.play();
+    if (p) p.then(() => { unlocked = true; if (!current) voiceEl.pause(); }).catch(() => {});
+  }
+  document.addEventListener("pointerdown", unlock, true);
+  document.addEventListener("keydown", unlock, true);
+  // her pace: her own at 1× and Slow, a little quicker when the show runs at 1.6× (the show waits for her)
+  const voiceRate = () => (speed() > 1 ? 1.15 : 1);
+  // the element's events go to the line being said now (a late event from an earlier line is ignored)
+  ["playing", "ended", "error"].forEach(type => voiceEl.addEventListener(type, () => {
+    if (current && voiceEl.dataset.line === String(current.no)) current[type]();
+  }));
   let soundOn = true;
   try { soundOn = localStorage.getItem("bo-sound") !== "off"; } catch (e) { /* storage blocked: sound on */ }
   const soundBtn = document.getElementById("sound");
@@ -548,12 +592,12 @@
   soundBtn.addEventListener("click", () => {
     soundOn = !soundOn; soundLabel();
     try { localStorage.setItem("bo-sound", soundOn ? "on" : "off"); } catch (e) { /* not kept */ }
-    if (audio) audio.muted = !soundOn;      // the line goes on, silent, so the timing stays
+    if (current) voiceEl.muted = !soundOn;      // the line goes on, silent, so the timing stays
   });
   soundLabel();
   // stop the line being said, at once
   function hush() {
-    if (audio) { const a = audio; audio = null; a.pause(); }
+    if (current) { current.stop(); current = null; voiceEl.pause(); }
     if (endLine) { const e = endLine; endLine = null; e(); }
     Bo.quiet(bo);
   }
@@ -570,15 +614,39 @@
       const byTime = () => { const ms = readTime(line.say) / speed(); Bo.talk(bo, ms - 300); setTimeout(end, ms); };
       const clip = VOICE[key];
       if (!soundOn || !clip || clip.say !== line.say) { byTime(); return; }
-      const a = new Audio(`/static/workflow/voice/${clip.file}?v=${clip.v}`);
-      audio = a; a.playbackRate = speed();
-      a.addEventListener("playing", () => { if (audio === a) Bo.talk(bo); });
-      a.addEventListener("ended", () => { if (audio === a) audio = null; Bo.quiet(bo); setTimeout(end, 220); });
-      a.addEventListener("error", () => { if (audio === a) { audio = null; byTime(); } });
-      a.play().catch(() => { if (audio === a) { audio = null; byTime(); } });
+      const no = ++lineNo, rate = voiceRate(), fromServer = `${VOICE_DIR}${clip.file}?v=${clip.v}`;
+      let started = false, mouth = null, guard = null;
+      // as the clip itself could not be played (refused, failed, or not started within 3 s): the bubble alone
+      const fallBack = () => { if (current && current.no === no) { current.stop(); current = null; voiceEl.pause(); byTime(); } };
+      const start = src => {
+        voiceEl.src = src;
+        voiceEl.defaultPlaybackRate = rate; voiceEl.playbackRate = rate;   // a new src resets the rate
+        voiceEl.muted = !soundOn;
+        clearTimeout(guard); guard = setTimeout(fallBack, 3000);
+        const p = voiceEl.play();
+        // refused by the browser: the bubble alone (a clip that fails to load is the error event's, and 3 s is the guard)
+        if (p) p.then(() => { unlocked = true; }).catch(e => { if (e && e.name === "NotAllowedError") fallBack(); });
+      };
+      current = {
+        no,
+        playing() {
+          if (started) return;
+          started = true; clearTimeout(guard);
+          // her mouth moves once the quarter-second of quiet before her words has passed
+          mouth = setTimeout(() => Bo.talk(bo), (clip.lead || 0) / rate);
+        },
+        ended() { this.stop(); current = null; Bo.quiet(bo); setTimeout(end, 80); },
+        // the clip loaded ahead would not play: once more, from the server; then the bubble alone
+        error() { if (!started && voiceEl.src.startsWith("blob:")) start(fromServer); else fallBack(); },
+        stop() { clearTimeout(guard); clearTimeout(mouth); },
+      };
+      voiceEl.dataset.line = String(no);
+      start(READY[key] || fromServer);
     });
   }
-  document.getElementById("speed").addEventListener("change", () => { if (audio) audio.playbackRate = speed(); });
+  document.getElementById("speed").addEventListener("change", () => {
+    if (current) voiceEl.playbackRate = voiceRate();
+  });
 
   // a run of beats: each awaited beat stops the run if the step was changed meanwhile
   const STOP = { stop: true };
@@ -966,7 +1034,7 @@
     if (!animate || to !== step + 1 || still) {
       step = to; paint(); putHero(next); face(false);
       if (next.kind === "station") return arrive(next, id);
-      if (animate === undefined) { mood(true); talk(LINES.back1 ? LINES.back1.say : "", true); }
+      mood(true); speak("back1", true);    // the returned step, reached with Back or a click: she says it
       return;
     }
     if (next.kind === "back") { step = to; paint(); return backLoop(id); }

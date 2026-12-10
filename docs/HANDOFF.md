@@ -194,6 +194,11 @@ also `app/static/img/bo.svg` — `tests/test_bo.py` keeps the two the same): `Bo
   `python3 tools/help_media.py --workflow-voice` (only the changed lines are made again).
   The page has three scenes (Curriculum: replicate or fill it yourself; Syllabus: replicate all;
   Skill mapping & revision) and a 🔊 Sound button (M), remembered in the browser.
+  Her clips are levelled to −16 LUFS with a quarter-second of quiet before the words (speakers and
+  Bluetooth headsets wake late), and played on ONE audio element, started on the first tap or key
+  (Safari and iPhone/iPad play sound only on an element a tap has started) and fed clips loaded
+  ahead as blobs; a line that cannot start within 3 s goes on as a bubble. Don't go back to a
+  `new Audio()` per line: on Safari and iPhone most lines would be silent.
 Inside the portal Bo is silent (the replicate guide, the big screens, the Pre-BoS upload):
 no voice there, by request — `test_the_pages_carry_the_steps_and_the_bands_with_no_voice`.
 

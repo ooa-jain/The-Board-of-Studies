@@ -50,6 +50,8 @@ VIEW = {"width": 1280, "height": 720}
 PORT = int(os.environ.get("HELP_PORT") or 5399)
 B = f"http://127.0.0.1:{PORT}"
 VOICE = "en-US-AnaNeural"             # Bo's voice: a bright, playful cartoon voice (a stock edge-tts voice)
+WF_RATE = "+0%"                       # her pace on the workflow page
+WF_LEAD_MS = 250                      # silence before her first word in each workflow clip
 WF = ROOT / "app" / "static" / "workflow"   # the workflow page: Bo's lines (lines.js) and her clips (voice/)
 
 # ---------------------------------------------------------------------------
@@ -436,21 +438,24 @@ def make_workflow_voice():
     except (OSError, ValueError):
         old = {}
     lines, index = workflow_lines(), {}
+    # the edge-tts silence cut, then: the level of speech on the web (-16 LUFS), and a quarter of a
+    # second before her first word, so speakers and Bluetooth headsets are awake for it
+    trim = "silenceremove=start_periods=1:start_threshold=-50dB"
+    chain = (f"{trim},areverse,{trim},areverse,loudnorm=I=-16:TP=-1.5:LRA=11,"
+             f"aresample=24000,adelay={WF_LEAD_MS}:all=1,apad=pad_dur=0.15")
     for key, line in lines.items():
         speech = bo_speech(line)
-        v = hashlib.sha1(f"{VOICE}|trim|{speech}".encode()).hexdigest()[:10]
+        v = hashlib.sha1(f"{VOICE}|{WF_RATE}|{chain}|64k|{speech}".encode()).hexdigest()[:10]
         clip = out / f"{key}.mp3"
         if old.get(key, {}).get("v") != v or not clip.exists() or clip.stat().st_size < 1000:
             raw = out / f"{key}.raw.mp3"
-            asyncio.run(edge_tts.Communicate(speech, VOICE, rate="+4%", proxy=proxy).save(str(raw)))
-            # the silence before and after cut, so her mouth stops when the words do
-            trim = "silenceremove=start_periods=1:start_threshold=-50dB"
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-af",
-                            f"{trim},areverse,{trim},areverse,apad=pad_dur=0.1", "-ac", "1", "-ar", "24000",
-                            "-b:a", "48k", str(clip)], check=True)
+            asyncio.run(edge_tts.Communicate(speech, VOICE, rate=WF_RATE, proxy=proxy).save(str(raw)))
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-af", chain,
+                            "-ac", "1", "-ar", "24000", "-b:a", "64k", str(clip)], check=True)
             raw.unlink()
             print("  bo:", speech[:60])
-        index[key] = {"file": clip.name, "v": v, "say": line["say"], "ms": int(_duration(clip) * 1000)}
+        index[key] = {"file": clip.name, "v": v, "say": line["say"], "ms": int(_duration(clip) * 1000),
+                      "lead": WF_LEAD_MS}
     for clip in out.glob("*.mp3"):
         if clip.stem not in lines:
             clip.unlink()

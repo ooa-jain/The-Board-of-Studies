@@ -4,10 +4,15 @@ Her drawing is in bo.js (and the same in bo.svg); she guides without a voice
 inside the portal, and with her voice (edge-tts, en-US-AnaNeural) on the
 workflow page and in the Help walkthrough video."""
 
+import inspect
 import json
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "app" / "static"
@@ -39,7 +44,8 @@ def test_bo_guides_inside_the_portal():
 def test_the_workflow_page_has_bo_her_voice_and_the_scenes(client):
     page = client.get("/workflow").get_data(as_text=True)
     assert '<script src="/static/js/bo.js"></script>' in page and '<script src="/static/workflow/lines.js"></script>' in page
-    assert "/static/workflow/voice/voice.json" in page and 'id="sound"' in page
+    assert 'const VOICE_DIR = "/static/workflow/voice/"' in page and 'VOICE_DIR + "voice.json"' in page
+    assert 'id="sound"' in page
     # the scenes: the Curriculum two ways, the Syllabus, the skill mapping and the revision
     for words in ("Replicate the Curriculum?", "Replicate from another programme", "Fill it myself",
                   "Same course in other programmes", "Replicate all 39", "Extract skill mapping",
@@ -63,6 +69,37 @@ def test_every_line_bo_says_on_the_workflow_page_has_its_clip():
         assert clip["say"] == lines[key]["say"], key          # made from the words on the page
         f = STATIC / "workflow" / "voice" / clip["file"]
         assert f.exists() and f.stat().st_size > 1000 and clip["ms"] > 500
+        assert clip["lead"] == 250, key                       # a quarter-second before her first word
+
+
+def test_her_voice_plays_on_one_element_a_tap_started_and_loaded_ahead():
+    """Safari and iPhone/iPad play sound only on an element a tap has started: one element, reused,
+    started on the first tap or key; the clips loaded ahead; a line that cannot start goes on as a bubble."""
+    page = (STATIC / "workflow" / "index.html").read_text()
+    assert page.count("new Audio(") == 1 and "const voiceEl = new Audio();" in page
+    for part in ('addEventListener("pointerdown", unlock, true)', 'addEventListener("keydown", unlock, true)',
+                 "URL.createObjectURL(b)", "setTimeout(fallBack, 3000)", "voiceEl.defaultPlaybackRate = rate",
+                 'speak("back1", true)'):
+        assert part in page, part
+    assert "a.playbackRate = speed()" not in page               # her voice is not sped up with the show
+    sys.path.insert(0, str(ROOT / "tools"))
+    import help_media
+    src = inspect.getsource(help_media.make_workflow_voice)
+    assert "loudnorm=I=-16" in src and "adelay={WF_LEAD_MS}" in src and '"64k"' in src
+    assert help_media.WF_LEAD_MS == 250
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
+def test_her_clips_are_loud_enough_and_start_with_a_moment_of_quiet():
+    clip = STATIC / "workflow" / "voice" / "hi.mp3"
+    out = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(clip), "-af", "ebur128", "-f", "null", "-"],
+                         capture_output=True, text=True).stderr
+    loud = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", out)[-1])
+    assert -17.5 <= loud <= -14.5, loud
+    out = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(clip), "-af", "silencedetect=n=-45dB:d=0.1",
+                          "-f", "null", "-"], capture_output=True, text=True).stderr
+    assert float(re.findall(r"silence_start: (-?[\d.]+)", out)[0]) <= 0.01
+    assert float(re.findall(r"silence_end: ([\d.]+)", out)[0]) >= 0.2
 
 
 def test_the_help_video_is_in_bos_voice_and_she_says_hi_first():
