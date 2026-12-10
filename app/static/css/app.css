@@ -5984,3 +5984,20 @@ table.sheet .bta-sel.is-auto, table.sheet .co-pick.is-auto > .co-sum { border-st
 .rv-box.is-flash { animation: rv-flash 1.4s ease-out 1; }
 @keyframes rv-flash { 0% { box-shadow: 0 0 0 0 rgba(45, 99, 200, .55); } 100% { box-shadow: 0 0 0 14px rgba(45, 99, 200, 0); } }
 @media (prefers-reduced-motion: reduce) { .rv-box.is-flash { animation: none; } }
+
+/* The Curriculum copied box by box (replicate.js): the mascot walks down the
+   form, each box filling as it passes, a bar with the count and Finish now */
+.rp-walker { position: fixed; left: 0; top: 0; z-index: 1200; width: 64px; height: 64px; object-fit: contain;
+  pointer-events: none; transition: transform .18s ease-out; filter: drop-shadow(0 6px 10px rgba(18, 48, 95, .25));
+  animation: rp-bob .5s ease-in-out infinite alternate; }
+@keyframes rp-bob { from { margin-top: 0; } to { margin-top: -6px; } }
+.rp-walkbar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 1201;
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; background: #12305f;
+  color: #fff; box-shadow: 0 10px 30px rgba(18, 48, 95, .35); max-width: calc(100vw - 32px); flex-wrap: wrap; }
+.rp-walkbar .btn { background: #fff; color: #12305f; }
+.rp-walk-say { font-weight: 600; }
+.rp-walk-count { font-variant-numeric: tabular-nums; opacity: .85; }
+.rp-blank { color: transparent !important; }
+.rp-filled { animation: rp-fill .9s ease-out 1; }
+@keyframes rp-fill { 0% { background: #fde968; box-shadow: 0 0 0 3px #fde968; } 100% { background: inherit; box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { .rp-walker, .rp-filled { animation: none; } .rp-walker { transition: none; } }

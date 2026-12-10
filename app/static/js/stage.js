@@ -7862,6 +7862,17 @@
     // …and, once a part is copied into this page's record, nothing on this
     // page is sent on the way out, so the copy is not written over
     window.__stageHold = () => { clearTimeout(saveTimer); dirty = false; dropCopy(); };
+    // replicate.js: what the portal now holds for this page (a copy just
+    // made), shown in place — saved already, so nothing is sent again
+    window.__stageLoad = d => {
+      clearTimeout(saveTimer);
+      Object.keys(state).forEach(k => delete state[k]);
+      Object.assign(state, d || {});
+      render();
+      refresh();
+      dirty = false;
+      dropCopy();
+    };
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden" && dirty) save(true);
     });

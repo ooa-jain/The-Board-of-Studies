@@ -6517,6 +6517,18 @@ html[data-theme="dark"] .test-prog-text span {
 html[data-theme="dark"] .sheet-wrap.rv-mode .sh-co-desc.sk-co textarea {
   background: #121519 !important;
 }
+html[data-theme="dark"] .rp-walkbar {
+  background: #225bb4;
+  color: #ffffff;
+  box-shadow: 0 10px 30px rgba(18, 48, 95, 0.35);
+}
+html[data-theme="dark"] .rp-walkbar .btn {
+  background: #121519;
+  color: #a9c4ef;
+}
+html[data-theme="dark"] .rp-blank {
+  color: transparent !important;
+}
 
 /* ---- erp.css ---- */
 html[data-theme="dark"] body.erp {

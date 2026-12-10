@@ -160,16 +160,13 @@
   };
 
   /* ---------- after a copy: "Yay! You saved …" ---------- */
-  const q = new URLSearchParams(location.search);
-  if (q.has("replicated")) {
-    const from = q.get("replicated"), saved = q.get("saved");
-    q.delete("replicated"); q.delete("saved");
-    history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
+  function yay(from, saved) {
     const onCur = R.page === "prog_curriculum";
     const g = guide("rp-yay",
       `Yay! You saved ${duration(saved)} by replicating from ${from}. ` + (onCur
-        ? "Please check the Curriculum — does it suit this programme? Change what is different, then go to the Syllabus."
-        : "Now check each course, one by one: its content, its skill mapping, then its revision."));
+        ? "Now check the Curriculum: is any course missing, or one that should be added for this programme? " +
+          "Add only those — then go to the Syllabus."
+        : "Now each course, one by one: click Extract skill mapping, then answer its revision."));
     if (onCur) {
       const go = el("a", "btn btn-gold btn-sm", "Go to the Syllabus →");
       go.href = R.syllabus_url;
@@ -189,9 +186,83 @@
     mount(g.box);
     confetti(g.box);
     setTimeout(() => g.say(g.words.textContent), 400);
+    return g;
+  }
+  const q = new URLSearchParams(location.search);
+  if (q.has("replicated")) {
+    const from = q.get("replicated"), saved = q.get("saved");
+    q.delete("replicated"); q.delete("saved");
+    history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
+    yay(from, saved);
     return;
   }
   if (R.locked) return;
+
+  /* ---------- the walk: the copy filled in box by box ----------
+     The page takes what the portal now holds (its own data block, read from
+     the page as it would open), then the mascot goes down the form box by box,
+     each box filling as it passes — about 20 seconds, or "Finish now". */
+  function pageData() {
+    return fetch(location.pathname, { credentials: "same-origin" }).then(r => r.text()).then(html => {
+      const m = html.match(/<script id="stage-data" type="application\/json">([\s\S]*?)<\/script>/);
+      return m ? JSON.parse(m[1]) : null;
+    });
+  }
+  function walk(from) {
+    return new Promise(done => {
+      const root = document.getElementById("sections") || document.getElementById("stage-form");
+      const boxes = root ? [...root.querySelectorAll("input, textarea, select")].filter(b =>
+        b.type !== "hidden" && b.type !== "checkbox" && b.type !== "radio" && b.type !== "file" &&
+        b.offsetParent !== null && String(b.value || "").trim()) : [];
+      if (!boxes.length || reduce) { done(); return; }
+      const values = boxes.map(b => b.value);
+      boxes.forEach(b => { b.value = ""; b.classList.add("rp-blank"); });
+      const walker = el("img", "rp-walker");
+      walker.src = MASCOT; walker.alt = "";
+      document.body.appendChild(walker);
+      const bar = el("div", "rp-walkbar");
+      bar.setAttribute("role", "status");
+      const said = el("span", "rp-walk-say", `Filling the Curriculum from ${from}, box by box…`);
+      const count = el("span", "rp-walk-count", `0 of ${boxes.length}`);
+      const skip = btn("btn-ghost btn-sm", "Finish now");
+      bar.appendChild(said); bar.appendChild(count); bar.appendChild(skip);
+      document.body.appendChild(bar);
+      const total = Math.min(22000, Math.max(6000, boxes.length * 45));
+      const t0 = performance.now();
+      let at = 0, stop = false;
+      skip.addEventListener("click", () => { stop = true; });
+      const fill = k => {
+        const b = boxes[k];
+        b.value = values[k];
+        b.classList.remove("rp-blank");
+        b.classList.add("rp-filled");
+        setTimeout(() => b.classList.remove("rp-filled"), 900);
+      };
+      const finish = () => {
+        for (; at < boxes.length; at++) fill(at);
+        boxes.forEach(b => b.classList.remove("rp-blank"));
+        walker.remove(); bar.remove();
+        done();
+      };
+      const step = now => {
+        if (stop) { finish(); return; }
+        const want = Math.min(boxes.length, Math.ceil(boxes.length * (now - t0) / total));
+        for (; at < want; at++) fill(at);
+        const cur = boxes[Math.max(0, at - 1)];
+        if (cur) {
+          const r = cur.getBoundingClientRect();
+          if (r.top < 90 || r.bottom > innerHeight - 90) cur.scrollIntoView({ block: "center" });
+          const r2 = cur.getBoundingClientRect();
+          walker.style.transform = `translate(${Math.max(4, Math.min(innerWidth - 70, r2.left - 58))}px, ${Math.max(4, r2.top - 20)}px)`;
+        }
+        count.textContent = `${at} of ${boxes.length}`;
+        if (at >= boxes.length) { setTimeout(finish, 350); return; }
+        requestAnimationFrame(step);
+      };
+      say(`Filling the Curriculum from ${from}, box by box.`);
+      requestAnimationFrame(step);
+    });
+  }
 
   const NO = "rp-no:" + R.programme + ":" + R.page;
 
@@ -266,7 +337,19 @@
       g.img.classList.remove("is-working");
       if (r.ok && (r.result === "copied" || r.result === "merged")) {
         if (window.__stageHold) window.__stageHold();
-        location.href = location.pathname + `?replicated=${encodeURIComponent(sel.value)}&saved=${r.seconds || 0}`;
+        const from = sel.value;
+        let d = null;
+        try { d = window.__stageLoad ? await pageData() : null; } catch (e) { d = null; }
+        if (!d) {
+          location.href = location.pathname + `?replicated=${encodeURIComponent(from)}&saved=${r.seconds || 0}`;
+          return;
+        }
+        g.box.remove();
+        window.__stageLoad(d);
+        window.scrollTo({ top: 0 });
+        await walk(from);
+        window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+        yay(from, r.seconds || 0);
         return;
       }
       g.say(r.detail || r.error || "Nothing was copied.");

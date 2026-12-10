@@ -256,3 +256,19 @@ def test_the_test_login_is_sent_to_choose_its_test_programme(app):
         r = replicate_ctx(sub, {"dept_code": "COM", "programmes_master": []},
                           {"programme_code": "BCACOM", "programme_name": "BCA"}, "prog_curriculum")
         assert "test_url" not in r
+
+
+def test_the_curriculum_copy_walks_box_by_box_in_place():
+    import pathlib
+    root = pathlib.Path(__file__).parent.parent
+    js = (root / "app/static/js/replicate.js").read_text()
+    stage = (root / "app/static/js/stage.js").read_text()
+    css = (root / "app/static/css/app.css").read_text()
+    # the copy shown in place (no reload, so the mascot can still speak), box by box
+    assert "window.__stageLoad = d =>" in stage
+    assert "function walk(from)" in js and "box by box" in js and "Finish now" in js
+    assert 'id="stage-data"' in js           # what the page would open with, read from the page
+    # then: saved time, and check for courses missing or to add
+    assert "is any course missing, or one that should be added for this programme?" in js
+    for cls in (".rp-walker", ".rp-walkbar", ".rp-blank", ".rp-filled"):
+        assert cls in css
