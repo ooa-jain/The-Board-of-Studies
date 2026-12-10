@@ -5642,7 +5642,8 @@
           const msg = el("div", "sk-gen-msg");
           msg.appendChild(el("strong", null, mapped ? "✓ Skill mapping extracted" : ready ? "Extract the skill mapping"
             : `${done} of ${list.length} modules complete`));
-          msg.appendChild(el("span", null, mapped ? (revisable(row) ? "Now click Go to the course revision, below."
+          msg.appendChild(el("span", null, mapped ? (revisable(row) ? (row.rev_band ? "The course revision is answered, below."
+              : "Now the course revision: less or greater than 30% changed?")
             : "A new course — nothing to revise: on to the next course.")
             : ready ? "Every module has a title and content." : "Give every module a title and content, and write the COs."));
           gen.appendChild(msg);
@@ -5652,6 +5653,13 @@
             b.type = "button";
             b.addEventListener("click", () => generateSkills(row, b, mapped));
             gen.appendChild(b);
+          }
+          // the skill mapping done: the course revision, from right here
+          if (!CTX.readonly && mapped && revisable(row)) {
+            const go = el("button", "btn btn-gold rv-go-here", row.rev_band ? "Change the course revision" : "Go to the course revision →");
+            go.type = "button";
+            go.addEventListener("click", () => askBand(row));
+            gen.appendChild(go);
           }
           return;
         }
@@ -6120,13 +6128,44 @@
     const revBoxes = new WeakMap();
     const mappedOk = r => !CTX.skills || skillMapped(r);
     // the skill mapping just extracted: down to the (now open) revision button
+    // the skill mapping just extracted: it asks for the course revision
+    // straight away — "Go to the course revision" opens the 30% question
     function toRevision(row) {
       const box = revBoxes.get(row);
-      if (!box || !box.isConnected) return;
-      box.scrollIntoView({ behavior: "smooth", block: "center" });
-      box.classList.remove("is-flash"); void box.offsetWidth; box.classList.add("is-flash");
-      const go = box.querySelector(".rv-go:not([disabled])");
-      if (go) setTimeout(() => go.focus({ preventScroll: true }), 500);
+      if (box && box.isConnected) {
+        box.scrollIntoView({ behavior: "smooth", block: "center" });
+        box.classList.remove("is-flash"); void box.offsetWidth; box.classList.add("is-flash");
+      }
+      if (CTX.readonly || !revisable(row) || row.rev_band) return;
+      const shade = el("div", "pf-shade rv-shade");
+      const win = el("div", "pf-win rv-ask-win rv-next-win");
+      win.setAttribute("role", "dialog");
+      win.setAttribute("aria-modal", "true");
+      win.setAttribute("aria-label", "Skill mapping done");
+      win.appendChild(el("div", "rv-done-tick", "✓"));
+      win.appendChild(el("p", "rv-ask-kicker", `${row.course_code || ""} ${row.course_title || ""}`.trim()));
+      win.appendChild(el("h3", "rv-ask-q", "Skill mapping is done."));
+      win.appendChild(el("p", "rv-ask-prev", "Now the course revision of this course: has it changed less than 30% or greater than 30%?"));
+      const acts = el("div", "rv-acts rv-acts-c");
+      const go = el("button", "btn btn-gold btn-lg rv-go-now", "Go to the course revision →");
+      go.type = "button";
+      const later = el("button", "btn btn-ghost btn-lg", "Later");
+      later.type = "button";
+      acts.appendChild(go); acts.appendChild(later);
+      win.appendChild(acts);
+      shade.appendChild(win);
+      document.body.appendChild(shade);
+      requestAnimationFrame(() => shade.classList.add("is-in"));
+      setTimeout(() => go.focus(), 120);
+      const shut = () => {
+        shade.classList.remove("is-in");
+        setTimeout(() => shade.remove(), 250);
+        document.removeEventListener("keydown", esc);
+      };
+      const esc = e => { if (e.key === "Escape") shut(); };
+      document.addEventListener("keydown", esc);
+      go.addEventListener("click", () => { shut(); askBand(row); });
+      later.addEventListener("click", shut);
     }
     // less or greater than 30%? — then the revision opens the matching way
     function setBand(row, v) {

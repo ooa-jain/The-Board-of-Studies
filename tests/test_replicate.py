@@ -277,6 +277,10 @@ def test_the_ask_always_comes_and_the_syllabus_only_extracts_the_skill_mapping()
     assert "Less than 30%" in stage and "Greater than 30%" in stage
     assert 'if (v === "major") { openRevision(row); return; }' in stage
     assert "if (REV) { toRevision(row); return; }" in stage
+    # the skill mapping done: it asks for the course revision straight away,
+    # and the button sits beside the skill mapping too
+    assert "Skill mapping is done." in stage and 'go.addEventListener("click", () => { shut(); askBand(row); });' in stage
+    assert '"btn btn-gold rv-go-here"' in stage
     assert ".sheet-wrap.rv-mode .sk-view" in css
 
 

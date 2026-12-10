@@ -6442,6 +6442,10 @@ html[data-theme="dark"] .rv-ask-q {
 html[data-theme="dark"] .rv-ask-prev {
   color: #a1abbe;
 }
+html[data-theme="dark"] .rv-done-tick {
+  background: #22c08a;
+  color: #ffffff;
+}
 html[data-theme="dark"] .rv-ask-picks .rv-band[data-band="major"] strong {
   color: #f4ae71;
 }
