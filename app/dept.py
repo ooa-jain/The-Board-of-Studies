@@ -481,6 +481,9 @@ def progress_page():
 
 def _dashboard_ctx():
     dept = _dept()
+    # the test login: its demo programme, every part filled, to fill the others from
+    from . import demo_dept
+    demo_dept.ensure_test_demo(dept, _year())
     sub = get_or_create_submission(dept["dept_code"], _year())
     open_comments = list(get_db().comments.find({"dept_code": dept["dept_code"], "academic_year": _year(),
                                                  "status": "open"}).sort("at", -1))

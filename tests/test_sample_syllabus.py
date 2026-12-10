@@ -16,7 +16,8 @@ def test_fill_sample_syllabus_for_the_test_login(app, client):
         db = get_db()
         sub = db.submissions.find_one({"dept_code": "TEST"})
         assert db.audit.find_one({"action": "test.sample"})
-    (code, parts), = [(c, p) for c, p in sub["programmes"].items() if "prog_syllabus" in p]
+    # the demo programme is filled already; the sample goes to the first other one
+    (code, parts), = [(c, p) for c, p in sub["programmes"].items() if "prog_syllabus" in p and c != "TDEMOBCA"]
     courses = parts["prog_syllabus"]["data"]["courses"]
     assert courses
     for c in courses:

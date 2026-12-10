@@ -39,3 +39,32 @@ def test_the_demo_programme_has_every_part(app, client):
     other = codes[1]
     with app.app_context():
         assert PF.sources(sub, dept, other)[0]["code"] == "TDEMOBCA"
+
+
+def test_the_test_login_has_the_demo_programme_from_the_start(app, client):
+    from app.db import get_db
+    from app.workflow import programmes_of
+    login(client, app.config["ADMIN_USERNAME"], app.config["ADMIN_PASSWORD"])
+    r = client.post("/admin/test-login", follow_redirects=True)
+    assert "TDEMOBCA" in r.get_data(as_text=True)
+    with app.app_context():
+        db = get_db()
+        sub = db.submissions.find_one({"dept_code": "TEST"})
+        dept = db.departments.find_one({"dept_code": "TEST"})
+        assert programmes_of(sub, dept)[0]["programme_code"] == "TDEMOBCA"
+        assert sub["programmes"]["TDEMOBCA"]["prog_syllabus"]["data"]["courses"]
+        assert sub.get("test_demo_added")
+        # removed by hand, it is not added back that year
+        from app.demo_dept import ensure_test_demo
+        assert ensure_test_demo(dept, sub["academic_year"]) is None
+        # a real department never gets it
+        assert ensure_test_demo({"dept_code": "COM"}, sub["academic_year"]) is None
+
+
+def test_a_programme_begun_is_offered_help_start_over_or_carry_on():
+    import pathlib
+    js = (pathlib.Path(__file__).parent.parent / "app/static/js/programme-fill.js").read_text()
+    assert "You have started filling" in js and "Help me fill it" in js
+    assert "Start over — replace everything with the copy" in js
+    assert "Carry on from where I left — keep what I filled or edited" in js
+    assert '["Start over", "btn-ghost"' in js and 'mode: "replace"' in js

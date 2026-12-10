@@ -73,7 +73,7 @@
   function open(opts) {
     opts = opts || {};
     let source = opts.source || (F.job && F.job.source) || (F.sources[0] || {}).code;
-    let mode = (F.job && F.job.mode) || "keep";
+    let mode = opts.mode || (F.job && F.job.mode) || "keep";
     let steps = [];
     let done = new Set(opts.resume && F.job ? F.job.done || [] : []);
 
@@ -126,7 +126,8 @@
     modes.hidden = true;
     const modeQ = el("p", "pf-mode-q", "");
     modes.appendChild(modeQ);
-    [["keep", "Keep what is there — fill only what is empty"], ["replace", "Replace what is there with the copy"]].forEach(([v, text]) => {
+    [["keep", "Carry on from where I left — keep what I filled or edited, fill only what is empty"],
+      ["replace", "Start over — replace everything with the copy"]].forEach(([v, text]) => {
       const lab = el("label", "pf-mode");
       const r = el("input");
       r.type = "radio"; r.name = "pf-mode"; r.value = v;
@@ -187,7 +188,7 @@
         const clash = steps.filter(s => s.target_has && s.source_has && !s.locked && !done.has(s.key));
         modes.hidden = !clash.length;
         if (clash.length) {
-          modeQ.textContent = `${F.programme} already has ${[...new Set(clash.map(s => short(s.label)))].join(", ")}. Do you want to replace it?`;
+          modeQ.textContent = `${F.programme} already has ${[...new Set(clash.map(s => short(s.label)))].join(", ")} filled. Start over, or carry on from where you left?`;
           const r = modes.querySelector(`input[value="${mode}"]`);
           if (r) r.checked = true;
         }
@@ -429,12 +430,24 @@
   }
   const best = F.sources[0];
   const j = F.job;
+  // a programme already begun is asked once each time the portal is opened
+  const ASKED = "pf-asked:" + F.programme;
+  const asked = {
+    get() { try { return sessionStorage.getItem(ASKED) === "1"; } catch (e) { return false; } },
+    set() { try { sessionStorage.setItem(ASKED, "1"); } catch (e) { /* fine */ } }
+  };
   setTimeout(() => {
     if (CTX.readonly) return;
     if (j && (j.done || []).length) {
-      ask(`We were filling ${F.programme} from ${j.source} and stopped after ${(j.done || []).length} step${(j.done || []).length === 1 ? "" : "s"}. Shall I carry on?`, [
+      ask(`We were filling ${F.programme} from ${j.source} and stopped after ${(j.done || []).length} step${(j.done || []).length === 1 ? "" : "s"}. Carry on from where we stopped, or start over?`, [
         ["Continue", "btn-gold", () => open({ resume: true, source: j.source })],
+        ["Start over", "btn-ghost", () => open({ source: j.source, mode: "replace" })],
         ["Not now", "btn-ghost", () => {}],
+      ]);
+    } else if (best && F.begun && !asked.get()) {
+      ask(`You have started filling ${F.programme}. Shall I help? I can copy from a programme you filled before — ${best.code} (${shortName(best.name)}) or any other you choose. You decide: start over, or carry on from where you left and keep what you edited.`, [
+        ["Help me fill it", "btn-gold", () => { asked.set(); open({ source: best.code }); }],
+        ["Not now", "btn-ghost", () => asked.set()],
       ]);
     } else if (best && !F.begun && store.get(DISMISS) !== "1") {
       ask(`Hi! ${best.code} (${shortName(best.name)}) is already filled. Shall I fill ${F.programme} from it — Curriculum, every batch's Syllabus, Course Revision and the skill mapping — in one click?`, [

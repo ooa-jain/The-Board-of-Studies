@@ -926,7 +926,8 @@ def test_sample_syllabus():
     if not progs:
         flash("The test login has no programmes to fill.", "error")
         return redirect(url_for("admin.departments"))
-    prog = progs[0]
+    # the first programme that is not the demo one (that one is filled already)
+    prog = next((p for p in progs if p["programme_code"] != demo_dept.TEST_DEMO["programme_code"]), progs[0])
     code = prog["programme_code"]
     cur = ((sub.get("programmes") or {}).get(code) or {}).get("prog_curriculum", {}).get("data")
     syl, new_cur = demo_dept.sample_syllabus(prog, cur, year)
@@ -959,6 +960,9 @@ def test_demo_programme():
         flash("Create the test login first.", "error")
         return redirect(url_for("admin.departments"))
     prog, n = demo_dept.fill_test_demo(TEST_CODE, _year())
+    from .workflow import get_or_create_submission
+    get_db().submissions.update_one({"_id": get_or_create_submission(TEST_CODE, _year())["_id"]},
+                                    {"$set": {"test_demo_added": True}})
     audit(_actor(), "test.demo_programme", TEST_CODE, detail={"programme": prog["programme_code"], "parts": n})
     flash(f"Demo programme {prog['programme_code']} added to the test login with all {n} parts filled. "
           "Sign in as the test login, open another programme, and use “Fill from another programme”.", "success")
@@ -991,9 +995,12 @@ def test_login_create():
         prepare_test_department(db)
         dept = db.departments.find_one({"dept_code": TEST_CODE})
     username, password = issue_department_login(db, dept, actor=_actor())
+    from . import demo_dept
+    demo_dept.ensure_test_demo(dept, _year())
     audit(_actor(), "test_login.created", TEST_CODE)
-    flash(f"Test login ready — username {username}, password {password}. Sign in with it in a private window.",
-          "success")
+    flash(f"Test login ready — username {username}, password {password}. Sign in with it in a private window. "
+          f"Its first programme, {demo_dept.TEST_DEMO['programme_code']} (Demo Programme), has every part "
+          "filled, to fill the others from.", "success")
     return redirect(url_for("admin.departments"))
 
 
