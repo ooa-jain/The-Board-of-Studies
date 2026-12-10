@@ -73,3 +73,8 @@ def test_the_help_video_is_in_bos_voice_and_she_says_hi_first():
     assert "bye for now" in help_media.SAY["end.bye"]
     assert "window.Bo" in help_media.BO_JS and "hx-bo" in help_media.OVERLAY_JS
     assert help_media.bo_speech({"say": "All 8 BoS documents are in ✓"}) == "All 8 B O S documents are in"
+    # the recorded video: its first caption is Bo's hi, its last her bye
+    captions = STATIC / "help" / "captions.vtt"
+    if captions.exists():
+        cues = captions.read_text().strip().split("\n\n")
+        assert "Hi! I'm Bo" in cues[1] and "bye for now" in cues[-1]
