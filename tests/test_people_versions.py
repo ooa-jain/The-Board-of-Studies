@@ -98,14 +98,14 @@ def test_versions_older_than_five_days_go_and_submitted_cannot_be_restored(app, 
 
 
 def test_admin_calendar_shows_days_with_activity(app, client):
-    from app.db import now
+    from app.db import now, to_ist
     u, p = make_department(app)
     login(client, u, p)
     _as(client, "Asha Rao", "asha@jain.ac.in")
     client.post("/department/api/dept_info/save", json={"contact": {"office_email": "a@x.edu"}})
     client.get("/logout")
     login(client, app.config["ADMIN_USERNAME"], app.config["ADMIN_PASSWORD"])
-    day = now().strftime("%Y-%m-%d")
+    day = to_ist(now()).strftime("%Y-%m-%d")      # the calendar's days are Indian days (after 18:30 UTC, tomorrow)
     page = client.get(f"/admin/calendar?month={day[:7]}&day={day}").data.decode()
     assert "cd-saved" in page and "Asha Rao" in page
     assert client.get("/admin/calendar?month=garbage").status_code == 200
