@@ -143,6 +143,14 @@ def create_app(config_object=Config):
                             for s in stage_board(sub)]
             except Exception:
                 dept_nav = None
+        # what is new: the pop-up on the next visits and the ✨ icon (app/news.py)
+        news = None
+        if user.get("role") == "department" and not user.get("acting"):
+            try:
+                from .news import for_user
+                news = for_user(user, session, request.endpoint)
+            except Exception:
+                news = None
         acting_dept = None
         if user.get("acting"):
             acting_dept = database.get_db().departments.find_one({"dept_code": user["dept_code"]},
@@ -159,6 +167,7 @@ def create_app(config_object=Config):
             "acting_dept": acting_dept,
             "dept_nav": dept_nav,
             "dept_drive": dept_drive,
+            "news": news,
             "updates_unread": unread,
             "queries_open": queries_open,
             "batch_info": batch_info,

@@ -299,6 +299,25 @@ def help_page():
     return render_template("dept/help.html", dept=_dept(), chapters=chapters, files=files)
 
 
+@bp.post("/news/<news_id>")
+@department_required
+def news_mark(news_id):
+    """What is new (app/news.py): body {"do": "shown"} as the pop-up opens on a
+    visit, {"do": "read"} as "See how it works" is opened. Nothing is kept
+    while the Office edits a department."""
+    from . import news
+    item = news.current()
+    if not item or item["id"] != news_id:
+        abort(404)
+    what = (request.get_json(silent=True) or {}).get("do")
+    if what not in ("shown", "read"):
+        return jsonify({"ok": False, "error": "Unknown action."}), 400
+    if acting():
+        return jsonify({"ok": True})
+    news.mark(session["user"]["username"], news_id, what, news.visit_key(session))
+    return jsonify({"ok": True})
+
+
 @bp.route("/query/sections")
 @department_required
 def query_sections():

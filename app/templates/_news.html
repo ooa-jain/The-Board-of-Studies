@@ -1,0 +1,49 @@
+{# What is new (app/news.py): on a department's next visits the pop-up, Bo with
+   the news, Skip or See how it works; the ✨ icon beside the bell opens How it
+   works any time. No voice: the portal stays silent. #}
+<dialog id="news-dialog" class="news-dialog" aria-labelledby="news-h"
+        data-popup="{{ '1' if news.popup else '0' }}" data-unread="{{ '1' if news.unread else '0' }}"
+        data-mark="{{ url_for('dept.news_mark', news_id=news.id) }}">
+ <div class="news-card">
+  <button type="button" class="news-x" aria-label="Close">×</button>
+  <div class="news-top">
+    <span class="news-bo" aria-hidden="true"></span>
+    <div class="news-top-text">
+      <span class="news-tag"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9L11 17.5l-1.9-5.1-5.1-1.9 5.1-1.9z" fill="currentColor"/></svg> New in the portal</span>
+      <h2 id="news-h">Replicate from another programme</h2>
+    </div>
+  </div>
+
+  <section class="news-view news-hello">
+    <p class="news-lead"><span class="news-typed" aria-hidden="true">Fill a programme’s Curriculum and Syllabus in seconds — copied, box by box, from a programme you have already filled.</span>
+      <span class="sr-only">Fill a programme’s Curriculum and Syllabus in seconds — copied, box by box, from a programme you have already filled.</span></p>
+    <div class="news-acts">
+      <button type="button" class="btn btn-ghost news-skip">Skip for now</button>
+      <button type="button" class="btn btn-gold news-how">See how it works →</button>
+    </div>
+  </section>
+
+  <section class="news-view news-steps" hidden>
+    <h3 class="news-sub">How it works</h3>
+    <ol class="news-list">
+      <li><span class="news-n">1</span><div><strong>Fill one programme first</strong>
+        <span>Its Curriculum and its Syllabus, as you always do.</span></div></li>
+      <li><span class="news-n">2</span><div><strong>Open the next programme’s Curriculum</strong>
+        <span>“Replicate the Curriculum?” — choose the programme you filled and press Replicate. Every box fills itself,
+          box by box: the objectives, POs and PSOs, the regulations and the course structure. The programme’s own name
+          and code stay its own.</span></div></li>
+      <li><span class="news-n">3</span><div><strong>Then its Syllabus</strong>
+        <span>Courses also taught in a programme you have filled are listed under “Same course in other programmes”:
+          Replicate one, or Replicate all. The newly added courses you type as before.</span></div></li>
+      <li><span class="news-n">4</span><div><strong>Check, change, submit</strong>
+        <span>Everything copied can be changed. A page already submitted is left as it is, and nothing is submitted
+          until you press Submit.</span></div></li>
+    </ol>
+    <div class="news-acts">
+      <a class="btn btn-ghost news-watch" href="{{ url_for('dept.help_page') }}#6">▶ Watch it in the Help video</a>
+      <button type="button" class="btn btn-gold news-done">Got it</button>
+    </div>
+  </section>
+ </div>
+</dialog>
+<script src="{{ url_for('static', filename='js/news.js') }}"></script>

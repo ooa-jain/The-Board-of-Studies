@@ -155,6 +155,7 @@ def login():
     }
     session["user"] = payload
     session.permanent = True
+    session.pop("news_visit", None)         # signing in is a new visit: what is new may show again (news.py)
     db.users.update_one({"_id": user["_id"]},
                         {"$set": {"last_login": now()},
                          "$inc": {"login_count": 1}})

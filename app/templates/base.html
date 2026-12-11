@@ -416,6 +416,15 @@
     <span class="erp-portal">Board of Studies Portal</span>
     {% if bar_year %}<span class="erp-year">{{ bar_year|ay }}</span>{% endif %}
     {{ theme_toggle() }}
+    {% if news %}
+    {# what is new (app/news.py): opens how it works; the dot until it has been read #}
+    <button type="button" class="erp-news{{ ' is-unread' if news.unread }}" id="news-btn"
+            title="{{ news.title }}" aria-label="{{ news.title }}{{ ' (not read yet)' if news.unread }}" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9L11 17.5l-1.9-5.1-5.1-1.9 5.1-1.9z" fill="currentColor"/><path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" fill="currentColor"/></svg>
+      <span class="erp-news-text">New</span>
+      <i class="erp-news-dot" aria-hidden="true"></i>
+    </button>
+    {% endif %}
     <a class="erp-bell" href="{{ bell_url }}" title="{{ bell_n }} {{ bell_what }}" aria-label="{{ bell_n }} {{ bell_what }}">
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10.3 20a1.94 1.94 0 0 0 3.4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
       {% if bell_n %}<b class="erp-bell-count">{{ bell_n if bell_n < 100 else '99+' }}</b>{% endif %}
@@ -597,6 +606,7 @@
 </dialog>
 <script src="{{ url_for('static', filename='js/query.js') }}"></script>
 {% endif %}
+{% if news and dept_shell %}{% include "_news.html" %}{% endif %}
 {% if side_shell %}<script src="{{ url_for('static', filename='js/shell.js') }}"></script>
 <script src="{{ url_for('static', filename='js/suggest.js') }}"></script>{% endif %}
 <script>

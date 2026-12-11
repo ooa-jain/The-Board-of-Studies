@@ -6111,3 +6111,56 @@ table.rv-flash { animation: rv-flash-t 1.6s ease-out 1; }
 .rv-almost-win .rv-ask-q { color: #b7791f; }
 @media (prefers-reduced-motion: reduce) { table.rv-flash { animation: none; outline: 3px solid #d4a017; } }
 .rp-screen-line.rp-screen-warn { margin-top: 10px; padding: 10px 14px; border-radius: 10px; background: #fff7e0; color: #7a5300; font-size: 15px; }
+
+/* What is new: the pop-up on a department's next visits, Bo with the news, and How it works (news.js) */
+.news-dialog {
+  width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 32px); padding: 0; overflow: auto;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink);
+  box-shadow: var(--shadow-lg);
+}
+.news-dialog[open] { animation: news-in .32s cubic-bezier(.2, .8, .3, 1.15); }
+@keyframes news-in { from { opacity: 0; transform: translateY(18px) scale(.96); } to { opacity: 1; transform: none; } }
+.news-dialog::backdrop { background: rgba(9, 19, 36, .5); }
+.news-card { position: relative; padding: 22px 24px 20px; }
+.news-x {
+  position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 50%;
+  background: var(--surface); color: var(--ink-soft); font-size: 1.15rem; line-height: 1; cursor: pointer;
+}
+.news-x:hover, .news-x:focus-visible { background: var(--ink-050); }
+.news-top { display: flex; align-items: center; gap: 14px; padding-right: 36px; }
+.news-bo { flex: none; width: 96px; height: 96px; }
+.news-bo-svg { display: block; width: 96px; height: 96px; }
+.news-top-text { min-width: 0; }
+.news-tag {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px;
+  background: #fff7e0; color: #8a5a00; border: 1px solid #f3cf7a; font-size: 11.5px; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase;
+}
+.news-top h2 { margin: 8px 0 0; font-size: 1.35rem; line-height: 1.25; color: var(--ink); }
+.news-lead { margin: 16px 0 0; font-size: 1.02rem; line-height: 1.55; color: var(--ink-soft); min-height: 3.1em; }
+.news-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.news-sub { margin: 18px 0 8px; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); }
+.news-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.news-list li {
+  display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line);
+  border-radius: var(--radius-sm); background: var(--ink-050);
+  animation: news-step .4s ease-out backwards;
+}
+.news-list li:nth-child(2) { animation-delay: .08s; }
+.news-list li:nth-child(3) { animation-delay: .16s; }
+.news-list li:nth-child(4) { animation-delay: .24s; }
+@keyframes news-step { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+.news-n {
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: #0e2a5c; color: #fff; font-size: .85rem; font-weight: 700;
+}
+.news-list strong { display: block; font-size: .97rem; color: var(--ink); }
+.news-list span:not(.news-n) { display: block; margin-top: 3px; font-size: .88rem; line-height: 1.5; color: var(--ink-soft); }
+@media (max-width: 600px) {
+  .news-card { padding: 18px 16px 16px; }
+  .news-bo, .news-bo-svg { width: 70px; height: 70px; }
+  .news-top h2 { font-size: 1.15rem; }
+  .news-acts { justify-content: stretch; }
+  .news-acts .btn { flex: 1 1 auto; justify-content: center; text-align: center; }
+}
+@media (prefers-reduced-motion: reduce) { .news-dialog[open], .news-list li { animation: none; } }

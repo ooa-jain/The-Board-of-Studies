@@ -139,7 +139,8 @@ def test_syllabus_lists_new_and_shared_courses_and_replicates_them(app, client):
     assert m["shared"][0]["from"][0]["code"] == A
     assert [c["course_code"] for c in m["new"]] == ["26BBA1C09"]
     page = client.get(f"/department/stage/prog_syllabus/{B}").get_data(as_text=True)
-    assert "Same course in other programmes" not in page          # (drawn by replicate.js)
+    # (drawn by replicate.js — the What's-new pop-up, app/news.py, only quotes it)
+    assert "Same course in other programmes" not in page.split('<dialog id="news-dialog"')[0]
     assert f"/department/api/programme/{B}/replicate/syllabus" in page
     with app.app_context():   # A answered its own revision of Accounting
         get_db().submissions.update_one({"dept_code": "COM"}, {"$set": {

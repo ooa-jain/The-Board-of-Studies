@@ -132,6 +132,19 @@ body.erp .side-link.is-on, .side-link.is-on { background: var(--sh-surface); col
 .erp-bell-count { position: absolute; top: -5px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
   background: var(--sh-navy); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 18px; text-align: center;
   border: 2px solid #fff; }
+/* what is new (app/news.py): a small sparkle beside the bell, with a dot until it has been read */
+.erp-news { position: relative; display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 12px 0 10px;
+  border-radius: 999px; border: 1px solid #f3cf7a; background: #fff7e0; color: #8a5a00; font: inherit; font-size: 12px;
+  font-weight: 700; letter-spacing: .02em; cursor: pointer; white-space: nowrap; }
+.erp-news:hover, .erp-news:focus-visible { background: #ffefc2; }
+.erp-news svg { flex: none; }
+.erp-news-dot { display: none; position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%;
+  background: #e5484d; border: 2px solid #fff; }
+.erp-news.is-unread .erp-news-dot { display: block; }
+.erp-news.is-unread svg { animation: erp-news-twinkle 2.4s ease-in-out infinite; }
+@keyframes erp-news-twinkle { 0%, 70%, 100% { transform: scale(1) rotate(0); } 80% { transform: scale(1.25) rotate(15deg); } }
+@media (prefers-reduced-motion: reduce) { .erp-news.is-unread svg { animation: none; } }
+@media (max-width: 700px) { .erp-news { width: 34px; padding: 0; justify-content: center; } .erp-news-text { display: none; } }
 .erp-avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--sh-navy);
   color: #fff; font-weight: 700; font-size: 13px; }
 @media (max-width: 700px) { .erp-portal { display: none; } .erp-right { gap: 8px; } }

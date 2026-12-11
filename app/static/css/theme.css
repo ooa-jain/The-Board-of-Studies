@@ -144,3 +144,6 @@ html[data-theme="dark"] body .sk-hl.sk-anim { background: linear-gradient(var(--
 
 /* Bo (bo.js): her arms and legs light on the dark theme */
 html[data-theme="dark"] body .bo { --bo-limb: #c9d6ec; }
+/* what is new (news.js): the gold edges, softer on the dark */
+html[data-theme="dark"] body .erp-news,
+html[data-theme="dark"] body .news-tag { border-color: #6b5420; }

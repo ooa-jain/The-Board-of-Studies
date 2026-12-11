@@ -140,6 +140,17 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **What's new** (`app/news.py`, `templates/_news.html`, `static/js/news.js`):
+  "Replicate from another programme" told to every department login, 11–25 Dec
+  2026 (Indian dates). A pop-up with Bo (Skip for now / See how it works →, a
+  4-step brief, a link to Help section 6) opens on up to 5 visits — a visit is
+  signing in, or the first page on a new day — and stops once How it works is
+  opened. A ✨ New icon beside the bell opens it any time (red dot until read).
+  Not for the Office, nor while acting; never over who / terms / intro. Kept on
+  `users.news.<id>` = {shown, last, visit, read, read_at}; `POST
+  /department/news/<id>` with `{"do": "shown"|"read"}`. For a new announcement,
+  change `NEWS` (a new `id`, dates, times) and the words in `_news.html`.
+  After the end date it all goes by itself.
 - **Admin → Departments → click a name**: department page with details, an
   academic-year picker (`?year=` — admin `_year()` honours it), programme list
   for that year with Add / Edit / Remove / Put back / Open
