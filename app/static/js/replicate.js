@@ -9,11 +9,12 @@
    content, Extract skill mapping, then Go to the course revision — stage.js).
 
    The copy itself plays in the Replicate animation (replicate-anim.js): Bo
-   jumps while the portal copies, then a page comes out of her and fills with
-   what was copied — read back from the portal, nothing made up — and ends
-   with "Your curriculum is ready!": Preview, Edit, Download, Continue. If the
-   copy cannot be read back, the page reloads and the big screen says it
-   ("The Curriculum has been filled…").
+   jumps while the portal copies; the copy is read back and put in the form,
+   then Bo becomes a pen and writes it into this very page — the Curriculum
+   section by section, the Syllabus course by course — and a card says "Your
+   curriculum is ready!": Preview, Download, Continue. If the copy cannot be
+   read back, the page reloads and the big screen says it ("The Curriculum
+   has been filled…").
 
    Server: app/programme_fill.py, /department/api/programme/<code>/replicate/… */
 (function () {
@@ -198,7 +199,6 @@
   }
   const ICON = {
     eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
-    pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
     down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>'
   };
   const ctxFor = () => ({ programme: R.programme, name: R.name, dept_name: R.dept_name });
@@ -321,17 +321,15 @@
         return;
       }
       window.__stageLoad(d);              // the form behind is filled now
-      window.scrollTo({ top: 0 });
       session.set(NO, "1");
-      await a.build({ data: d, ctx: ctxFor() });
-      const edit = () => {
-        a.close();
+      // Bo becomes a pen and writes it into this page, section by section
+      await a.write({ root: document.getElementById("sections") });
+      const toForm = () => {
         const f = document.querySelector("#sections input:not([type=hidden]), #sections textarea, #sections select");
         if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* fine */ }
       };
-      a.ready({ seconds: r.seconds || 0, from, onEsc: edit, actions: [
+      a.ready({ seconds: r.seconds || 0, from, onClose: toForm, actions: [
         { label: "Preview", icon: ICON.eye, href: R.view_url, blank: true },
-        { label: "Edit", icon: ICON.pen, run: edit },
         { label: "Download", icon: ICON.down, href: R.docx_url, download: true },
         { label: "Continue to the Syllabus →", kind: "gold", run: async (e) => {
           const b = e.currentTarget;
@@ -445,22 +443,27 @@
       const codes = r.courses && r.courses.length ? r.courses : list.map(x => x.course_code);
       const first = codes[0] ? "#course-" + encodeURIComponent(codes[0]) : "";
       let d = null;
-      if (a) { try { d = await pageData(); } catch (e) { d = null; } }
+      if (a && window.__stageLoad) { try { d = await pageData(); } catch (e) { d = null; } }
       if (!a || !d) {
         location.href = location.pathname + `?replicated=${encodeURIComponent(from)}&saved=${r.seconds || 0}` +
           `&n=${codes.length}` + (r.mapping === false ? "&map=0" : "") + first;
         return;
       }
       session.set(NO, "1");
-      await a.build({ data: d, ctx: ctxFor(), codes });
+      window.__stageLoad(d);              // the courses are in the page now
+      // Bo becomes a pen and writes each course in turn, part by part
+      const titles = {};
+      shared.concat(fresh).forEach(c => { titles[c.course_code] = c.course_title || ""; });
+      const last = await a.writeCourses(codes, { titles });
       const here = location.pathname + location.search;
-      const edit = () => goTo(here, "Opening the courses…");
-      a.ready({ seconds: r.seconds || 0, from, count: codes.length, mapping: r.mapping, onEsc: edit, actions: [
+      const at = code => here + (code ? "#course-" + encodeURIComponent(code) : "");
+      // the page opens again at the course, so the list above shows what was copied
+      a.ready({ seconds: r.seconds || 0, from, count: codes.length, mapping: r.mapping,
+        onClose: () => goTo(at(last || codes[0]), "Opening the courses…"), actions: [
         { label: "Preview", icon: ICON.eye, href: R.view_url, blank: true },
-        { label: "Edit", icon: ICON.pen, run: edit },
         { label: "Download", icon: ICON.down, href: R.docx_url, download: true },
         { label: codes[0] ? `Continue with ${codes[0]} →` : "Continue →", kind: "gold",
-          run: () => goTo(here + first, codes[0] ? `Opening ${codes[0]}…` : "Opening the courses…") }
+          run: () => goTo(at(codes[0]), codes[0] ? `Opening ${codes[0]}…` : "Opening the courses…") }
       ] });
     }
     if (session.get(NO) === "1") {

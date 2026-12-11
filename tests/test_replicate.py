@@ -366,35 +366,55 @@ def test_the_test_login_is_sent_to_choose_its_test_programme(app):
         assert "test_url" not in r
 
 
-def test_the_copy_plays_in_the_replicate_animation_with_what_was_copied():
-    """The copy is shown in the Replicate animation (replicate-anim.js): Bo jumps while the
-    portal copies; the copy is read back from the page as the portal now serves it, put in
-    the form (no reload) and filled into the page; then "ready" and its four buttons."""
+def test_bo_turns_into_a_pen_and_writes_the_copy_into_the_real_form():
+    """Replicate (replicate-anim.js): Bo hops while the portal copies; the copy is read back
+    from the page as the portal now serves it and put in the form (no reload); then Bo becomes
+    a pen and writes it into the real page, section by section (the Curriculum) or course by
+    course (the Syllabus); then a ready card at the foot of the page. No separate paper."""
     import pathlib
     root = pathlib.Path(__file__).parent.parent
     js = (root / "app/static/js/replicate.js").read_text()
     anim = (root / "app/static/js/replicate-anim.js").read_text()
     stage = (root / "app/static/js/stage.js").read_text()
     css = (root / "app/static/css/bos.css").read_text()
-    # the copy shown in place (no reload), from what the page would open with
-    assert "window.__stageLoad = d =>" in stage
+    # the copy put in place (no reload), from what the page would open with
+    assert "window.__stageLoad = d =>" in stage and "window.__openSheet" in stage
     assert 'id="stage-data"' in js and "window.__stageLoad(d);" in js
-    assert "function walk(" not in js and "Finish now" not in js          # the box-by-box walk is gone
-    # every step follows a real state: start, then only after the copy is read back, the page
-    assert js.index('const a = anim("c");') < js.index("await post(R.url, { source: from, mode })") \
-        < js.index("pageData()", js.index("async function copyCurriculum")) < js.index("await a.build(")
+    assert "function walk(" not in js                                      # the old box-by-box walk is gone
+    # every step follows a real state: start, the copy, read back, in the form, written, ready
+    cur = js.index("async function copyCurriculum")
+    assert js.index('const a = anim("c");', cur) < js.index("await post(R.url, { source: from, mode })", cur) \
+        < js.index("pageData()", cur) < js.index("window.__stageLoad(d);", cur) \
+        < js.index('await a.write({ root: document.getElementById("sections") });', cur) < js.index("a.ready(", cur)
+    syl = js.index("async function run(list, how)")
+    assert js.index('const a = anim("s");', syl) < js.index("await post(R.url, { courses: list, mode: how })", syl) \
+        < js.index("pageData()", syl) < js.index("window.__stageLoad(d);", syl) \
+        < js.index("await a.writeCourses(codes, { titles })", syl) < js.index("a.ready(", syl)
     assert "failWith(a, r, () => copyCurriculum(from, mode)" in js and "a.fail((r && (r.detail || r.error))" in js
     # nothing copied because all is there, the page is submitted, or nothing is filled: said kindly, no "Try again"
     assert 'kept: "Nothing new to copy"' in js and 'title ? { title, onClose } : { retry, onClose }' in js
-    # Preview, Edit, Download, Continue
-    for part in ('label: "Preview"', 'label: "Edit"', 'label: "Download"', "Continue to the Syllabus →",
+    # the ready card: Preview, Download, Continue; the filled form is the page itself, so no Edit
+    for part in ('label: "Preview"', 'label: "Download"', "Continue to the Syllabus →",
                  "R.view_url", "R.docx_url", "Continue with ${codes[0]} →"):
         assert part in js, part
-    for words in ("Preparing your ${what}…", "Filling your ${what}…", "Your ${what} is ready!", "You saved ${duration(r.seconds)}",
-                  "Skip", "Try again", "prefers-reduced-motion"):
+    assert 'label: "Edit"' not in js
+    # the pen: Bo's face on it, the bar's words and buttons, the card
+    for words in ("Preparing your ${what}…", 'cls: "bw-pen-bo"', "Writing ${g.label}", "Section ${i + 1} of ${n}",
+                  "Course ${i + 1} of ${n}", "Finish now", "Skip this course", "Finish all now",
+                  "Your ${what} is ready!", "You saved ${duration(r.seconds)}", "Try again", "prefers-reduced-motion"):
         assert words in anim, words
-    for cls in (".bra", ".bra-paper", ".bra-wait", ".bra-scan", ".bra-sparks", ".bra.is-ready"):
+    # written in the page only: the form cannot be typed into meanwhile, and whatever happens
+    # every box gets its copy back (a finally puts back what was blanked)
+    assert "inert = true" in anim and "finally" in anim and "restoreAll(undo);" in anim
+    assert "async write(" in anim and "async writeCourses(" in anim and "window.__openSheet(c)" in anim
+    # reduced motion: no pen, the page is filled at once
+    assert "if (reduce || !region) { close(); return; }" in anim
+    for cls in (".bra", ".bra-sparks", ".bw-pen", ".bw-bar", ".bw-card", ".bw-on", ".bw-tick",
+                "tr.bw-row-hide", ".bw-veil", ".bw-typing", "html.bw-writing .bos-undo"):
         assert cls in css, cls
+    # the white paper is gone
+    for old in ("bra-paper", "bra-scan", "bra-wait", "Filling your", "a.build(", "curriculumBlocks", "syllabusBlocks"):
+        assert old not in anim + js + css, old
     # still, if the copy cannot be read back: the reload and the big screen
     assert "The Curriculum has been filled." in js and "You have saved ${duration(saved)}." in js
     assert "Please check the Curriculum if you need to edit, add or delete some of the courses." in js

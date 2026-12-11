@@ -164,17 +164,28 @@ Status values: open, draft, submitted, returned, locked, approved.
       (`frontend/`, `static/dist/skill-loader.*`) and LoaderOne are gone; the skill-mapping
       extraction shows Bo hopping.
   - **Replicate animation** (`static/js/replicate-anim.js`, `window.BosReplicate`, used by
-    `replicate.js`), Curriculum and Syllabus:
+    `replicate.js`): Bo turns into a pen and writes the copy into the REAL form.
     1. Bo hops: "Preparing…", lasting exactly as long as the save and the copy.
-    2. After the copy is read back, a page grows out of her and fills top to bottom with
-       the REAL copied content (Skip finishes it).
-    3. A gold burst, "ready!", and Preview / Edit / Download / Continue.
-    - Preview and Download are the new routes `/department/programme/<code>/<c|s>/view` and
+    2. The copy is read back (`pageData()`) and put in the form (`window.__stageLoad(d)`).
+       The part to be written is blanked in the page only (`state` and the autosave are
+       untouched); the stage fades and Bo, on a gold pen, writes it back:
+       - Curriculum: section by section (`write()`). Boxes type in, table rows appear one by
+         one, a ✓ by each heading; about 20 s.
+       - Syllabus: course after course (`writeCourses()`, via `window.__openSheet`). The
+         first course goes at a brisk pace (about 7 s), the rest fast (about 3.5 s each).
+       - A navy bar at the foot: "Writing …" / "Course 4 of 39 · CODE Title", a progress
+         line, Finish now (Escape), and Skip this course / Finish all now.
+       - The form is `inert` while writing; a `finally` (`restoreAll`) puts every box back,
+         so the page always ends exactly as served. Undo takes the whole copy back off.
+    3. The pen lifts; a ready card at the foot of the page: "Your … is ready!", time saved,
+       Preview / Download / Continue to the Syllabus → (or Continue with CODE →), ✕.
+       There is no Edit: the filled page is the form itself.
+    - Preview and Download are the routes `/department/programme/<code>/<c|s>/view` and
       `/<c|s>.docx`, for the department's own programme only.
     - A fault gives "That didn't work", with the server's words and Try again.
     - kept / locked / nothing gives a kind heading with only Close.
-    - Reduced motion: no hopping, the page shown filled. The old box-by-box walk is gone; the
-      `?replicated=` reload stays as the fallback.
+    - Reduced motion: no hopping and no pen; the form is filled at once and the card shows.
+      The `?replicated=` reload stays as the fallback.
   - **Sign out asks first** ("Are you sure you want to sign out?").
   - **Undo / Redo** on the form pages (stage.js):
     - a floating bar, plus Ctrl/Cmd+Z and Ctrl+Y / Ctrl+Shift+Z outside text boxes;

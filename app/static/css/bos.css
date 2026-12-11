@@ -150,8 +150,9 @@ html.bos-loading, html.bos-loading body { overflow: hidden; }
 .skl-say { margin: 0; min-height: 1.5em; color: #fff; font-weight: 600; text-align: center; }
 
 /* ------------------------------------- the Replicate animation (replicate-anim.js)
-   prep: Bo jumps in the middle · doc: a page grows out of her and fills from
-   top to bottom with what was copied · ready: a gold burst, and the buttons */
+   prep: the navy stage, Bo jumps while the copy is made · write: the stage
+   lifts, Bo becomes a pen and writes the copy into the real page · ready: a
+   card at the foot of the page, a gold burst, the buttons */
 .bra { position: fixed; inset: 0; z-index: 2147482000; overflow: auto; color: #fff;
   font-family: var(--font, Roboto, system-ui, sans-serif);
   background: radial-gradient(120% 90% at 50% 40%, var(--bos-stage) 0%, var(--bos-stage) 34%, #061633 100%);
@@ -172,83 +173,13 @@ html.bos-loading, html.bos-loading body { overflow: hidden; }
 .bra-sub { margin: 0; min-height: 1.5em; color: #dfe6f3; font-size: 1rem; font-variant-numeric: tabular-nums; }
 .bra-sub:empty { min-height: 0; }
 .bra .bos-loader-line { margin: 14px auto 0; }
-.bra.is-ready .bos-loader-line, .bra.is-error .bos-loader-line, .bra.is-filled .bos-loader-line { display: none; }
-.bra-notes:empty { display: none; }
-.bra-note { margin: 14px 0 0; color: #cfd8ea; font-size: .92rem; line-height: 1.5; }
-.bra-warn { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; border-left: 3px solid var(--bos-gold);
-  background: rgba(251, 181, 11, .12); color: #ffe7a8; font-size: .9rem; line-height: 1.45; }
+.bra.is-error .bos-loader-line { display: none; }
 .bra-acts { grid-area: acts; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
 .bra-acts:empty { display: none; }
-.bra-acts .bos-btn svg { width: 16px; height: 16px; flex: none; }
 .bra.is-error .bra-bo-spot::before { animation: none; opacity: .35; }
 .bra.is-error .bo .bo-jump { opacity: 0 !important; }
 .bra.is-error .bo.is-hopping .bo-face, .bra.is-error .bo.is-hopping .bo-dots { opacity: 1; }
-
-/* the page: beside Bo, the height of the window */
-.bra-paper-wrap { grid-area: paper; position: relative; display: none; min-height: 0; }
-.bra.is-doc .bra-stage, .bra.is-ready .bra-stage { grid-template-columns: 250px minmax(0, 660px);
-  grid-template-rows: auto 1fr auto; grid-template-areas: "bo paper" "words paper" ". acts"; text-align: left; }
-.bra.is-doc .bra-bo-spot, .bra.is-ready .bra-bo-spot { justify-self: start; align-self: end; }
-.bra.is-doc .bra-bo, .bra.is-ready .bra-bo { width: 150px; height: 150px; }
-.bra.is-doc .bra-words, .bra.is-ready .bra-words { justify-self: stretch; align-self: start; }
-.bra.is-doc .bos-loader-line { margin-left: 0; }
-.bra.is-doc .bra-paper-wrap, .bra.is-ready .bra-paper-wrap { display: block; height: min(calc(100vh - 150px), 880px);
-  animation: bra-grow .7s cubic-bezier(.2, .8, .2, 1) both; transform-origin: 0 30%; }
-@keyframes bra-grow { from { opacity: 0; transform: translateX(-190px) scale(.12); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
-.bra.is-doc .bra-acts, .bra.is-ready .bra-acts { justify-content: center; margin-top: 6px; }
-.bra-paper { position: relative; box-sizing: border-box; height: 100%; overflow: auto; overscroll-behavior: contain;
-  padding: 40px 46px 48px; border-radius: 6px; background: #fff; color: #1b2433; text-align: left;
-  font: 13.5px/1.45 "Times New Roman", Times, Georgia, serif;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .08); transition: box-shadow .4s ease; }
-.bra.is-ready .bra-paper { box-shadow: 0 0 0 3px var(--bos-gold), 0 30px 80px rgba(0, 0, 0, .45); }
-.bra-paper p, .bra-paper h3, .bra-paper h4 { margin: 0; }
-.bra-uni { text-align: center; font-weight: 700; font-size: 15px; letter-spacing: .04em; text-transform: uppercase; color: var(--bos-navy); }
-.bra-dept { text-align: center; font-size: 13px; color: #46536a; }
-.bra-dept::after { content: ""; display: block; width: 64px; height: 2px; margin: 10px auto 0; background: var(--bos-gold); }
-.bra-title { margin-top: 14px !important; text-align: center; font-size: 19px; line-height: 1.3; color: var(--bos-navy); }
-.bra-meta { text-align: center; font-size: 12.5px; color: #5b6780; margin-bottom: 4px !important; }
-.bra-h { margin: 16px 0 6px !important; padding-bottom: 3px; border-bottom: 1px solid #dde3ee;
-  font-size: 12.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--bos-navy); }
-.bra-li { display: flex; gap: 8px; margin-bottom: 4px !important; }
-.bra-li > span { flex: 1; min-width: 0; }
-.bra-li.is-dot::before { content: "•"; flex: none; color: var(--bos-gold-ink); }
-.bra-n { flex: none; min-width: 2.8em; color: var(--bos-navy); }
-.bra-tag { align-self: flex-start; flex: none; padding: 0 6px; border-radius: 4px; background: #fff4d6;
-  color: var(--bos-gold-ink); font: 600 10.5px/1.7 var(--font, Roboto, system-ui, sans-serif); font-style: normal; white-space: nowrap; }
-.bra-kv { display: grid; grid-template-columns: 170px 1fr; gap: 10px; margin-bottom: 4px !important; }
-.bra-kv b { color: var(--bos-navy); }
-.bra-sem { margin: 10px 0 4px !important; padding: 2px 8px; border-radius: 3px; background: #f1f4f9; font-weight: 700; font-size: 12.5px; color: #12305f; }
-.bra-row, .bra-brief { display: grid; grid-template-columns: 96px 1fr auto; gap: 10px; padding: 3px 0; border-bottom: 1px dashed #e3e8f0; }
-.bra-row code, .bra-brief code { font: 600 11.5px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--bos-navy); }
-.bra-row i, .bra-brief i { font-style: normal; color: #5b6780; white-space: nowrap; }
-.bra-more { margin-top: 6px !important; font-style: italic; color: var(--bos-gold-ink); }
-.bra-course { display: flex; align-items: baseline; gap: 10px; margin: 18px 0 4px !important; font-size: 16px; color: var(--bos-navy); }
-.bra-course code { flex: none; padding: 1px 8px; border-radius: 4px; background: var(--bos-navy); color: #fff;
-  font: 600 11.5px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-.bra-brief:first-of-type { margin-top: 10px; }
-.bra-unit { display: flex; gap: 8px; margin-top: 6px !important; }
-.bra-unit b { flex: none; color: var(--bos-navy); }
-.bra-unit span { font-weight: 700; }
-.bra-unit i { margin-left: auto; font-style: normal; color: #5b6780; white-space: nowrap; }
-.bra-p { margin: 2px 0 4px !important; color: #2b3547; }
-/* a line still to come: a soft grey bar where its words will be */
-.bra-wait, .bra-wait *, .bra-wait::before { color: transparent !important; border-color: transparent !important; }
-.bra-wait { background: repeating-linear-gradient(180deg, transparent 0 .38em, #edf1f7 .38em 1.08em, transparent 1.08em 1.45em) !important; border-radius: 3px; }
-.bra-wait code, .bra-wait .bra-tag, .bra-wait::before, .bra-wait::after { background: none !important; }
-.bra-wait.bra-uni, .bra-wait.bra-dept, .bra-wait.bra-title, .bra-wait.bra-meta { background-size: 60% 100% !important; background-position: center !important; background-repeat: no-repeat !important; }
-.bra-in { animation: bra-ink .7s ease-out 1; }
-@keyframes bra-ink { from { background-color: rgba(251, 181, 11, .22); } to { background-color: transparent; } }
-/* the gold line going down the page as it fills */
-.bra-scan { position: absolute; left: 12px; right: 12px; top: 0; height: 2px; border-radius: 2px; pointer-events: none;
-  background: linear-gradient(90deg, transparent, var(--bos-gold) 20%, var(--bos-gold-soft) 50%, var(--bos-gold) 80%, transparent);
-  box-shadow: 0 0 12px 2px rgba(251, 181, 11, .55); opacity: 0; transition: transform .16s linear, opacity .3s ease; }
-.bra.is-doc .bra-scan { opacity: 1; }
-.bra.is-filled .bra-scan, .bra.is-ready .bra-scan { opacity: 0; }
-/* done: the tick, and the gold burst */
-.bra.is-ready .bra-h2::before { content: "✓"; display: inline-grid; place-items: center; width: 1.3em; height: 1.3em;
-  margin-right: .45em; border-radius: 50%; background: var(--bos-gold); color: var(--bos-navy); font-size: .8em;
-  vertical-align: .08em; animation: bra-pop .5s cubic-bezier(.3, 1.6, .5, 1) both; }
-@keyframes bra-pop { from { transform: scale(0); } to { transform: scale(1); } }
+/* the gold burst */
 .bra-sparks { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 2; }
 .bra-sparks i { position: absolute; width: 11px; height: 11px; margin: -5.5px; border-radius: 50%;
   background: radial-gradient(circle, #fff7d6 0, var(--bos-gold-soft) 40%, var(--bos-gold) 70%);
@@ -256,44 +187,118 @@ html.bos-loading, html.bos-loading body { overflow: hidden; }
 .bra-sparks i:nth-child(3n) { width: 7px; height: 7px; margin: -3.5px; border-radius: 1px; }
 @keyframes bra-spark { from { transform: translate(0, 0) scale(.4); opacity: 1; }
   70% { opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
-::view-transition-group(bra-bo) { animation-duration: .55s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+@keyframes bra-pop { from { transform: scale(0); } to { transform: scale(1); } }
+/* Bo, from the middle of the stage to the top of the pen */
+::view-transition-group(bra-bo) { animation-duration: .6s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+
+/* --- writing on the page: Bo the pen */
+.bw-pen { position: fixed; left: 0; top: 0; z-index: 2147481000; width: 120px; height: 120px; pointer-events: none;
+  opacity: 0; transition: transform .32s cubic-bezier(.2, .8, .2, 1), opacity .25s ease;
+  filter: drop-shadow(0 8px 14px rgba(9, 19, 36, .28)); }
+.bw-pen.is-on { opacity: 1; }
+.bw-pen.is-leaving { opacity: 0; transition: opacity .35s ease, transform .35s ease; }
+.bw-pen-in { position: absolute; inset: 0; transform-origin: 9px 111px; }
+.bw-pen-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.bw-pen .bw-pen-bo { position: absolute; left: 60px; top: 0; width: 50px; height: 50px; border-radius: 15px;
+  box-shadow: 0 0 0 2px var(--bos-gold), 0 6px 14px rgba(9, 19, 36, .35); }
+.bw-pen.is-writing .bw-pen-in { animation: bw-scribble .22s ease-in-out infinite alternate; }
+@keyframes bw-scribble { from { transform: rotate(-3deg) translate(-1px, 1px); } to { transform: rotate(3deg) translate(1px, -1px); } }
+/* the part being written, and its tick when done */
+.bw-on { outline: 2px solid rgba(245, 179, 31, .8); outline-offset: 6px; border-radius: 10px;
+  box-shadow: 0 0 0 10px rgba(245, 179, 31, .08); transition: outline-color .25s ease, box-shadow .25s ease; }
+table.bw-on { outline-offset: 3px; }
+.bw-tick { display: inline-grid; place-items: center; width: 1.35em; height: 1.35em; margin-left: .5em; border-radius: 50%;
+  background: var(--bos-gold); color: var(--bos-navy); font-size: .8em; font-weight: 800; vertical-align: .1em;
+  animation: bra-pop .45s cubic-bezier(.3, 1.6, .5, 1) both, bw-fade .4s ease 1.25s forwards; }
+@keyframes bw-fade { to { opacity: 0; } }
+/* what is still to come, and what has just come in */
+.bw-hide, .bw-hide * { color: transparent !important; text-shadow: none !important; }
+tr.bw-row-hide { opacity: 0; }
+.bw-veil > :not(h3) { opacity: 0; }
+.bw-in > :not(h3) { animation: bw-in .45s ease-out both; }
+tr.bw-row-in { animation: bw-in .35s ease-out both; }
+@keyframes bw-in { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+.bw-typing { caret-color: transparent; box-shadow: 0 0 0 2px rgba(245, 179, 31, .55) !important; }
+.bw-inked { animation: bw-ink .9s ease-out 1; }
+@keyframes bw-ink { from { background-color: rgba(251, 181, 11, .24); } to { background-color: transparent; } }
+/* the bar at the foot while Bo writes */
+.bw-bar { position: fixed; z-index: 2147481500; left: 50%; bottom: max(16px, env(safe-area-inset-bottom));
+  width: min(720px, calc(100vw - 32px)); box-sizing: border-box; display: flex; align-items: center; gap: 14px;
+  padding: 10px 12px 10px 10px; border-radius: 18px; color: #fff; background: var(--bos-stage);
+  box-shadow: 0 16px 40px rgba(9, 19, 36, .35), 0 0 0 1px rgba(255, 255, 255, .08);
+  transform: translate(-50%, 150%); opacity: 0; transition: transform .35s cubic-bezier(.2, .8, .2, 1), opacity .25s ease;
+  font-family: var(--font, Roboto, system-ui, sans-serif); }
+.bw-bar.is-on { transform: translate(-50%, 0); opacity: 1; }
+.bw-bar .bw-bar-bo { width: 48px; height: 48px; border-radius: 14px; }
+.bw-bar-words { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.bw-bar-t { color: #fff; font-weight: 700; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bw-bar-s { font-size: .82rem; color: #cfd8ea; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bw-bar-prog { height: 4px; margin-top: 5px; border-radius: 4px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+.bw-bar-prog i { display: block; height: 100%; background: linear-gradient(90deg, var(--bos-gold), var(--bos-gold-soft));
+  transform: scaleX(0); transform-origin: 0 50%; transition: transform .25s ease; }
+.bw-bar-acts { display: flex; gap: 8px; flex: none; }
+.bw-bar-acts .bos-btn { padding: 8px 14px; font-size: .85rem; }
+html.bw-writing .bos-undo { transform: translate(-50%, 160%) !important; }
+/* done: the card at the foot of the page (the Undo pill stays below it) */
+.bw-card { position: fixed; z-index: 2147481500; left: 50%; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 58px);
+  width: min(680px, calc(100vw - 32px)); box-sizing: border-box; display: flex; align-items: flex-start; gap: 18px;
+  padding: 18px 20px; border-radius: 22px; color: #fff; text-align: left;
+  background: radial-gradient(130% 160% at 0% 0%, #10306a 0%, var(--bos-stage) 55%, #061633 100%);
+  box-shadow: 0 24px 60px rgba(9, 19, 36, .45), 0 0 0 1.5px var(--bos-gold);
+  transform: translate(-50%, 24px); opacity: 0; transition: transform .4s cubic-bezier(.2, .9, .25, 1.15), opacity .25s ease;
+  font-family: var(--font, Roboto, system-ui, sans-serif); }
+.bw-card.is-on { transform: translate(-50%, 0); opacity: 1; }
+.bw-card-bo { position: relative; flex: none; }
+.bw-card .bw-card-mascot { width: 84px; height: 84px; border-radius: 24px; }
+.bw-card-words { flex: 1; min-width: 0; }
+.bw-card-h { margin: 2px 0 4px; font-size: 1.25rem; line-height: 1.25; color: #fff; }
+.bw-card-h::before { content: "✓"; display: inline-grid; place-items: center; width: 1.3em; height: 1.3em;
+  margin-right: .4em; border-radius: 50%; background: var(--bos-gold); color: var(--bos-navy); font-size: .8em;
+  vertical-align: .08em; animation: bra-pop .5s cubic-bezier(.3, 1.6, .5, 1) .2s both; }
+.bw-card-s { margin: 0; color: #dfe6f3; font-variant-numeric: tabular-nums; }
+.bw-card-note { margin: 8px 0 0; color: #cfd8ea; font-size: .9rem; line-height: 1.45; }
+.bw-card-warn { margin: 8px 0 0; padding: 7px 11px; border-radius: 10px; border-left: 3px solid var(--bos-gold);
+  background: rgba(251, 181, 11, .12); color: #ffe7a8; font-size: .86rem; line-height: 1.45; }
+.bw-card-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.bw-card-acts .bos-btn { padding: 9px 16px; font-size: .9rem; }
+.bw-card-acts .bos-btn svg { width: 16px; height: 16px; flex: none; }
+.bw-card-x { position: absolute; top: 8px; right: 10px; width: 34px; height: 34px; border: 0; border-radius: 50%;
+  background: transparent; color: #cfd8ea; font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.bw-card-x:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+.bw-card-x:focus-visible { outline: 2px solid var(--bos-gold); outline-offset: 1px; }
 
 @media (max-width: 760px) {
   .bra-stage { padding: 20px 16px 24px; }
   .bra .bra-bo { width: 160px; height: 160px; }
   .bra-h2 { font-size: 1.3rem; }
-  .bra.is-doc .bra-stage, .bra.is-ready .bra-stage { height: 100%; min-height: 0; padding: 14px 16px 16px; gap: 10px 14px;
-    grid-template-columns: 72px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
-    grid-template-areas: "bo words" "paper paper" "acts acts"; align-content: stretch; }
-  .bra.is-doc .bra-bo-spot, .bra.is-ready .bra-bo-spot { align-self: start; }
-  .bra.is-doc .bra-bo, .bra.is-ready .bra-bo { width: 72px; height: 72px; }
-  .bra.is-doc .bra-h2, .bra.is-ready .bra-h2 { margin-top: 2px; font-size: 1.1rem; }
-  .bra.is-doc .bra-sub, .bra.is-ready .bra-sub { font-size: .88rem; }
-  .bra.is-doc .bos-loader-line { display: none; }
-  .bra-note { margin-top: 6px; font-size: .84rem; }
-  .bra-warn { font-size: .82rem; }
-  .bra.is-doc .bra-paper-wrap, .bra.is-ready .bra-paper-wrap { height: auto; transform-origin: 10% 0; animation-name: bra-grow-up; }
-  @keyframes bra-grow-up { from { opacity: 0; transform: translateY(-60px) scale(.12); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
-  .bra-paper { padding: 22px 18px 28px; font-size: 12.5px; }
-  .bra-kv { grid-template-columns: 1fr; gap: 0; }
-  .bra-row, .bra-brief { grid-template-columns: 78px 1fr auto; gap: 8px; }
-  .bra-acts { gap: 8px; margin-top: 0; }
-  .bra-acts .bos-btn { flex: 1 1 40%; justify-content: center; padding: 10px 12px; }
+  .bw-bar { flex-wrap: wrap; gap: 8px 10px; padding: 10px; border-radius: 16px; }
+  .bw-bar .bw-bar-bo { width: 40px; height: 40px; }
+  .bw-bar-acts { width: 100%; }
+  .bw-bar-acts .bos-btn { flex: 1; justify-content: center; }
+  .bw-card { gap: 12px; padding: 14px 14px 16px; border-radius: 18px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 54px); }
+  .bw-card .bw-card-mascot { width: 56px; height: 56px; border-radius: 16px; }
+  .bw-card-h { font-size: 1.08rem; padding-right: 26px; }
+  .bw-card-note { font-size: .84rem; }
+  .bw-card-acts .bos-btn { flex: 1 1 40%; justify-content: center; padding: 9px 10px; }
+  .bw-card-acts .bos-btn-gold { flex-basis: 100%; }
+  .bw-pen { transform-origin: 9px 111px; scale: .8; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bra, .bra *, .bra *::before, .bra *::after { animation: none !important; transition: none !important; }
+  .bra, .bra *, .bra *::before, .bra *::after, .bw-card, .bw-card * { animation: none !important; transition: none !important; }
   ::view-transition-group(bra-bo) { animation: none; }
 }
-@media print { .bra { display: none !important; } }
+@media print { .bra, .bw-pen, .bw-bar, .bw-card { display: none !important; } }
 
 /* ------------------------------------------------------------ dark theme
-   (bos.css is not run through tools/make_dark_css.py: the navy stages and
-   the white page of the Replicate animation look the same in both themes) */
+   (bos.css is not run through tools/make_dark_css.py: the navy stages, the
+   pen, its bar and the ready card look the same in both themes) */
 html[data-theme="dark"] .bos-ask { background: #131721; color: #ced8e6; box-shadow: 0 24px 64px rgba(0, 0, 0, .55); }
 html[data-theme="dark"] .bos-ask h2 { color: #e7edf6; }
 html[data-theme="dark"] .bos-ask p { color: #a9b6c8; }
 html[data-theme="dark"] .bos-undo { background: #0d2a58; box-shadow: 0 10px 30px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .1); }
 html[data-theme="dark"] .bos-dots { box-shadow: 0 0 0 1px rgba(255, 255, 255, .2); }
+/* dark.css colours every strong light blue; the bar's title stays white */
+html[data-theme="dark"] .bw-bar-t { color: #fff; }
 
 /* ------------------------------------------------ the logo on sign-in */
 .bos-logo, .bos-mark { display: block; height: auto; }

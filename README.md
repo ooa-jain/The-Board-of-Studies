@@ -54,8 +54,9 @@ programme structure; "Fill in all courses" lists every course in the Syllabus wi
 credits and hours; the revision log counts its major and minor revisions.
 
 **Replicate:** a programme's Curriculum can be copied from another programme the department has
-filled (a full-screen question on entering it; the copy is walked box by box), then its courses
-in the Syllabus ("Replicate" / "Replicate all"). Each copied course gets this programme's own
+filled (a full-screen question on entering it; Bo then turns into a pen and writes the copy into
+the form, section by section), then its courses in the Syllabus ("Replicate" / "Replicate all":
+Bo opens each course in turn and writes it, with Skip this course and Finish all now). Each copied course gets this programme's own
 Course Information; its skill mapping and revision are done afresh, and its CO-PO-PSO mapping comes
 along only when both programmes have the same POs and PSOs (otherwise it is filled afresh). A course
 is done when its content (COs with Bloom's levels, modules, the mapping and its Articulation), its
@@ -194,7 +195,7 @@ Every wait in the portal uses Bo, the BOS mascot, on her navy stage — no spinn
 `app/static/js/bos-loader.js` (`window.BOS`) gives the page loader (only when a page
 takes longer than 350 ms), the full-screen loader for long work, a small three-dot
 bubble for busy buttons, and the "Sign out?" question. `app/static/js/replicate-anim.js`
-plays the Replicate animation with the copied content. Styles: `app/static/css/bos.css`.
+plays Replicate: Bo becomes a pen and writes the copy into the real form, then a ready card. Styles: `app/static/css/bos.css`.
 Bo's pictures and the BOS logo are made once by `tools/make_bo_assets.py` and
 `tools/make_bos_logo.py` (Pillow, numpy, scipy, fontTools — build time only), and the
 results are committed.
