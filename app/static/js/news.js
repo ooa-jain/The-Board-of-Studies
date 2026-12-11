@@ -18,14 +18,14 @@
     fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
                  body: JSON.stringify({ do: what }) }).catch(function () {});
   }
-  // Bo, in the corner of the pop-up (her picture if bo.js is not there)
+  // Bo, in the corner of the pop-up, on her navy tile (her standing picture if bo.js is not there)
   function placeBo() {
     if (bo) return bo;
     var spot = d.querySelector(".news-bo");
     if (window.Bo) bo = window.Bo.make(0, { cls: "news-bo-svg" });
     else {
       bo = document.createElement("img");
-      bo.src = "/static/img/bo.svg"; bo.alt = ""; bo.className = "news-bo-svg";
+      bo.src = "/static/img/bo/bo-still.webp"; bo.alt = ""; bo.className = "news-bo-svg";
     }
     spot.appendChild(bo);
     return bo;

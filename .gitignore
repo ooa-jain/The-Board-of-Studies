@@ -13,5 +13,6 @@ tests/_uploads/
 # made on the server to bring the voice back (tools/help_media.py --voice-clips)
 app/static/help/voice-clips.zip
 
-# the loader build (frontend/): its packages; the built bundle in app/static/dist is committed
-frontend/node_modules/
+
+# JavaScript packages (none are needed to run the portal)
+node_modules/

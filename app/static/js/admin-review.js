@@ -86,8 +86,10 @@
       cancel.addEventListener("click", () => box.remove());
       add.addEventListener("click", () => {
         const words = ticks.filter(c => c.checked).map(c => c.value);
+        const busy = window.BOS ? window.BOS.busy(add, "Adding…") : { done() {} };
         add.disabled = true;
         post(j.train_add_url, { field: r.field, words, dept_code: j.dept_code, stored: v.stored }).then(a => {
+          busy.done();
           if (!a.ok) { if (window.Toast) window.Toast.error(a.error || "Could not add them."); add.disabled = false; return; }
           box.textContent = "";
           box.classList.add("is-done");
@@ -97,7 +99,7 @@
             ({ match: "keywords match", weak: "few keywords match", miss: "no keywords match", unread: "not readable" }[a.match.status] || a.match.status) + "."));
           box.appendChild(el("p", "small muted", "The next uploads to this box are checked with the new list. See or change it under Settings › Keywords."));
           if (window.Toast) window.Toast.success(said, { title: "Keywords trained" });
-        }).catch(() => { add.disabled = false; if (window.Toast) window.Toast.error("Could not reach the server. Try again."); });
+        }).catch(() => { busy.done(); add.disabled = false; if (window.Toast) window.Toast.error("Could not reach the server. Try again."); });
       });
       acts.appendChild(add);
       acts.appendChild(cancel);

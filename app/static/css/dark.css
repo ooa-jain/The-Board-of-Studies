@@ -2374,9 +2374,6 @@ html[data-theme="dark"] .sk-card {
   background: #121519;
   border: 1px solid #2e3542;
 }
-html[data-theme="dark"] .page-skeleton {
-  background: #181b21;
-}
 html[data-theme="dark"] .file-thumb:not(.is-drawn) {
   background: linear-gradient(90deg, #20252e 0%, #181b21 45%, #20252e 90%);
 }
@@ -3042,18 +3039,6 @@ html[data-theme="dark"] .topbar.is-shrunk .wrap {
 }
 html[data-theme="dark"] .nav-pill {
   background: #161d29;
-}
-html[data-theme="dark"] .loader-one i {
-  background: linear-gradient(to bottom, #2d333f, #949eb2);
-  border: 1px solid #383f4e;
-}
-html[data-theme="dark"] .loader-one.is-gold i {
-  background: linear-gradient(to bottom, #1e55b8, #2b5aab);
-  border-color: #3874e1;
-}
-html[data-theme="dark"] .loader-one.is-light i {
-  background: linear-gradient(to bottom, #121519, #20252e);
-  border-color: #242932;
 }
 html[data-theme="dark"] .cs-kicker {
   color: #a6c1f2;
@@ -5920,10 +5905,6 @@ html[data-theme="dark"] .sk-top-bar {
 html[data-theme="dark"] .sk-top-bar i {
   background: linear-gradient(90deg, #38bdf8, #facc15, #22c55e);
 }
-html[data-theme="dark"] .skl-fallback {
-  border: 4px solid #28374b;
-  border-top-color: #2f7de1;
-}
 html[data-theme="dark"] .skl-pct {
   color: #a6c6f2;
 }
@@ -5946,8 +5927,8 @@ html[data-theme="dark"] .skl-step.is-now {
   color: #a6c6f2;
 }
 html[data-theme="dark"] .skl-step.is-now .skl-tick {
-  border-color: #2f7de1;
-  border-top-color: transparent;
+  border-color: #fbb50b;
+  background: #ffd56a;
 }
 html[data-theme="dark"] .skl-step.is-done {
   color: #8dd8ac;
@@ -6602,18 +6583,6 @@ html[data-theme="dark"] .test-prog-text span {
 html[data-theme="dark"] .sheet-wrap.rv-mode .sh-co-desc.sk-co textarea {
   background: #121519 !important;
 }
-html[data-theme="dark"] .rp-walkbar {
-  background: #225bb4;
-  color: #ffffff;
-  box-shadow: 0 10px 30px rgba(18, 48, 95, 0.35);
-}
-html[data-theme="dark"] .rp-walkbar .btn {
-  background: #121519;
-  color: #a9c4ef;
-}
-html[data-theme="dark"] .rp-blank {
-  color: transparent !important;
-}
 html[data-theme="dark"] .skr-how {
   background: #0e1a2a;
   border: 1px solid #28364b;
@@ -7216,20 +7185,6 @@ html[data-theme="dark"] .sk-card {
 }
 html[data-theme="dark"] .file-thumb:not(.is-drawn) {
   background: #1b2028 !important;
-}
-html[data-theme="dark"] .page-skeleton {
-  background: #181b21 !important;
-}
-html[data-theme="dark"] .sk-shell {
-  background: #121519;
-  border: 1px solid #2e3542;
-  border-right: 0;
-  border-bottom: 0;
-}
-@media (max-width: 900px) {
-html[data-theme="dark"] .sk-shell {
-  border-left: 0;
-}
 }
 html[data-theme="dark"] .pill.pill-progress,
 html[data-theme="dark"] .page-head .pill.pill-progress {
@@ -7841,10 +7796,6 @@ html[data-theme="dark"] .fx-wait {
   background: #1e55b8;
   color: #ffffff;
   box-shadow: 0 16px 32px -16px rgba(16, 24, 40, 0.6);
-}
-html[data-theme="dark"] .fx-spin {
-  border: 2px solid rgba(36, 41, 50, 0.35);
-  border-top-color: #242932;
 }
 html[data-theme="dark"] .fx-files a {
   border: 1px solid #373e4c;

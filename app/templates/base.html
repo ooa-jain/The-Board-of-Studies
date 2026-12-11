@@ -19,6 +19,7 @@
   {% endif %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/erp.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/shell.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/bos.css') }}">
 
   {# the JGI roundel, the only square part of the lockup #}
   <link rel="icon" href="{{ url_for('static', filename='img/favicon.ico') }}" sizes="any">
@@ -62,6 +63,14 @@
     /* the sidebar's last state, before the first paint, so it never jumps */
     try { if (localStorage.getItem("bos.side") === "collapsed") document.documentElement.classList.add("side-collapsed"); } catch (e) {}
   </script>
+  <script>
+    /* the BOS loader carried over from the page before (bos-loader.js): when it
+       was showing as that page left, this one opens with it, from the first paint */
+    try {
+      var bn = JSON.parse(sessionStorage.getItem("bos.nav") || "null");
+      if (bn && Date.now() - bn.at < 15000) { document.documentElement.classList.add("bos-arriving"); window.__bosArrive = bn.msg; }
+    } catch (e) {}
+  </script>
   {% block head %}{% endblock %}
   {# Microsoft Clarity (Settings › Portal settings): the public and department pages only #}
   {% set _cu = session.get('user') or {} %}
@@ -83,6 +92,24 @@
 {% set dept_shell = current_user and current_user.role == 'department' and not hide_chrome and dept_nav is not none %}
 {% set side_shell = admin_shell or dept_shell %}
 <body class="{% block body_class %}{% endblock %}{{ ' has-side erp' if side_shell }}">
+
+{# The BOS loader (bos-loader.js, bos.css): Bo jumping on the navy stage, for a
+   page that is slow to come and for long work. First in the page, so a page
+   opened from a slow one shows it from its first paint. #}
+<div class="bos-loader" id="bos-loader" role="status" aria-live="polite" aria-hidden="true">
+  <div class="bos-loader-bo" aria-hidden="true">
+    <img class="bos-jump" src="{{ url_for('static', filename='img/bo/bo-jump.webp') }}" alt="" width="440" height="337" decoding="async">
+    <img class="bos-still" src="{{ url_for('static', filename='img/bo/bo-still.webp') }}" alt="" width="440" height="337" decoding="async">
+  </div>
+  <p class="bos-loader-title"></p>
+  <p class="bos-loader-msg">Loading…</p>
+  <div class="bos-loader-line" aria-hidden="true"></div>
+  <div class="bos-loader-acts" hidden></div>
+  <div class="bos-loader-brand" aria-hidden="true">{% set logo_cls = "" %}{% include "_bos_mark.html" %}<span>Board of Studies</span></div>
+</div>
+<script>
+  if (window.__bosArrive) document.querySelector("#bos-loader .bos-loader-msg").textContent = window.__bosArrive;
+</script>
 
 {# A page may put a loading curtain here. It is display:none unless the page's
    own head script reveals it, so it can never cover the site by accident. #}
@@ -482,82 +509,7 @@
 {% endif %}
 
 {% if not hide_chrome %}
-{# Shown while the next page loads — the shape of a page, not a spinner. #}
-<div class="page-skeleton" id="page-skeleton" hidden aria-hidden="true">
-  {% if side_shell %}
-  {# beside the menu: a white panel, four tiles across and two blocks below #}
-  <div class="sk-shell">
-    <span class="sk sk-head"></span>
-    <div class="sk-row4"><span class="sk"></span><span class="sk"></span><span class="sk"></span><span class="sk"></span></div>
-    <div class="sk-row2"><span class="sk"></span><span class="sk"></span></div>
-  </div>
-  {% else %}
-  <div class="wrap">
-    <span class="sk sk-line w-30"></span>
-    <span class="sk sk-heading"></span>
-    <span class="sk sk-line w-70"></span>
-    <div class="sk-stats">
-      <span class="sk sk-stat"></span><span class="sk sk-stat"></span>
-      <span class="sk sk-stat"></span><span class="sk sk-stat"></span>
-    </div>
-    <div class="sk-list">
-      {% for i in range(4) %}
-      <div class="sk-card">
-        <span class="sk sk-dot"></span>
-        <div class="sk-grow"><span class="sk sk-line w-50"></span><span class="sk sk-line w-90"></span></div>
-        <span class="sk sk-pill"></span>
-      </div>
-      {% endfor %}
-    </div>
-  </div>
-{% endif %}
-</div>
 <script>
-  // Page-to-page skeleton. Only for a click that leaves for another page of
-  // the portal; downloads, new tabs, in-page anchors and anything that takes
-  // under a moment are left alone.
-  (function () {
-    var sk = document.getElementById("page-skeleton");
-    if (!sk) return;
-    var timer = null;
-    var FILE = /(\.xlsx|\.docx|\.pdf|\.zip)(\?|$)|\/file\/|\/export|thumb=|inline=/i;
-    // e: the click or submit; a handler after this one may still keep the
-    // page where it is (a view switched in place), so it is asked again
-    function show(e) {
-      clearTimeout(timer);
-      timer = setTimeout(function () {
-        if (e && e.defaultPrevented) return;
-        sk.hidden = false;
-        document.body.setAttribute("aria-busy", "true");
-        requestAnimationFrame(function () { sk.classList.add("is-on"); });
-      }, 160);
-    }
-    function hide() {
-      clearTimeout(timer);
-      sk.classList.remove("is-on");
-      sk.hidden = true;
-      document.body.removeAttribute("aria-busy");
-    }
-    document.addEventListener("click", function (e) {
-      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      var a = e.target.closest("a[href]");
-      if (!a || a.target === "_blank" || a.hasAttribute("download") || a.dataset.noSkeleton !== undefined) return;
-      var url = new URL(a.href, location.href);
-      if (url.origin !== location.origin || FILE.test(url.pathname + url.search)) return;
-      if (url.pathname === location.pathname && url.search === location.search) return;
-      show(e);
-    });
-    document.addEventListener("submit", function (e) {
-      var f = e.target;
-      if (e.defaultPrevented || f.target === "_blank" || f.dataset.noSkeleton !== undefined) return;
-      if (FILE.test(f.getAttribute("action") || "")) return;
-      show(e);
-    });
-    // back / forward from the browser's cache, or a submit a script stopped
-    window.addEventListener("pageshow", hide);
-    window.addEventListener("pagehide", function () { clearTimeout(timer); });
-  })();
-
   (function () {
     var btn = document.getElementById("nav-toggle");
     var nav = document.getElementById("topnav");
@@ -592,6 +544,7 @@
 {% endif %}
 <script src="{{ url_for('static', filename='js/toast.js') }}"></script>
 <script src="{{ url_for('static', filename='js/bo.js') }}"></script>
+<script src="{{ url_for('static', filename='js/bos-loader.js') }}"></script>
 <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 {% if side_shell %}<script src="{{ url_for('static', filename='js/tabs.js') }}"></script>{% endif %}
 <script src="{{ url_for('static', filename='js/pw-show.js') }}"></script>

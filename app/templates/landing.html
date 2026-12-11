@@ -18,6 +18,8 @@
     <img class="login-logo" data-logo="light" alt="JAIN (Deemed-to-be University)"
          src="{{ url_for('static', filename='img/jain-logo-light.png') }}" width="1103" height="319">
     <div>
+      {# the BOS logo, white and gold on the navy (tools/make_bos_logo.py) #}
+      <div class="login-bos">{% set logo_cls = "" %}{% include "_bos_logo.html" %}</div>
       <span class="login-kicker">Board of Studies | {{ app_settings.academic_year|ay if app_settings else '' }}</span>
       <h1>BoS Academic Portal</h1>
       <p class="login-lede">Your department's Board of Studies record, stage by stage — filled, checked and
@@ -44,7 +46,7 @@
         {% endfor %}
       {% endwith %}
 
-      <form method="post" action="{{ url_for('auth.login') }}" autocomplete="on">
+      <form method="post" action="{{ url_for('auth.login') }}" autocomplete="on" data-loading="Signing you in…">
         {# where to land afterwards, when something sent you here to sign in #}
         {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
         <label class="login-field">

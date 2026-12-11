@@ -1,14 +1,19 @@
 /* Replicate from another programme, a page at a time — text only, no voice.
-   Bo (bo.js), the portal's folder mascot, is the guide: her words type in
-   while her mouth moves, and she waves on the big screens. Silent.
+   Bo (bo.js), the BOS mascot, is the guide: her words type in while the dots
+   on her face bounce, and she waves on the big screens. Silent.
 
    Curriculum: on entering, a big screen asks "Replicate the Curriculum?" — a
-   programme filled before is chosen, only its Curriculum is copied, box by
-   box, then the big screen says "The Curriculum has been filled. You have
-   saved 2 minutes. Please check the Curriculum…"
+   programme filled before is chosen, and only its Curriculum is copied.
    Syllabus: the newly added courses, and the courses also taught in another
    programme — replicate one, or all. Then each course, step by step (its
    content, Extract skill mapping, then Go to the course revision — stage.js).
+
+   The copy itself plays in the Replicate animation (replicate-anim.js): Bo
+   jumps while the portal copies, then a page comes out of her and fills with
+   what was copied — read back from the portal, nothing made up — and ends
+   with "Your curriculum is ready!": Preview, Edit, Download, Continue. If the
+   copy cannot be read back, the page reloads and the big screen says it
+   ("The Curriculum has been filled…").
 
    Server: app/programme_fill.py, /department/api/programme/<code>/replicate/… */
 (function () {
@@ -16,10 +21,10 @@
   const CTX = window.STAGE_CTX || {};
   const R = CTX.replicate;
   const STATIC = CTX.urls && CTX.urls.static ? CTX.urls.static : "/static/";
-  // Bo: her drawing (bo.js), or her picture if bo.js is missing
+  // Bo (bo.js), or her picture if bo.js is missing
   const bo = (size, cls) => {
     if (window.Bo) { const b = window.Bo.make(size, { cls }); return b; }
-    const img = el("img", cls); img.src = STATIC + "img/bo.svg"; img.alt = ""; return img;
+    const img = el("img", cls); img.src = STATIC + "img/bo/bo-still.webp"; img.alt = ""; return img;
   };
   const boSay = (who, node, text) => (window.Bo ? window.Bo.say(who, node, text) : (node.textContent = text, Promise.resolve()));
   const reduce = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -183,69 +188,32 @@
   }
   if (R.locked) return;
 
-  /* ---------- the walk: the copy filled in box by box ----------
-     The page takes what the portal now holds (its own data block, read from
-     the page as it would open), then the mascot goes down the form box by box,
-     each box filling as it passes — about 20 seconds, or "Finish now". */
+  /* ---------- the copy, read back: what the page would open with ----------
+     (its own data block, read from the page as the portal now serves it) */
   function pageData() {
     return fetch(location.pathname, { credentials: "same-origin" }).then(r => r.text()).then(html => {
       const m = html.match(/<script id="stage-data" type="application\/json">([\s\S]*?)<\/script>/);
       return m ? JSON.parse(m[1]) : null;
     });
   }
-  function walk(from) {
-    return new Promise(done => {
-      const root = document.getElementById("sections") || document.getElementById("stage-form");
-      const boxes = root ? [...root.querySelectorAll("input, textarea, select")].filter(b =>
-        b.type !== "hidden" && b.type !== "checkbox" && b.type !== "radio" && b.type !== "file" &&
-        b.offsetParent !== null && String(b.value || "").trim()) : [];
-      if (!boxes.length || reduce) { done(); return; }
-      const values = boxes.map(b => b.value);
-      boxes.forEach(b => { b.value = ""; b.classList.add("rp-blank"); });
-      const walker = bo(0, "rp-walker");
-      document.body.appendChild(walker);
-      const bar = el("div", "rp-walkbar");
-      bar.setAttribute("role", "status");
-      const said = el("span", "rp-walk-say", `Filling the Curriculum from ${from}, box by box…`);
-      const count = el("span", "rp-walk-count", `0 of ${boxes.length}`);
-      const skip = btn("btn-ghost btn-sm", "Finish now");
-      bar.appendChild(said); bar.appendChild(count); bar.appendChild(skip);
-      document.body.appendChild(bar);
-      const total = Math.min(22000, Math.max(6000, boxes.length * 45));
-      const t0 = performance.now();
-      let at = 0, stop = false;
-      skip.addEventListener("click", () => { stop = true; });
-      const fill = k => {
-        const b = boxes[k];
-        b.value = values[k];
-        b.classList.remove("rp-blank");
-        b.classList.add("rp-filled");
-        setTimeout(() => b.classList.remove("rp-filled"), 900);
-      };
-      const finish = () => {
-        for (; at < boxes.length; at++) fill(at);
-        boxes.forEach(b => b.classList.remove("rp-blank"));
-        walker.remove(); bar.remove();
-        done();
-      };
-      const step = now => {
-        if (stop) { finish(); return; }
-        const want = Math.min(boxes.length, Math.ceil(boxes.length * (now - t0) / total));
-        for (; at < want; at++) fill(at);
-        const cur = boxes[Math.max(0, at - 1)];
-        if (cur) {
-          const r = cur.getBoundingClientRect();
-          if (r.top < 90 || r.bottom > innerHeight - 90) cur.scrollIntoView({ block: "center" });
-          const r2 = cur.getBoundingClientRect();
-          walker.style.transform = `translate(${Math.max(4, Math.min(innerWidth - 70, r2.left - 58))}px, ${Math.max(4, r2.top - 20)}px)`;
-        }
-        count.textContent = `${at} of ${boxes.length}`;
-        if (at >= boxes.length) { setTimeout(finish, 350); return; }
-        requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-    });
-  }
+  const ICON = {
+    eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+    pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>'
+  };
+  const ctxFor = () => ({ programme: R.programme, name: R.name, dept_name: R.dept_name });
+  // the animation, if replicate-anim.js is on the page
+  const anim = kind => (window.BosReplicate ? window.BosReplicate.start(kind, {}) : null);
+  // go on from the big screen: the loader while the next page comes
+  // the server's answer when nothing was copied (all there already, the page
+  // submitted, nothing filled in the other programme) is not a fault: said
+  // kindly, with no "Try again" — only a failure to copy can be tried again
+  const ANSWER = { kept: "Nothing new to copy", locked: "This page is submitted", nothing: "Nothing to copy" };
+  const failWith = (a, r, retry, onClose) => {
+    const title = ANSWER[r && r.result];
+    a.fail((r && (r.detail || r.error)) || "Nothing was copied.", title ? { title, onClose } : { retry, onClose });
+  };
+  const goTo = (url, msg) => (window.BOS && window.BOS.go ? window.BOS.go(url, msg) : (location.href = url));
 
   const NO = "rp-no:" + R.programme + ":" + R.page;
 
@@ -309,7 +277,13 @@
       s.acts.appendChild(go); s.acts.appendChild(nope);
       setTimeout(() => sel.focus(), 60);
       nope.addEventListener("click", () => { no(); s.close(); });
-      go.addEventListener("click", async () => {
+      go.addEventListener("click", () => {
+        if (!window.BosReplicate) { plain(); return; }
+        s.close();
+        copyCurriculum(sel.value, mode);
+      });
+      // without the animation: the words on the big screen, then the reload
+      async function plain() {
         go.disabled = nope.disabled = sel.disabled = true;
         go.textContent = "Replicating…";
         s.note.textContent = "";
@@ -319,25 +293,54 @@
         catch (e) { r = { ok: false, error: "No answer from the portal. Try again." }; }
         if (r.ok && (r.result === "copied" || r.result === "merged")) {
           if (window.__stageHold) window.__stageHold();
-          const from = sel.value;
-          let d = null;
-          try { d = window.__stageLoad ? await pageData() : null; } catch (e) { d = null; }
-          if (!d) {
-            location.href = location.pathname + `?replicated=${encodeURIComponent(from)}&saved=${r.seconds || 0}`;
-            return;
-          }
-          s.close();
-          window.__stageLoad(d);
-          window.scrollTo({ top: 0 });
-          await walk(from);
-          window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
-          yay(from, r.seconds || 0);
+          location.href = location.pathname + `?replicated=${encodeURIComponent(sel.value)}&saved=${r.seconds || 0}`;
           return;
         }
         s.note.textContent = r.detail || r.error || "Nothing was copied.";
         go.disabled = nope.disabled = sel.disabled = false;
         go.textContent = "Replicate the Curriculum";
-      });
+      }
+    }
+    /* the copy, in the Replicate animation: Bo jumps while it is made; the
+       copy is read back and put in the form, and the page fills with it */
+    async function copyCurriculum(from, mode) {
+      const a = anim("c");
+      await saveFirst();
+      let r;
+      try { r = await post(R.url, { source: from, mode }); }
+      catch (e) { r = { ok: false, error: "No answer from the portal. Try again." }; }
+      if (!(r.ok && (r.result === "copied" || r.result === "merged"))) {
+        failWith(a, r, () => copyCurriculum(from, mode), () => ask());
+        return;
+      }
+      if (window.__stageHold) window.__stageHold();
+      let d = null;
+      try { d = window.__stageLoad ? await pageData() : null; } catch (e) { d = null; }
+      if (!d) {
+        location.href = location.pathname + `?replicated=${encodeURIComponent(from)}&saved=${r.seconds || 0}`;
+        return;
+      }
+      window.__stageLoad(d);              // the form behind is filled now
+      window.scrollTo({ top: 0 });
+      session.set(NO, "1");
+      await a.build({ data: d, ctx: ctxFor() });
+      const edit = () => {
+        a.close();
+        const f = document.querySelector("#sections input:not([type=hidden]), #sections textarea, #sections select");
+        if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* fine */ }
+      };
+      a.ready({ seconds: r.seconds || 0, from, onEsc: edit, actions: [
+        { label: "Preview", icon: ICON.eye, href: R.view_url, blank: true },
+        { label: "Edit", icon: ICON.pen, run: edit },
+        { label: "Download", icon: ICON.down, href: R.docx_url, download: true },
+        { label: "Continue to the Syllabus →", kind: "gold", run: async (e) => {
+          const b = e.currentTarget;
+          b.setAttribute("aria-busy", "true");
+          await saveFirst();
+          if (window.__stageHold) window.__stageHold();
+          goTo(R.syllabus_url, "Opening the Syllabus…");
+        } }
+      ] });
     }
     if (session.get(NO) !== "1") ask();
     return;
@@ -415,25 +418,50 @@
     hide.addEventListener("click", () => { session.set(NO, "1"); g.box.remove(); });
     all.addEventListener("click", () => run(shared.map(c => ({ course_code: c.course_code, source: picks.get(c.course_code) })),
       toDo.length ? mode : "replace"));
+    /* the copy: in the Replicate animation (Bo jumps while it is made, then
+       the page fills with the courses as copied); then the page opens again
+       with them. Without the animation: the reload and the big screen. */
     async function run(list, how) {
-      g.box.querySelectorAll("button, select, input").forEach(b => { b.disabled = true; });
-      g.img.classList.add("is-working");
-      g.say(`Replicating ${list.length} course${list.length === 1 ? "" : "s"}…`);
+      const lock = on => g.box.querySelectorAll("button, select, input").forEach(b => { b.disabled = on; });
+      lock(true);
+      const a = anim("s");
+      if (!a) {
+        g.img.classList.add("is-working");
+        g.say(`Replicating ${list.length} course${list.length === 1 ? "" : "s"}…`);
+      }
       await saveFirst();
       let r;
       try { r = await post(R.url, { courses: list, mode: how }); }
       catch (e) { r = { ok: false, error: "No answer from the portal. Try again." }; }
       g.img.classList.remove("is-working");
-      if (r.ok && r.result === "copied") {
-        if (window.__stageHold) window.__stageHold();
-        const from = [...new Set(list.map(x => x.source))].join(", ");
-        location.href = location.pathname + `?replicated=${encodeURIComponent(from)}&saved=${r.seconds || 0}` +
-          `&n=${(r.courses || list).length}` + (r.mapping === false ? "&map=0" : "") +
-          (r.courses && r.courses[0] ? "#course-" + encodeURIComponent(r.courses[0]) : "");
+      if (!(r.ok && r.result === "copied")) {
+        const why = r.detail || r.error || "Nothing was copied.";
+        lock(false);
+        if (a) failWith(a, r, () => run(list, how)); else g.say(why);
         return;
       }
-      g.say(r.detail || r.error || "Nothing was copied.");
-      g.box.querySelectorAll("button, select, input").forEach(b => { b.disabled = false; });
+      if (window.__stageHold) window.__stageHold();
+      const from = [...new Set(list.map(x => x.source))].join(", ");
+      const codes = r.courses && r.courses.length ? r.courses : list.map(x => x.course_code);
+      const first = codes[0] ? "#course-" + encodeURIComponent(codes[0]) : "";
+      let d = null;
+      if (a) { try { d = await pageData(); } catch (e) { d = null; } }
+      if (!a || !d) {
+        location.href = location.pathname + `?replicated=${encodeURIComponent(from)}&saved=${r.seconds || 0}` +
+          `&n=${codes.length}` + (r.mapping === false ? "&map=0" : "") + first;
+        return;
+      }
+      session.set(NO, "1");
+      await a.build({ data: d, ctx: ctxFor(), codes });
+      const here = location.pathname + location.search;
+      const edit = () => goTo(here, "Opening the courses…");
+      a.ready({ seconds: r.seconds || 0, from, count: codes.length, mapping: r.mapping, onEsc: edit, actions: [
+        { label: "Preview", icon: ICON.eye, href: R.view_url, blank: true },
+        { label: "Edit", icon: ICON.pen, run: edit },
+        { label: "Download", icon: ICON.down, href: R.docx_url, download: true },
+        { label: codes[0] ? `Continue with ${codes[0]} →` : "Continue →", kind: "gold",
+          run: () => goTo(here + first, codes[0] ? `Opening ${codes[0]}…` : "Opening the courses…") }
+      ] });
     }
     if (session.get(NO) === "1") {
       // hidden this visit: a small way back to it

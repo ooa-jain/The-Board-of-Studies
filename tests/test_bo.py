@@ -1,8 +1,9 @@
-"""Bo, the guide: the portal's folder mascot as a "she" with a bow.
+"""Bo, the guide: the BOS mascot — the navy-and-gold speech bubble — as a "she".
 
-Her drawing is in bo.js (and the same in bo.svg); she guides without a voice
-inside the portal, and with her voice (edge-tts, en-US-AnaNeural) on the
-workflow page and in the Help walkthrough video."""
+Her pictures (img/bo/*.webp, made by tools/make_bo_assets.py from the jumping
+GIF) and bo.js; she guides without a voice inside the portal, and with her
+voice (edge-tts, en-US-AnaNeural) on the workflow page and in the Help
+walkthrough video (still recorded with the folder Bo, img/bo.svg)."""
 
 import inspect
 import json
@@ -18,27 +19,35 @@ ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "app" / "static"
 
 
-def test_bo_is_drawn_once_and_the_picture_is_the_same():
+def test_bo_is_her_pictures_and_keeps_her_ways():
     js = (STATIC / "js" / "bo.js").read_text()
-    for part in ("window.Bo = { make, talk, quiet, wave, hop, say, ART }", "bo-bow", "bo-m-open", "bo-m-o",
-                 "bo-arm-r", "bo-leg-l", "bo-eyes", "prefers-reduced-motion"):
-        assert part in js
+    for part in ("window.Bo = { make, talk, quiet, wave, hop, say, PIC }", "bo-face.webp", "bo-jump.webp",
+                 "bo-dots", "is-talking", "is-hopping", "is-waving", "no-pic", "prefers-reduced-motion"):
+        assert part in js, part
     # no voice in her: the portal stays silent
     for voice in ("speechSynthesis", "SpeechSynthesisUtterance", "Audio(", ".mp3"):
         assert voice not in js
-    art = re.search(r"const ART = `(.*?)`;", js, re.S).group(1).replace("${LIMB}", "var(--bo-limb,#1f2430)")
-    assert (STATIC / "img" / "bo.svg").read_text().strip() == art.strip()
+    assert "const ART" not in js and "bo.svg" not in js          # the folder drawing is gone from the portal
+    css = (STATIC / "css" / "bos.css").read_text()
+    for cls in (":where(.bo)", ".bo .bo-frame", ".bo.is-talking .bo-dots i", ".bo.is-hopping .bo-jump", ".bo.no-pic"):
+        assert cls in css, cls
+    # the folder Bo stays only for the Help video and manual, until they are recorded again
+    assert (STATIC / "img" / "bo.svg").exists()
 
 
 def test_bo_guides_inside_the_portal():
     base = (ROOT / "app" / "templates" / "base.html").read_text()
     assert "js/bo.js" in base and base.index("js/bo.js") < base.index("{% block scripts %}")
+    assert "css/bos.css" in base
     rep = (STATIC / "js" / "replicate.js").read_text()
     assert "window.Bo.make" in rep and "window.Bo.say" in rep and "window.Bo.wave" in rep
-    assert "folder-mascot.png" not in rep
+    assert "folder-mascot.png" not in rep and "img/bo.svg" not in rep
     stage = (STATIC / "js" / "stage.js").read_text()
     assert 'window.Bo.make(0, { cls: "upload-mascot" })' in stage and "folder-mascot.png" not in stage
-    assert "img/bo.svg" in (ROOT / "app" / "templates" / "dept" / "stage.html").read_text()
+    assert "img/bo.svg" not in stage
+    tpl = (ROOT / "app" / "templates" / "dept" / "stage.html").read_text()
+    assert "img/bo/bo-still.webp" in tpl and "img/bo.svg" not in tpl
+    assert "img/bo.svg" not in (STATIC / "js" / "news.js").read_text()
 
 
 def test_the_workflow_page_has_bo_her_voice_and_the_scenes(client):

@@ -150,7 +150,7 @@
       fd.append("text", what.value);
       fd.append("page", location.pathname + location.search);
       fd.append("screenshot", shot.files[0]);
-      send.disabled = true; send.textContent = "Sending…"; err.hidden = true;
+      send.disabled = true; send.classList.add("is-bos-busy"); send.innerHTML = '<span class="bos-dots" aria-hidden="true"><i></i><i></i><i></i></span>Sending…'; err.hidden = true;
       fetch(bBtn.dataset.bugUrl, { method: "POST", credentials: "same-origin", body: fd })
         .then(function (r) { return r.json().catch(function () { return {}; }); })
         .then(function (d) {
@@ -165,7 +165,7 @@
           ok.appendChild(c);
           body.appendChild(ok);
         })
-        .catch(function (x) { err.textContent = x.message; err.hidden = false; send.disabled = false; send.textContent = "Submit"; });
+        .catch(function (x) { err.textContent = x.message; err.hidden = false; send.disabled = false; send.classList.remove("is-bos-busy"); send.textContent = "Submit"; });
     });
   }
 
@@ -208,7 +208,7 @@
       fd.append("text", what.value);
       fd.append("page", location.pathname + location.search);
       if (shot.files.length) fd.append("screenshot", shot.files[0]);
-      send.disabled = true; send.textContent = "Sending…"; err.hidden = true;
+      send.disabled = true; send.classList.add("is-bos-busy"); send.innerHTML = '<span class="bos-dots" aria-hidden="true"><i></i><i></i><i></i></span>Sending…'; err.hidden = true;
       fetch(qBtn.dataset.queryUrl, { method: "POST", credentials: "same-origin", body: fd })
         .then(function (r) { return r.json().catch(function () { return {}; }); })
         .then(function (d) {
@@ -223,7 +223,7 @@
           ok.appendChild(c);
           body.appendChild(ok);
         })
-        .catch(function (x) { err.textContent = x.message; err.hidden = false; send.disabled = false; send.textContent = "Raise ticket"; });
+        .catch(function (x) { err.textContent = x.message; err.hidden = false; send.disabled = false; send.classList.remove("is-bos-busy"); send.textContent = "Raise ticket"; });
     });
   }
 

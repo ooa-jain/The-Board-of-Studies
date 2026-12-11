@@ -193,7 +193,7 @@ a.ad-kpi:hover { border-color: #c9d1dd; box-shadow: 0 6px 16px -12px rgba(16, 24
 
 /* ---- print: the analysis as a report ---- */
 @media print {
-  .ar-noprint, .ad-search, .cx-tip, .page-skeleton { display: none !important; }
+  .ar-noprint, .ad-search, .cx-tip, .bos-loader { display: none !important; }
   body.has-side { padding: 0 !important; background: #fff !important; }
   .erp-bar { display: none !important; }
   .ad-card, .ad-kpi { break-inside: avoid; box-shadow: none; }

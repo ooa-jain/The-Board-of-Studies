@@ -5235,47 +5235,23 @@
       top.appendChild(acts);
     }
 
-    /* The React loader (frontend/src/components/ui/modern-loader.tsx, built
-       into app/static/dist): loaded the first time the skill mapping is
-       extracted. Without it (not loaded), a plain spinner stands in. */
-    let loaderBundle = null;
-    function loadSkillLoader() {
-      if (window.SkillLoader) return Promise.resolve(window.SkillLoader);
-      const u = (CTX.urls || {}).skill_loader;
-      if (!u) return Promise.reject(new Error("no loader"));
-      if (!loaderBundle) {
-        loaderBundle = new Promise((ok, fail) => {
-          const css = document.createElement("link");
-          css.rel = "stylesheet";
-          css.href = u.css;
-          document.head.appendChild(css);
-          const js = document.createElement("script");
-          js.src = u.js;
-          js.onload = () => window.SkillLoader ? ok(window.SkillLoader) : fail(new Error("no loader"));
-          js.onerror = () => { loaderBundle = null; fail(new Error("no loader")); };
-          document.head.appendChild(js);
-        });
-      }
-      return loaderBundle;
-    }
-
-    /* While the skills are mapped: the loader, its title typing the step in
-       hand; under it a percentage and bar, and each step — the COs, then
-       every module — ticked as it is done. */
+    /* While the skills are mapped: Bo jumps (bo.js — the BOS loader), saying
+       the step in hand; under her a percentage and bar, and each step — the
+       COs, then every module — ticked as it is done. */
     function skillLoader(row, steps) {
       const body = el("div", "skl");
-      const host = el("div", "skl-react");
+      const host = el("div", "skl-bo");
       host.setAttribute("aria-hidden", "true");
-      host.appendChild(el("div", "skl-fallback"));
+      const her = window.Bo ? window.Bo.make(0, { cls: "skl-mascot", still: true }) : el("span", "bos-dots");
+      if (!window.Bo) her.innerHTML = "<i></i><i></i><i></i>";
+      host.appendChild(her);
+      const said = el("p", "skl-say");
+      host.appendChild(said);
       body.appendChild(host);
       let current = steps[0] ? "Reading the course outcomes…" : "Getting ready…";
-      let mounted = false;
-      loadSkillLoader().then(L => {
-        if (!host.isConnected) return;
-        host.textContent = "";
-        L.mount(host, { words: [current] });
-        mounted = true;
-      }).catch(() => {});
+      said.textContent = current;
+      let hopping = !(window.BOS && window.BOS.reduce);
+      (async () => { while (hopping && window.Bo) { await window.Bo.hop(her); if (!her.isConnected) break; } })();
       const status = el("div", "skl-status");
       const pct = el("strong", "skl-pct", "0%");
       const now = el("span", "skl-now", "Getting ready…");
@@ -5294,7 +5270,7 @@
       body.appendChild(legend);
       const name = [row.course_code, row.course_title].filter(Boolean).join(" — ") || "Course";
       const ctl = Review.modal({ title: "Extracting the skill mapping…", sub: name, body,
-        onClose: () => { if (mounted && window.SkillLoader) window.SkillLoader.unmount(host); } });
+        onClose: () => { hopping = false; } });
       ctl.panel.classList.add("skl-panel");
       // the words the loader types: the step in hand
       const typed = k => k === 0 ? "Reading the course outcomes…"
@@ -5310,7 +5286,8 @@
         });
         if (label) now.textContent = label;
         current = typed(done);
-        if (mounted && window.SkillLoader) window.SkillLoader.update(host, { words: [current] });
+        said.textContent = current;
+        if (done >= steps.length) { hopping = false; if (window.Bo) window.Bo.talk(her, 1600); }
       };
       set(0, steps[0] ? "Working on: " + steps[0] : "");
       return { set, close: ctl.close, panel: ctl.panel };
@@ -7432,19 +7409,12 @@
       if (WIDE_SECTIONS.includes(section.type) && !["cards", "sheet"].includes(section.display) && section.title) expandable(block, h, section.title);
       if (section.help) {
         const help = autoNote(el("div", "section-help", section.help));
-        // Pre-BoS and BoS Documents: Bo, the folder mascot, beside the uploads, waving
-        if (["pre_bos", "bos_documents"].includes(CTX.key) && (section.fields || []).some(f => f.type === "file")
+        // Pre-BoS and BoS Documents: Bo, the portal's mascot, beside the uploads, waving
+        if (window.Bo && ["pre_bos", "bos_documents"].includes(CTX.key) && (section.fields || []).some(f => f.type === "file")
             && !document.querySelector(".upload-mascot")) {
           help.classList.add("has-mascot");
-          let img;
-          if (window.Bo) {
-            img = window.Bo.make(0, { cls: "upload-mascot" });
-            setTimeout(() => window.Bo.wave(img), 600);
-          } else {
-            img = el("img", "upload-mascot");
-            img.src = CTX.urls.static + "img/bo.svg";
-            img.alt = "";
-          }
+          const img = window.Bo.make(0, { cls: "upload-mascot" });
+          setTimeout(() => window.Bo.wave(img), 600);
           help.appendChild(img);
         }
         block.appendChild(help);
@@ -7606,7 +7576,135 @@
     saveNote.className = "save-note";
     clearTimeout(saveTimer);
     saveTimer = setTimeout(save, 800);
+    remember();
   }
+
+  /* Undo / Redo: the page as it was a moment after each change (one step per
+     pause in typing, the last 50). Going back or forward puts that page back
+     in place and saves it, like any other change. The floating Undo · Redo
+     bar comes once there is something to undo; Ctrl+Z, and Ctrl+Y or
+     Ctrl+Shift+Z, do the same outside a text box (a text box keeps the
+     browser's own undo of what is typed in it). A Replicate or the sample
+     data can be undone too. */
+  const UNDO_MAX = 50, UNDO_CHARS = 12e6;
+  const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
+  let past = [], future = [], current = null, undoTimer = null, restoring = false, undoBar = null;
+  const snapshot = () => { try { return JSON.stringify(state); } catch (_) { return null; } };
+  function commit() {
+    clearTimeout(undoTimer);
+    undoTimer = null;
+    const now = snapshot();
+    if (now === null || now === current) return;
+    if (current !== null) {
+      past.push(current);
+      let size = past.reduce((n, x) => n + x.length, 0);
+      while (past.length > UNDO_MAX || (past.length > 1 && size > UNDO_CHARS)) size -= past.shift().length;
+    }
+    current = now;
+    future = [];
+    paintUndo();
+  }
+  // a change: one step once the typing pauses
+  function remember() {
+    if (restoring || CTX.readonly) return;
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(commit, 600);
+  }
+  // a big change all at once (sample data, a copy): its own step, now
+  function stamp() { if (!restoring && !CTX.readonly) commit(); }
+  function travel(snap, said) {
+    const y = window.scrollY;
+    const shown = document.querySelector(".sheet-wrap[id^='course-']");
+    const code = shown ? shown.id.slice(7) : "";
+    const hid = [...document.querySelectorAll(".section-block[hidden]")].map(b => b.id);
+    clearTimeout(saveTimer);
+    restoring = true;
+    let opened = false;
+    try {
+      Object.keys(state).forEach(k => delete state[k]);
+      Object.assign(state, JSON.parse(snap));
+      render();
+      hid.forEach(id => { const b = document.getElementById(id); if (b) b.hidden = true; });
+      refresh();
+      // the course that was open stays open, if it is still there
+      const esc = code.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (code && !document.getElementById("course-" + code) && window.__openSheet &&
+          new RegExp('"course_code"\\s*:\\s*"\\s*' + esc + '\\s*"', "i").test(snap)) {
+        window.__openSheet(code);
+        opened = true;
+      }
+    } finally { restoring = false; }
+    if (!opened) { window.scrollTo(0, y); requestAnimationFrame(() => window.scrollTo(0, y)); }
+    dirty = true;
+    edits++;
+    saveNote.textContent = said + " · saving…";
+    saveNote.className = "save-note";
+    saveTimer = setTimeout(save, 500);
+  }
+  function undo() {
+    if (undoTimer) commit();
+    if (!past.length) return;
+    future.push(current);
+    current = past.pop();
+    travel(current, "Undone");
+    paintUndo();
+  }
+  function redo() {
+    if (undoTimer) commit();
+    if (!future.length) return;
+    past.push(current);
+    current = future.pop();
+    travel(current, "Redone");
+    paintUndo();
+  }
+  const ARROW = {
+    undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
+    redo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>'
+  };
+  let undoBtn = null, redoBtn = null;
+  function paintUndo() {
+    if (CTX.readonly) return;
+    if (!undoBar) {
+      if (!past.length && !future.length) return;
+      undoBar = el("div", "bos-undo");
+      undoBar.setAttribute("role", "toolbar");
+      undoBar.setAttribute("aria-label", "Undo and redo");
+      const key = MAC ? "⌘" : "Ctrl+";
+      const make = (kind, label, keys, aria, fn) => {
+        const b = el("button", "bos-undo-" + kind);
+        b.type = "button";
+        b.innerHTML = ARROW[kind];
+        b.appendChild(el("span", null, label));
+        b.title = `${label} (${keys})`;
+        b.setAttribute("aria-keyshortcuts", aria);
+        b.addEventListener("click", fn);
+        return b;
+      };
+      undoBtn = make("undo", "Undo", key + "Z", MAC ? "Meta+Z" : "Control+Z", undo);
+      redoBtn = make("redo", "Redo", MAC ? "⇧⌘Z" : "Ctrl+Y", MAC ? "Meta+Shift+Z" : "Control+Y Control+Shift+Z", redo);
+      undoBar.appendChild(undoBtn);
+      undoBar.appendChild(el("span", "bos-undo-sep"));
+      undoBar.appendChild(redoBtn);
+      document.body.appendChild(undoBar);
+      requestAnimationFrame(() => requestAnimationFrame(() => undoBar.classList.add("is-on")));
+    }
+    undoBtn.disabled = !past.length;
+    redoBtn.disabled = !future.length;
+  }
+  if (!CTX.readonly) document.addEventListener("keydown", e => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.defaultPrevented) return;
+    const k = (e.key || "").toLowerCase();
+    const back = k === "z" && !e.shiftKey, fwd = k === "y" || (k === "z" && e.shiftKey);
+    if (!back && !fwd) return;
+    const t = e.target;
+    const typing = t && (t.isContentEditable || t.tagName === "TEXTAREA" || (t.tagName === "INPUT" &&
+      /^(text|number|email|url|search|tel|password|date|time|month|week|datetime-local)$/i.test(t.type || "text")));
+    if (typing) return;
+    // not under a dialog, a pop-up or the Replicate animation
+    if (document.querySelector("dialog[open], .bra, .rv-modal, .sec-pop, .file-viewer, .rp-screen, .pf-shade")) return;
+    e.preventDefault();
+    if (back) undo(); else redo();
+  });
 
   /* Saved on its own, a moment after each change. One save at a time: what
      changes while one is on its way goes with the next. Leaving the page,
@@ -7770,10 +7868,10 @@
     // a submitted (read-only) stage has nothing to check
     if (CTX.readonly) return;
     const btn = document.getElementById("btn-check");
-    if (btn) { btn.disabled = true; btn.textContent = "Checking…"; }
+    if (btn) working(btn, "Checking…");
     checksLoading();
     const done = () => {
-      if (btn) { btn.disabled = false; btn.textContent = "Check now"; }
+      if (btn) submitLabel(btn, "Check now");
     };
     fetch(CTX.urls.validate, {
       method: "POST",
@@ -7809,13 +7907,22 @@
   const SUBMIT_LABEL = (document.getElementById("btn-submit") || {}).textContent || "Submit";
   function submitLabel(btn, text) {
     btn.disabled = false;
+    btn.classList.remove("is-bos-busy");
+    btn.removeAttribute("aria-busy");
     btn.textContent = text || SUBMIT_LABEL.trim();
+  }
+  // a button at work: Bo's three-dot bubble and the words (bos.css)
+  function working(btn, text) {
+    btn.disabled = true;
+    btn.classList.add("is-bos-busy");
+    btn.setAttribute("aria-busy", "true");
+    btn.innerHTML = '<span class="bos-dots" aria-hidden="true"><i></i><i></i><i></i></span>';
+    btn.appendChild(document.createTextNode(text));
   }
 
   function submit() {
     const btn = document.getElementById("btn-submit");
-    btn.disabled = true;
-    btn.innerHTML = '<span class="loader-one is-light" aria-hidden="true"><i></i><i></i><i></i></span>Checking…';
+    working(btn, "Checking…");
     save();
     fetch(CTX.urls.validate, {
       method: "POST",
@@ -7849,18 +7956,27 @@
                             title: "Review & submit this programme", beforeOpen: () => save() });
   }
 
+  /* submitted, then on to the next stage: the BOS loader while it goes */
   function submitAndGo(btn) {
-    btn.innerHTML = '<span class="loader-one is-light" aria-hidden="true"><i></i><i></i><i></i></span>Submitting…';
+    working(btn, "Submitting…");
+    const wait = window.BOS ? window.BOS.loader.show(`Submitting ${CTX.title || STAGE.title || "this stage"}…`) : null;
     fetch(CTX.urls.submit, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(state)
     }).then(r => r.json()).then(j => {
-      if (!j.ok) { notSubmitted(btn, j); return; }
+      if (!j.ok) { if (wait) wait.done(); notSubmitted(btn, j); return; }
       dirty = false;
+      btn.classList.remove("is-bos-busy");
       btn.textContent = "Submitted ✓";
-      window.location = j.redirect || CTX.urls.dashboard;
-    }).catch(() => unreachable(btn));
+      const to = j.redirect || CTX.urls.dashboard;
+      if (window.BOS && window.BOS.go) { window.BOS.go(to, "Submitted ✓ — opening the next step…"); if (wait) wait.done(); }
+      else window.location = to;
+    }).catch(() => {
+      unreachable(btn);
+      if (wait) wait.fail("Could not reach the server — nothing was submitted. Try again in a moment.",
+        { title: "Not submitted", retry: () => submitAndGo(btn), onClose: () => submitLabel(btn) });
+    });
   }
 
   function recordBlock() {
@@ -8030,6 +8146,7 @@
     refresh();
     dirty = true;
     save();
+    stamp();
   }
 
   function statsBar(st, warnings) {
@@ -8103,8 +8220,7 @@
 
   function reallySubmit(ctl, go) {
     const btn = document.getElementById("btn-submit");
-    go.disabled = true;
-    go.innerHTML = '<span class="loader-one is-light" aria-hidden="true"><i></i><i></i><i></i></span>Submitting…';
+    working(go, "Submitting…");
     save();
     fetch(CTX.urls.submit, {
       method: "POST",
@@ -8185,6 +8301,7 @@
   render();
   refresh();
   if (fromCopy) { dirty = true; edits++; save(); }
+  current = CTX.readonly ? null : snapshot();      // Undo goes back no further than the page as it opened
   /* An earlier batch is three pages of one part, as the current batch is:
      its Curriculum (the courses it studied), its Syllabus and its Course
      Revision. Moving between them happens in place — the address follows
@@ -8314,18 +8431,21 @@
     document.getElementById("btn-submit").addEventListener("click", submit);
     const sampleBtn = document.getElementById("btn-sample");
     if (sampleBtn) sampleBtn.addEventListener("click", () => {
-      sampleBtn.disabled = true;
+      const label = sampleBtn.textContent;
+      const back = () => { submitLabel(sampleBtn, label); };
+      working(sampleBtn, "Filling…");
       fetch(CTX.urls.sample, { method: "POST" }).then(r => r.json()).then(j => {
-        sampleBtn.disabled = false;
-        if (!j.ok) return;
+        back();
+        if (!j.ok) { if (window.Toast) window.Toast.error(j.error || "The sample data could not be filled in."); return; }
         Object.keys(state).forEach(k => delete state[k]);
         Object.assign(state, j.data);
         render();
         refresh();
         dirty = true;
         save();
+        stamp();
         if (window.Toast) window.Toast.success("Every box is filled with sample data. Press Submit to review it.", { title: "Filled" });
-      }).catch(() => { sampleBtn.disabled = false; });
+      }).catch(() => { back(); if (window.Toast) window.Toast.error("Could not reach the server — try again in a moment."); });
     });
     // closing the tab, reloading, or the phone putting the page away: what is
     // not saved yet is sent on the way out. Only a page too big to be sure of
@@ -8345,12 +8465,14 @@
     // made), shown in place — saved already, so nothing is sent again
     window.__stageLoad = d => {
       clearTimeout(saveTimer);
+      if (undoTimer) commit();
       Object.keys(state).forEach(k => delete state[k]);
       Object.assign(state, d || {});
       render();
       refresh();
       dirty = false;
       dropCopy();
+      stamp();          // Undo can take the copy back off
     };
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden" && dirty) save(true);
@@ -8369,14 +8491,22 @@
         "\n\nThe HoD's and the Dean's approvals are cleared, to approve the corrected record again.";
       if (!window.confirm(msg)) return;
       ro.disabled = true;
+      const wait = window.BOS ? window.BOS.loader.show("Opening this stage for editing…") : null;
+      const fail = text => {
+        ro.disabled = false;
+        if (wait) wait.fail(text, { title: "Not opened" }); else window.alert(text);
+      };
       fetch(ro.dataset.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
         .then(r => r.json())
         .then(j => {
-          if (j.ok) { window.location.reload(); return; }
-          ro.disabled = false;
-          window.alert(j.error || "This stage could not be opened again.");
+          if (j.ok) {
+            if (window.BOS && window.BOS.go) { window.BOS.go(location.href, "Opening this stage for editing…"); if (wait) wait.done(); }
+            else window.location.reload();
+            return;
+          }
+          fail(j.error || "This stage could not be opened again.");
         })
-        .catch(() => { ro.disabled = false; window.alert("Could not reach the portal — try again."); });
+        .catch(() => fail("Could not reach the portal — try again."));
     });
     const rv = document.getElementById("btn-review");
     if (rv) rv.addEventListener("click", () => {

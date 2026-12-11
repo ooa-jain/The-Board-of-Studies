@@ -183,7 +183,8 @@
 
     go.addEventListener("click", () => {
       go.disabled = true;
-      go.innerHTML = '<span class="loader-one is-light" aria-hidden="true"><i></i><i></i><i></i></span>Submitting…';
+      go.innerHTML = '<span class="bos-dots" aria-hidden="true"><i></i><i></i><i></i></span>Submitting…';
+      go.classList.add("is-bos-busy");
       err.hidden = true;
       fetch(opts.submit, { method: "POST", credentials: "same-origin" }).then(r => r.json()).then(res => {
         if (res.ok) {
@@ -211,6 +212,7 @@
         }
         // stopped at one: say which, why, and take them there
         go.disabled = false;
+        go.classList.remove("is-bos-busy");
         go.textContent = "Try again";
         err.hidden = false;
         err.textContent = "";
@@ -221,7 +223,7 @@
         err.appendChild(ul);
         if (f.url) { const a = el("a", "btn btn-sm", "Go to it and fix it →"); a.href = f.url; err.appendChild(a); }
         if (window.Toast) window.Toast.error((f.title || "A stage") + " needs fixing before everything can be submitted.", { title: "Not all submitted" });
-      }).catch(() => { go.disabled = false; go.textContent = "Try again"; });
+      }).catch(() => { go.disabled = false; go.classList.remove("is-bos-busy"); go.textContent = "Try again"; });
     });
   }
 

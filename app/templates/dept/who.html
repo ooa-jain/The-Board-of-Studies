@@ -17,7 +17,7 @@
     {% endif %}
 
     {% if error %}<div class="flash flash-error">{{ error }}</div>{% endif %}
-    <form method="post" class="who-form">
+    <form method="post" class="who-form" data-loading="Saving who is working…">
       <input type="hidden" name="next" value="{{ nxt }}">
       <label>Your name<input name="name" required maxlength="80" value="{{ request.form.name or (person.name if person else '') }}" autocomplete="name" list="who-known-names"></label>
       <label>Your e-mail<input name="email" type="email" required maxlength="120" value="{{ request.form.email or (person.email if person else '') }}" autocomplete="email"></label>

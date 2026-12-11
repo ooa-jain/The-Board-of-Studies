@@ -113,24 +113,17 @@
   @keyframes ring { 15% { transform: rotate(22deg); } 30% { transform: rotate(-20deg); } 45% { transform: rotate(14deg); }
     60% { transform: rotate(-10deg); } 75% { transform: rotate(5deg); } 100% { transform: rotate(0); } }
 
-  /* ---- the character: Bo (her drawing is /static/js/bo.js) ---- */
+  /* ---- the character: Bo (bo.js, her styles in /static/css/bos.css) ---- */
   .hero { position: absolute; left: 0; top: 0; z-index: 5; width: 104px; height: 104px; pointer-events: none; will-change: transform; }
-  .hero-inner { width: 100%; height: 100%; transform-origin: 50% 100%; transition: transform .25s; }
-  .hero.left .hero-inner { transform: scaleX(-1); }
-  .hero .bo { width: 100%; height: 100%; --bo-limb: var(--limb); }
-  .hero.idle .bo-body { animation: bob 1.6s ease-in-out infinite; }
-  @keyframes bob { 50% { transform: translateY(-3px) scaleY(1.02); } }
-  .hero.walk .bo-body { animation: step .38s ease-in-out infinite; }
-  @keyframes step { 50% { transform: translateY(-4px); } }
-  .hero .bo-leg-l, .hero .bo-leg-r { transform-box: fill-box; transform-origin: 50% 0; }
-  .hero.walk .bo-leg-l { animation: legs .38s ease-in-out infinite alternate; }
-  .hero.walk .bo-leg-r { animation: legs .38s ease-in-out infinite alternate-reverse; }
-  @keyframes legs { from { transform: rotate(-24deg); } to { transform: rotate(24deg); } }
-  .hero .bo-arm-l { transform-origin: 13px 70px; }
-  .hero.walk .bo-arm-l, .hero.walk .bo:not(.is-waving) .bo-arm-r { animation: swing .38s ease-in-out infinite alternate; }
-  @keyframes swing { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
-  .hero.jump .bo-body { animation: squash .7s ease-in-out; }
-  @keyframes squash { 0% { transform: scale(1.1, .85); } 30% { transform: scale(.9, 1.12); } 85% { transform: scale(1.08, .9); } 100% { transform: scale(1); } }
+  .hero-inner { width: 100%; height: 100%; transform-origin: 50% 100%; }
+  .hero .bo { width: 100%; height: 100%; border-radius: 26%; box-shadow: 0 8px 22px rgba(1, 25, 72, .28); }
+  .hero.idle .bo-frame { animation: bob 1.6s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateX(-51%) translateY(-2.5%); } }
+  /* on the way: little bounces as she goes */
+  .hero.walk .hero-inner { animation: step .38s ease-in-out infinite; }
+  @keyframes step { 50% { transform: translateY(-7px) rotate(-2deg); } }
+  .hero.jump .hero-inner { animation: squash .7s ease-in-out; }
+  @keyframes squash { 0% { transform: scale(1.06, .92); } 30% { transform: scale(.95, 1.06); } 85% { transform: scale(1.04, .95); } 100% { transform: scale(1); } }
   .say { position: absolute; z-index: 6; max-width: 250px; padding: 9px 12px; border-radius: 14px; background: var(--navy); color: var(--card);
     font-size: .86rem; font-weight: 600; line-height: 1.35; box-shadow: var(--shadow); opacity: 0; transform: scale(.6);
     transform-origin: 0 100%; transition: opacity .25s, transform .3s cubic-bezier(.3, 1.6, .5, 1); pointer-events: none; }
@@ -301,6 +294,7 @@
   }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
+  <link rel="stylesheet" href="/static/css/bos.css">
 </head>
 <body>
 <div class="page">

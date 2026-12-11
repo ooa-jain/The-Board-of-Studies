@@ -177,26 +177,6 @@ body.erp, body.has-side { background: var(--sh-bg); }
 .sk-card { background: var(--sh-surface) !important; border-color: var(--sh-line) !important; }
 .file-thumb:not(.is-drawn) { background: #eceef2 !important; animation: sh-pulse 1.6s cubic-bezier(.4, 0, .6, 1) infinite !important; }
 
-/* the page-to-page skeleton: beside the menu, a white panel with a rounded
-   corner — four tiles across, two blocks below */
-.page-skeleton { background: var(--sh-bg) !important; }
-body.has-side .page-skeleton { left: var(--side-w) !important; padding: 0 !important; z-index: 55; }
-html.side-ready body.has-side .page-skeleton { transition: opacity .18s ease, left .3s var(--sh-ease); }
-.page-skeleton .loader-one { display: none !important; }
-.sk-shell { position: absolute; inset: 56px 0 0 0; display: flex; flex-direction: column; gap: 10px; padding: 22px 24px;
-  background: var(--sh-surface); border: 1px solid var(--sh-line); border-right: 0; border-bottom: 0;
-  border-top-left-radius: 16px; }
-.sk-shell .sk-row4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.sk-shell .sk-row4 .sk { height: 80px; }
-.sk-shell .sk-row2 { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; min-height: 0; }
-.sk-shell .sk-row2 .sk { height: 100%; }
-.sk-shell .sk-head { height: 22px; width: 32%; }
-@media (max-width: 900px) {
-  body.has-side .page-skeleton { left: 0 !important; }
-  .sk-shell { inset: 100px 0 0 0; padding: 16px; border-radius: 0; border-left: 0; }
-  .sk-shell .sk-row4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sk-shell .sk-row2 { grid-template-columns: 1fr; }
-}
 @media print { .admin-side, .erp-bar { display: none !important; } body.has-side { padding-left: 0 !important; } }
 
 /* "In progress" is blue — the pills carry pill-progress beside pill-warn, and
@@ -210,10 +190,6 @@ html.side-ready body.has-side .page-skeleton { transition: opacity .18s ease, le
 body.erp .dash-card b, body.erp .dash-card small, body.erp .dash-card .dc-big { color: #0e2a5c !important; }
 body.erp .dash-card small { color: #6b7280 !important; }
 body.erp .dc-ico { background: #eef1f6; }
-/* the page skeleton starts below the institution bar, so the bar never flashes */
-body.has-side .page-skeleton { top: 44px !important; }
-body.has-side .page-skeleton .sk-shell { inset: 12px 0 0 0; }
-@media (max-width: 900px) { body.has-side .page-skeleton { top: 96px !important; } body.has-side .page-skeleton .sk-shell { inset: 0; } }
 /* long stage names in the dots grid may wrap, so the last column is never clipped */
 .erp-dots th.c { white-space: normal; min-width: 64px; line-height: 1.2; }
 /* collapsed rail: the name block takes no room above sign-out */
@@ -655,10 +631,6 @@ body.has-side .wrap { max-width: none !important; }
   max-width: min(560px, calc(100vw - 32px)); padding: 12px 18px; border-radius: 10px; background: #0e2a5c; color: #fff; font-size: 13.5px;
   box-shadow: 0 16px 32px -16px rgba(16, 24, 40, .6); }
 .fx-wait[hidden] { display: none; }
-.fx-spin { width: 18px; height: 18px; flex: none; border: 2px solid rgba(255, 255, 255, .35); border-top-color: #fff; border-radius: 50%;
-  animation: fx-spin .8s linear infinite; }
-@keyframes fx-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .fx-spin { animation: none; } }
 .fx-files { display: inline-flex; gap: 6px; margin-left: 6px; vertical-align: 1px; }
 .fx-files a { padding: 1px 8px; border: 1px solid #d0d5dd; border-radius: 5px; font-size: 11.5px; font-weight: 600; color: #1d4ed8; background: #fff; }
 .fx-files a:hover { background: #eef4ff; text-decoration: none; }

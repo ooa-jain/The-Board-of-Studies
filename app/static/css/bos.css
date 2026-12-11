@@ -1,0 +1,312 @@
+/* BOS — the portal's own look for its mascot and its waits.
+   Bo (bo.js) on her navy stage; the loader (bos-loader.js) for page changes
+   and long work; the small three-dot bubble for a button that is busy; the
+   "Sign out?" question; Undo / Redo; and the Replicate animation
+   (replicate-anim.js). The rest of the portal keeps its own colours.
+
+   Bo's pictures (img/bo/*.webp, made by tools/make_bo_assets.py) stand on a
+   flat navy, #091f43 — so wherever she is, the ground under her is that navy. */
+
+:root {
+  --bos-navy: #011948;      /* the logo's navy */
+  --bos-stage: #091f43;     /* the ground of Bo's pictures */
+  --bos-stage-2: #0d2a58;
+  --bos-gold: #fbb50b;      /* the logo's gold */
+  --bos-gold-soft: #ffd56a;
+  --bos-gold-ink: #8a5a00;  /* gold that can carry text on white */
+  --bos-dot: #092b62;       /* the dots on Bo's face */
+}
+
+/* ------------------------------------------------------------------ Bo */
+/* (:where — no weight, so a page's own size and corners for her win) */
+:where(.bo) { width: 96px; height: 96px; border-radius: 22%; }
+.bo { position: relative; display: inline-block; flex: none; overflow: hidden; line-height: 0;
+  background: var(--bos-stage); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); isolation: isolate; }
+.bo .bo-frame { position: absolute; top: 0; bottom: 0; left: 50%; aspect-ratio: 440 / 337;
+  height: 100%; transform: translateX(-51%); }
+.bo .bo-frame img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.bo .bo-jump { opacity: 0; }
+.bo.is-hopping .bo-jump { opacity: 1; }
+.bo.is-hopping .bo-face, .bo.is-hopping .bo-dots { opacity: 0; }
+/* the three dots on her face — they bounce while she "talks" */
+.bo .bo-dots i { position: absolute; width: 5.6%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 35% 30%, #2a4f93 0, var(--bos-dot) 55%, #061c45 100%); }
+.bo .bo-dots i:nth-child(1) { left: 45.71%; top: 55.04%; }
+.bo .bo-dots i:nth-child(2) { left: 53.4%; top: 54.91%; }
+.bo .bo-dots i:nth-child(3) { left: 60.99%; top: 54.7%; width: 5.45%; }
+.bo.is-talking .bo-dots i { animation: bo-type 1s ease-in-out infinite; }
+.bo.is-talking .bo-dots i:nth-child(2) { animation-delay: .14s; }
+.bo.is-talking .bo-dots i:nth-child(3) { animation-delay: .28s; }
+@keyframes bo-type { 0%, 60%, 100% { transform: translate(-50%, -50%); } 30% { transform: translate(-50%, -95%); } }
+.bo.is-waving .bo-frame { animation: bo-wiggle .5s ease-in-out 2; transform-origin: 50% 95%; }
+@keyframes bo-wiggle { 0%, 100% { transform: translateX(-51%) rotate(0); } 30% { transform: translateX(-51%) rotate(-6deg); }
+  70% { transform: translateX(-51%) rotate(6deg); } }
+.bo.bo-bob:not(.is-hopping) .bo-frame { animation: bo-bob 2.8s ease-in-out infinite; }
+@keyframes bo-bob { 50% { transform: translateX(-51%) translateY(-2.5%); } }
+/* pictures missing: her face alone, the three-dot bubble */
+.bo.no-pic .bo-frame { display: none; }
+.bo.no-pic::after { content: ""; position: absolute; inset: 26% 18% 30%; border-radius: 22%; background: #fff; }
+
+/* ------------------------------------------- the small three-dot bubble */
+.bos-dots { display: inline-flex; align-items: center; justify-content: center; gap: 2px; position: relative;
+  width: 24px; height: 16px; border-radius: 6px; background: #fff; vertical-align: -3px; flex: none;
+  box-shadow: 0 0 0 1px rgba(1, 25, 72, .16); }
+.bos-dots::after { content: ""; position: absolute; left: 7px; bottom: -4px; border: 4px solid transparent;
+  border-top-color: #fff; border-bottom: 0; border-left-width: 2px; }
+.bos-dots i { width: 4px; height: 4px; border-radius: 50%; background: var(--bos-navy); animation: bos-dot 1s ease-in-out infinite; }
+.bos-dots i:nth-child(2) { animation-delay: .15s; }
+.bos-dots i:nth-child(3) { animation-delay: .3s; background: var(--bos-gold-ink); }
+@keyframes bos-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .55; } 30% { transform: translateY(-3px); opacity: 1; } }
+.is-bos-busy { cursor: progress !important; }
+.btn.is-bos-busy { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.btn.is-bos-busy[disabled] { opacity: 1; }
+
+/* ------------------------------------------------------------ the loader */
+.bos-loader { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 6px; padding: 24px 16px;
+  color: #fff; text-align: center; font-family: var(--font, Roboto, system-ui, sans-serif);
+  /* the middle is the very navy of Bo's pictures, so no square shows round her */
+  background: radial-gradient(120% 85% at 50% 42%, var(--bos-stage) 0%, var(--bos-stage) 34%, #061633 100%);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .3s ease, visibility 0s linear .3s; }
+.bos-loader.is-on, html.bos-arriving .bos-loader { opacity: 1; visibility: visible; pointer-events: auto;
+  transition: opacity .3s ease; }
+.bos-loader-bo { position: relative; width: min(300px, 70vw); aspect-ratio: 440 / 337; }
+/* a soft gold light behind her, and her picture's edges melting into the stage */
+.bos-loader-bo::before { content: ""; position: absolute; inset: -18% -10% -6%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(251, 181, 11, .16), rgba(251, 181, 11, .05) 55%, transparent 75%);
+  animation: bos-glow 1.44s ease-in-out infinite; }
+@keyframes bos-glow { 50% { transform: scale(1.06); opacity: .75; } }
+.bos-loader-bo img { position: absolute; inset: 0; width: 100%; height: 100%;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent),
+    linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent),
+    linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent);
+  mask-composite: intersect; }
+.bos-loader-bo .bos-still { opacity: 0; }
+.bos-loader.is-error .bos-loader-bo .bos-still, .bos-loader.is-calm .bos-loader-bo .bos-still { opacity: 1; }
+.bos-loader.is-error .bos-loader-bo .bos-jump, .bos-loader.is-calm .bos-loader-bo .bos-jump { opacity: 0; }
+.bos-loader.is-error .bos-loader-bo::before { animation: none; opacity: .4; }
+.bos-loader-title { margin: 4px 0 0; font-size: 1.25rem; font-weight: 700; letter-spacing: .01em; }
+.bos-loader-title:empty { display: none; }
+.bos-loader-msg { margin: 2px 0 0; max-width: 34em; font-size: 1.05rem; font-weight: 500; color: #e6ecf7; min-height: 1.5em; }
+/* the travelling gold line under the words */
+.bos-loader-line { width: 132px; height: 3px; margin: 12px auto 0; border-radius: 3px; overflow: hidden;
+  background: rgba(255, 255, 255, .12); }
+.bos-loader-line::after { content: ""; display: block; width: 40%; height: 100%; border-radius: 3px;
+  background: linear-gradient(90deg, transparent, var(--bos-gold), var(--bos-gold-soft), transparent);
+  animation: bos-line 1.3s ease-in-out infinite; }
+@keyframes bos-line { from { transform: translateX(-110%); } to { transform: translateX(260%); } }
+.bos-loader.is-error .bos-loader-line { display: none; }
+.bos-loader-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 16px; }
+.bos-loader-acts[hidden] { display: none; }
+.bos-btn { appearance: none; border: 1px solid transparent; border-radius: 999px; padding: 10px 22px;
+  font: inherit; font-weight: 600; font-size: .95rem; cursor: pointer; line-height: 1.2; text-decoration: none;
+  display: inline-flex; align-items: center; gap: 8px; }
+.bos-btn-gold { background: var(--bos-gold); color: var(--bos-navy); }
+.bos-btn-gold:hover { background: var(--bos-gold-soft); }
+.bos-btn-ghost { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .45); }
+.bos-btn-ghost:hover { background: rgba(255, 255, 255, .1); }
+.bos-btn:focus-visible { outline: 3px solid var(--bos-gold-soft); outline-offset: 2px; }
+.bos-loader-brand { position: absolute; left: 0; right: 0; bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex; align-items: center; justify-content: center; gap: 10px; opacity: .85;
+  font-size: .72rem; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: #dfe6f3;
+  --bos-logo-ink: #fff; --bos-logo-paper: var(--bos-stage); }
+.bos-loader-brand .bos-mark { width: 26px; height: 26px; }
+html.bos-loading, html.bos-loading body { overflow: hidden; }
+
+/* ---------------------------------------------------- "Sign out?" */
+.bos-ask { border: 0; padding: 0; border-radius: 22px; width: min(400px, calc(100vw - 32px)); overflow: hidden;
+  box-shadow: 0 24px 64px rgba(9, 19, 36, .28); background: var(--surface, #fff); color: var(--ink, #17202e); }
+.bos-ask::backdrop { background: rgba(6, 22, 51, .55); backdrop-filter: blur(2px); }
+.bos-ask-top { display: flex; align-items: center; gap: 14px; padding: 22px 22px 6px; }
+.bos-ask-top .bo { width: 64px; height: 64px; border-radius: 18px; }
+.bos-ask h2 { margin: 0; font-size: 1.2rem; color: var(--ink-800, #0f2440); }
+.bos-ask p { margin: 4px 22px 0; color: var(--ink-soft, #46536a); font-size: .95rem; }
+.bos-ask-acts { display: flex; justify-content: flex-end; gap: 10px; padding: 20px 22px 22px; }
+.bos-ask-acts .btn { min-width: 110px; justify-content: center; }
+
+/* ---------------------------------------------------------- Undo / Redo */
+.bos-undo { position: fixed; z-index: 60; left: 50%; bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translate(-50%, 140%); display: flex; gap: 2px; padding: 4px; border-radius: 999px;
+  background: var(--ink-800, #0f2440); box-shadow: 0 10px 30px rgba(9, 19, 36, .28);
+  transition: transform .25s ease; }
+.bos-undo.is-on { transform: translate(-50%, 0); }
+.bos-undo button { appearance: none; border: 0; background: transparent; color: #fff; font: inherit; font-size: .85rem;
+  font-weight: 600; padding: 8px 14px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.bos-undo button:hover:not(:disabled) { background: rgba(255, 255, 255, .12); }
+.bos-undo button:disabled { opacity: .4; cursor: default; }
+.bos-undo button:focus-visible { outline: 2px solid var(--bos-gold); outline-offset: 1px; }
+.bos-undo svg { width: 16px; height: 16px; }
+.bos-undo .bos-undo-sep { width: 1px; margin: 6px 2px; background: rgba(255, 255, 255, .2); }
+
+/* ---------------- Bo while the skill mapping is extracted (stage.js) */
+.skl-bo { display: grid; justify-items: center; gap: 10px; padding: 18px 12px 14px; border-radius: 18px;
+  background: radial-gradient(120% 90% at 50% 40%, var(--bos-stage) 0%, var(--bos-stage) 40%, #061633 100%); }
+.skl-bo .skl-mascot { width: 150px; height: 150px; border-radius: 30%; background: transparent; box-shadow: none;
+  -webkit-mask-image: radial-gradient(closest-side, #000 78%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 78%, transparent 100%); }
+.skl-say { margin: 0; min-height: 1.5em; color: #fff; font-weight: 600; text-align: center; }
+
+/* ------------------------------------- the Replicate animation (replicate-anim.js)
+   prep: Bo jumps in the middle · doc: a page grows out of her and fills from
+   top to bottom with what was copied · ready: a gold burst, and the buttons */
+.bra { position: fixed; inset: 0; z-index: 2147482000; overflow: auto; color: #fff;
+  font-family: var(--font, Roboto, system-ui, sans-serif);
+  background: radial-gradient(120% 90% at 50% 40%, var(--bos-stage) 0%, var(--bos-stage) 34%, #061633 100%);
+  opacity: 0; transition: opacity .28s ease; }
+.bra.is-in { opacity: 1; }
+.bra-stage { box-sizing: border-box; min-height: 100%; padding: 32px 24px 40px; display: grid; gap: 6px 44px;
+  grid-template-columns: minmax(0, 560px); grid-template-areas: "bo" "words" "acts";
+  justify-content: center; align-content: center; text-align: center; }
+.bra-bo-spot { grid-area: bo; justify-self: center; position: relative; view-transition-name: bra-bo; }
+.bra-bo-spot::before { content: ""; position: absolute; inset: -22%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(251, 181, 11, .18), rgba(251, 181, 11, .05) 55%, transparent 75%);
+  animation: bos-glow 1.44s ease-in-out infinite; }
+.bra .bra-bo { width: 210px; height: 210px; border-radius: 30%; background: transparent; box-shadow: none;
+  -webkit-mask-image: radial-gradient(closest-side, #000 78%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 78%, transparent 100%); }
+.bra-words { grid-area: words; justify-self: center; max-width: 34em; }
+.bra-h2 { margin: 8px 0 4px; font-size: 1.55rem; line-height: 1.25; font-weight: 700; color: #fff; }
+.bra-sub { margin: 0; min-height: 1.5em; color: #dfe6f3; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.bra-sub:empty { min-height: 0; }
+.bra .bos-loader-line { margin: 14px auto 0; }
+.bra.is-ready .bos-loader-line, .bra.is-error .bos-loader-line, .bra.is-filled .bos-loader-line { display: none; }
+.bra-notes:empty { display: none; }
+.bra-note { margin: 14px 0 0; color: #cfd8ea; font-size: .92rem; line-height: 1.5; }
+.bra-warn { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; border-left: 3px solid var(--bos-gold);
+  background: rgba(251, 181, 11, .12); color: #ffe7a8; font-size: .9rem; line-height: 1.45; }
+.bra-acts { grid-area: acts; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
+.bra-acts:empty { display: none; }
+.bra-acts .bos-btn svg { width: 16px; height: 16px; flex: none; }
+.bra.is-error .bra-bo-spot::before { animation: none; opacity: .35; }
+.bra.is-error .bo .bo-jump { opacity: 0 !important; }
+.bra.is-error .bo.is-hopping .bo-face, .bra.is-error .bo.is-hopping .bo-dots { opacity: 1; }
+
+/* the page: beside Bo, the height of the window */
+.bra-paper-wrap { grid-area: paper; position: relative; display: none; min-height: 0; }
+.bra.is-doc .bra-stage, .bra.is-ready .bra-stage { grid-template-columns: 250px minmax(0, 660px);
+  grid-template-rows: auto 1fr auto; grid-template-areas: "bo paper" "words paper" ". acts"; text-align: left; }
+.bra.is-doc .bra-bo-spot, .bra.is-ready .bra-bo-spot { justify-self: start; align-self: end; }
+.bra.is-doc .bra-bo, .bra.is-ready .bra-bo { width: 150px; height: 150px; }
+.bra.is-doc .bra-words, .bra.is-ready .bra-words { justify-self: stretch; align-self: start; }
+.bra.is-doc .bos-loader-line { margin-left: 0; }
+.bra.is-doc .bra-paper-wrap, .bra.is-ready .bra-paper-wrap { display: block; height: min(calc(100vh - 150px), 880px);
+  animation: bra-grow .7s cubic-bezier(.2, .8, .2, 1) both; transform-origin: 0 30%; }
+@keyframes bra-grow { from { opacity: 0; transform: translateX(-190px) scale(.12); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
+.bra.is-doc .bra-acts, .bra.is-ready .bra-acts { justify-content: center; margin-top: 6px; }
+.bra-paper { position: relative; box-sizing: border-box; height: 100%; overflow: auto; overscroll-behavior: contain;
+  padding: 40px 46px 48px; border-radius: 6px; background: #fff; color: #1b2433; text-align: left;
+  font: 13.5px/1.45 "Times New Roman", Times, Georgia, serif;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .08); transition: box-shadow .4s ease; }
+.bra.is-ready .bra-paper { box-shadow: 0 0 0 3px var(--bos-gold), 0 30px 80px rgba(0, 0, 0, .45); }
+.bra-paper p, .bra-paper h3, .bra-paper h4 { margin: 0; }
+.bra-uni { text-align: center; font-weight: 700; font-size: 15px; letter-spacing: .04em; text-transform: uppercase; color: var(--bos-navy); }
+.bra-dept { text-align: center; font-size: 13px; color: #46536a; }
+.bra-dept::after { content: ""; display: block; width: 64px; height: 2px; margin: 10px auto 0; background: var(--bos-gold); }
+.bra-title { margin-top: 14px !important; text-align: center; font-size: 19px; line-height: 1.3; color: var(--bos-navy); }
+.bra-meta { text-align: center; font-size: 12.5px; color: #5b6780; margin-bottom: 4px !important; }
+.bra-h { margin: 16px 0 6px !important; padding-bottom: 3px; border-bottom: 1px solid #dde3ee;
+  font-size: 12.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--bos-navy); }
+.bra-li { display: flex; gap: 8px; margin-bottom: 4px !important; }
+.bra-li > span { flex: 1; min-width: 0; }
+.bra-li.is-dot::before { content: "•"; flex: none; color: var(--bos-gold-ink); }
+.bra-n { flex: none; min-width: 2.8em; color: var(--bos-navy); }
+.bra-tag { align-self: flex-start; flex: none; padding: 0 6px; border-radius: 4px; background: #fff4d6;
+  color: var(--bos-gold-ink); font: 600 10.5px/1.7 var(--font, Roboto, system-ui, sans-serif); font-style: normal; white-space: nowrap; }
+.bra-kv { display: grid; grid-template-columns: 170px 1fr; gap: 10px; margin-bottom: 4px !important; }
+.bra-kv b { color: var(--bos-navy); }
+.bra-sem { margin: 10px 0 4px !important; padding: 2px 8px; border-radius: 3px; background: #f1f4f9; font-weight: 700; font-size: 12.5px; color: #12305f; }
+.bra-row, .bra-brief { display: grid; grid-template-columns: 96px 1fr auto; gap: 10px; padding: 3px 0; border-bottom: 1px dashed #e3e8f0; }
+.bra-row code, .bra-brief code { font: 600 11.5px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--bos-navy); }
+.bra-row i, .bra-brief i { font-style: normal; color: #5b6780; white-space: nowrap; }
+.bra-more { margin-top: 6px !important; font-style: italic; color: var(--bos-gold-ink); }
+.bra-course { display: flex; align-items: baseline; gap: 10px; margin: 18px 0 4px !important; font-size: 16px; color: var(--bos-navy); }
+.bra-course code { flex: none; padding: 1px 8px; border-radius: 4px; background: var(--bos-navy); color: #fff;
+  font: 600 11.5px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.bra-brief:first-of-type { margin-top: 10px; }
+.bra-unit { display: flex; gap: 8px; margin-top: 6px !important; }
+.bra-unit b { flex: none; color: var(--bos-navy); }
+.bra-unit span { font-weight: 700; }
+.bra-unit i { margin-left: auto; font-style: normal; color: #5b6780; white-space: nowrap; }
+.bra-p { margin: 2px 0 4px !important; color: #2b3547; }
+/* a line still to come: a soft grey bar where its words will be */
+.bra-wait, .bra-wait *, .bra-wait::before { color: transparent !important; border-color: transparent !important; }
+.bra-wait { background: repeating-linear-gradient(180deg, transparent 0 .38em, #edf1f7 .38em 1.08em, transparent 1.08em 1.45em) !important; border-radius: 3px; }
+.bra-wait code, .bra-wait .bra-tag, .bra-wait::before, .bra-wait::after { background: none !important; }
+.bra-wait.bra-uni, .bra-wait.bra-dept, .bra-wait.bra-title, .bra-wait.bra-meta { background-size: 60% 100% !important; background-position: center !important; background-repeat: no-repeat !important; }
+.bra-in { animation: bra-ink .7s ease-out 1; }
+@keyframes bra-ink { from { background-color: rgba(251, 181, 11, .22); } to { background-color: transparent; } }
+/* the gold line going down the page as it fills */
+.bra-scan { position: absolute; left: 12px; right: 12px; top: 0; height: 2px; border-radius: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--bos-gold) 20%, var(--bos-gold-soft) 50%, var(--bos-gold) 80%, transparent);
+  box-shadow: 0 0 12px 2px rgba(251, 181, 11, .55); opacity: 0; transition: transform .16s linear, opacity .3s ease; }
+.bra.is-doc .bra-scan { opacity: 1; }
+.bra.is-filled .bra-scan, .bra.is-ready .bra-scan { opacity: 0; }
+/* done: the tick, and the gold burst */
+.bra.is-ready .bra-h2::before { content: "✓"; display: inline-grid; place-items: center; width: 1.3em; height: 1.3em;
+  margin-right: .45em; border-radius: 50%; background: var(--bos-gold); color: var(--bos-navy); font-size: .8em;
+  vertical-align: .08em; animation: bra-pop .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes bra-pop { from { transform: scale(0); } to { transform: scale(1); } }
+.bra-sparks { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 2; }
+.bra-sparks i { position: absolute; width: 11px; height: 11px; margin: -5.5px; border-radius: 50%;
+  background: radial-gradient(circle, #fff7d6 0, var(--bos-gold-soft) 40%, var(--bos-gold) 70%);
+  box-shadow: 0 0 10px rgba(251, 181, 11, .8); animation: bra-spark 1.2s cubic-bezier(.15, .7, .3, 1) both; }
+.bra-sparks i:nth-child(3n) { width: 7px; height: 7px; margin: -3.5px; border-radius: 1px; }
+@keyframes bra-spark { from { transform: translate(0, 0) scale(.4); opacity: 1; }
+  70% { opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
+::view-transition-group(bra-bo) { animation-duration: .55s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+
+@media (max-width: 760px) {
+  .bra-stage { padding: 20px 16px 24px; }
+  .bra .bra-bo { width: 160px; height: 160px; }
+  .bra-h2 { font-size: 1.3rem; }
+  .bra.is-doc .bra-stage, .bra.is-ready .bra-stage { height: 100%; min-height: 0; padding: 14px 16px 16px; gap: 10px 14px;
+    grid-template-columns: 72px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "bo words" "paper paper" "acts acts"; align-content: stretch; }
+  .bra.is-doc .bra-bo-spot, .bra.is-ready .bra-bo-spot { align-self: start; }
+  .bra.is-doc .bra-bo, .bra.is-ready .bra-bo { width: 72px; height: 72px; }
+  .bra.is-doc .bra-h2, .bra.is-ready .bra-h2 { margin-top: 2px; font-size: 1.1rem; }
+  .bra.is-doc .bra-sub, .bra.is-ready .bra-sub { font-size: .88rem; }
+  .bra.is-doc .bos-loader-line { display: none; }
+  .bra-note { margin-top: 6px; font-size: .84rem; }
+  .bra-warn { font-size: .82rem; }
+  .bra.is-doc .bra-paper-wrap, .bra.is-ready .bra-paper-wrap { height: auto; transform-origin: 10% 0; animation-name: bra-grow-up; }
+  @keyframes bra-grow-up { from { opacity: 0; transform: translateY(-60px) scale(.12); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
+  .bra-paper { padding: 22px 18px 28px; font-size: 12.5px; }
+  .bra-kv { grid-template-columns: 1fr; gap: 0; }
+  .bra-row, .bra-brief { grid-template-columns: 78px 1fr auto; gap: 8px; }
+  .bra-acts { gap: 8px; margin-top: 0; }
+  .bra-acts .bos-btn { flex: 1 1 40%; justify-content: center; padding: 10px 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bra, .bra *, .bra *::before, .bra *::after { animation: none !important; transition: none !important; }
+  ::view-transition-group(bra-bo) { animation: none; }
+}
+@media print { .bra { display: none !important; } }
+
+/* ------------------------------------------------------------ dark theme
+   (bos.css is not run through tools/make_dark_css.py: the navy stages and
+   the white page of the Replicate animation look the same in both themes) */
+html[data-theme="dark"] .bos-ask { background: #131721; color: #ced8e6; box-shadow: 0 24px 64px rgba(0, 0, 0, .55); }
+html[data-theme="dark"] .bos-ask h2 { color: #e7edf6; }
+html[data-theme="dark"] .bos-ask p { color: #a9b6c8; }
+html[data-theme="dark"] .bos-undo { background: #0d2a58; box-shadow: 0 10px 30px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .1); }
+html[data-theme="dark"] .bos-dots { box-shadow: 0 0 0 1px rgba(255, 255, 255, .2); }
+
+/* ------------------------------------------------ the logo on sign-in */
+.bos-logo, .bos-mark { display: block; height: auto; }
+.login-bos { margin: 0 0 22px; --bos-logo-ink: #fff; --bos-logo-paper: var(--ink-900, #091324); }
+.login-bos .bos-logo { width: min(300px, 100%); }
+
+/* ------------------------------------------------------- reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .bo.is-talking .bo-dots i, .bo.is-waving .bo-frame, .bo.bo-bob .bo-frame { animation: none; }
+  .bos-dots i, .bos-loader-bo::before, .bos-loader-line::after { animation: none; }
+  .bos-loader-bo .bos-still { opacity: 1; }
+  .bos-loader-bo .bos-jump { opacity: 0; }
+  .bos-loader, .bos-undo { transition: none; }
+}
+
+@media print { .bos-loader, .bos-undo, .bos-ask { display: none !important; } }

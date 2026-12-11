@@ -188,13 +188,13 @@ in the section's `rules`.
 - Changing the academic year in Settings starts a fresh cycle; prior years stay intact.
 
 
-## Frontend (skill-mapping loader)
+## Loading and the mascot (BOS loader)
 
-The loader shown by "Extract skill mapping" is a small React + Tailwind component
-(`frontend/src/components/ui/modern-loader.tsx`, shadcn layout). It is built into
-`app/static/dist/skill-loader.{js,css}`, and those built files are committed, so the
-server needs no Node. To change it:
-
-```bash
-cd frontend && npm install && npm run build
-```
+Every wait in the portal uses Bo, the BOS mascot, on her navy stage — no spinners.
+`app/static/js/bos-loader.js` (`window.BOS`) gives the page loader (only when a page
+takes longer than 350 ms), the full-screen loader for long work, a small three-dot
+bubble for busy buttons, and the "Sign out?" question. `app/static/js/replicate-anim.js`
+plays the Replicate animation with the copied content. Styles: `app/static/css/bos.css`.
+Bo's pictures and the BOS logo are made once by `tools/make_bo_assets.py` and
+`tools/make_bos_logo.py` (Pillow, numpy, scipy, fontTools — build time only), and the
+results are committed.

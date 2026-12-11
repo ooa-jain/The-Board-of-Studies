@@ -93,7 +93,8 @@
 {# the test login: its test programme, chosen here, with every part filled #}
 {% set have_test = (data.programmes_offered or [])|selectattr('programme_code', 'equalto', 'TDEMOBCA')|list %}
 <div class="test-prog">
-  <img class="test-prog-art" src="{{ url_for('static', filename='img/bo.svg') }}" alt="" width="64" height="64">
+  {# Bo standing (bo.js draws her the same way) #}
+  <span class="bo test-prog-art" aria-hidden="true"><span class="bo-frame"><img class="bo-face" src="{{ url_for('static', filename='img/bo/bo-still.webp') }}" alt="" width="440" height="337"></span></span>
   <div class="test-prog-text">
     <strong>Test programme — TDEMOBCA</strong>
     <span>{% if have_test %}Added: its Curriculum, every batch’s Syllabus, each course’s revision and skill mapping are filled. Choose it again to fill it afresh.
@@ -288,8 +289,6 @@
       validate: {{ (url_for('dept.api_validate', stage_key=stage.key, programme_code=programme.programme_code) if programme else url_for('dept.api_validate', stage_key=stage.key))|tojson }},
       submit:   {{ (url_for('dept.api_submit', stage_key=stage.key, programme_code=programme.programme_code) if programme else url_for('dept.api_submit', stage_key=stage.key, back=('curriculum' if back_to else None)))|tojson }},
       upload:   {{ url_for('dept.api_upload')|tojson }},
-      // the React loader (frontend/ → app/static/dist), loaded when the skill mapping is extracted
-      skill_loader: {{ {'js': url_for('static', filename='dist/skill-loader.js'), 'css': url_for('static', filename='dist/skill-loader.css')}|tojson }},
       static:   {{ url_for('static', filename='')|tojson }},
       record:   {{ url_for('dept.api_record')|tojson }},
       submit_all: {{ url_for('dept.api_submit_all')|tojson }},
@@ -307,5 +306,6 @@
 <script src="{{ url_for('static', filename='js/review.js') }}"></script>
 <script src="{{ url_for('static', filename='js/submit-all.js') }}"></script>
 <script src="{{ url_for('static', filename='js/stage.js') }}"></script>
-{% if replicate %}<script src="{{ url_for('static', filename='js/replicate.js') }}"></script>{% endif %}
+{% if replicate %}<script src="{{ url_for('static', filename='js/replicate-anim.js') }}"></script>
+<script src="{{ url_for('static', filename='js/replicate.js') }}"></script>{% endif %}
 {% endblock %}

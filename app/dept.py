@@ -1116,7 +1116,13 @@ def replicate_ctx(sub, dept, programme, stage_key):
            "locked": PF.locked(sub, code, stage_key, acting()),
            "syllabus_url": url_for("dept.stage", stage_key="prog_syllabus", programme_code=code),
            "url": url_for("dept.api_replicate", programme_code=code,
-                          what="curriculum" if stage_key == "prog_curriculum" else "syllabus")}
+                          what="curriculum" if stage_key == "prog_curriculum" else "syllabus"),
+           # the result's Preview and Download: this page's document in the Office's template
+           "view_url": url_for("dept.programme_doc_view", programme_code=code,
+                               kind="c" if stage_key == "prog_curriculum" else "s"),
+           "docx_url": url_for("dept.programme_doc_file", programme_code=code,
+                               kind="c" if stage_key == "prog_curriculum" else "s"),
+           "dept_name": (dept or {}).get("dept_name") or ""}
     if stage_key == "prog_curriculum":
         out["sources"] = PF.curriculum_sources(sub, dept, code)
         out["has"] = PF.curriculum_filled(PF._data(sub, code, "prog_curriculum"))
@@ -2105,3 +2111,42 @@ def programme_report(programme_code):
     view = _submission_view(dept, programme_code, pick) if pick else None
     return render_template("dept/submission.html", dept=dept, programme=programme, groups=groups,
                            pick=pick, view=view, year=_year())
+
+
+def _own_programme(programme_code):
+    """This department's programme by its code, or 404."""
+    dept = _dept()
+    sub = get_or_create_submission(dept["dept_code"], _year())
+    programme = next((p for p in programmes_of(sub, dept) if p["programme_code"] == programme_code), None) \
+        or abort(404)
+    return dept, programme
+
+
+@bp.route("/programme/<programme_code>/<kind>.docx")
+@department_required
+def programme_doc_file(programme_code, kind):
+    """The programme's Curriculum ("c") or Syllabus ("s") in the Office's Word
+    template, as saved now — a draft too (the Replicate result's Download)."""
+    from .share import DOCX, generated_docx
+    if kind not in ("c", "s"):
+        abort(404)
+    dept, _programme = _own_programme(programme_code)
+    out = generated_docx(kind, dept["dept_code"], programme_code, _year()) or abort(404)
+    return send_file(out[0], as_attachment=True, download_name=out[1], mimetype=DOCX)
+
+
+@bp.route("/programme/<programme_code>/<kind>/view")
+@department_required
+def programme_doc_view(programme_code, kind):
+    """The same document on a page, as the Word file lays it out, with its
+    Download button (the Replicate result's Preview)."""
+    from .docgen import to_view
+    from .share import GENERATED, generated_docx
+    if kind not in ("c", "s"):
+        abort(404)
+    dept, _programme = _own_programme(programme_code)
+    out = generated_docx(kind, dept["dept_code"], programme_code, _year()) or abort(404)
+    return render_template("share/generated.html", view=to_view(out[0]), dept=dept, year=_year(),
+                           title=GENERATED[kind], programme_code=programme_code, file_name=out[1],
+                           download_url=url_for("dept.programme_doc_file", programme_code=programme_code, kind=kind),
+                           hide_chrome=True)

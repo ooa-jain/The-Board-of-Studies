@@ -140,6 +140,48 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **The BOS mascot, one loader, and the Replicate animation** (Dec 2026):
+  - **New Bo.** The navy-and-gold chat-bubble mascot replaces the orange folder in the portal
+    and keeps the name Bo. `bo.js` keeps its API (`make`, `talk`, `quiet`, `wave`, `hop`,
+    `say`) and draws her from `app/static/img/bo/` (`bo-jump.webp` 9 frames, `bo-still`,
+    `bo-face`). Those are made by `tools/make_bo_assets.py` from `tools/brand/bo-jump.gif`.
+    Her pictures have a navy ground (#091f43), so she always stands on a navy stage and the
+    picture's edges are masked into it.
+  - **BOS logo.** `tools/make_bos_logo.py` makes `img/bos-logo.svg`, `bos-mark.svg` and the
+    partials `_bos_logo.html` / `_bos_mark.html`. It is used on the sign-in page and the
+    loader only; the menu keeps the JAIN logo.
+  - **One loader** (`static/js/bos-loader.js`, `window.BOS`, styles in `static/css/bos.css`).
+    `bos.css` is not run through make_dark_css; it carries its own dark rules.
+    - `BOS.loader.show(msg)` → `{update, done, fail}`: the navy stage, with Try again / Close
+      on fail.
+    - `BOS.busy(button, msg)`: dots on a button.
+    - `BOS.go(url, msg)`: go to a page from code, with the stage at once.
+    - Page changes show the stage only when the next page is slow (350 ms). It is carried
+      onto the new page from its first paint (sessionStorage `bos.nav`, `html.bos-arriving`).
+      When stage.js saves before following a link, the stage waits for the real
+      `beforeunload`.
+    - There are no spinners left. The old grey page skeleton, the React skill-mapping loader
+      (`frontend/`, `static/dist/skill-loader.*`) and LoaderOne are gone; the skill-mapping
+      extraction shows Bo hopping.
+  - **Replicate animation** (`static/js/replicate-anim.js`, `window.BosReplicate`, used by
+    `replicate.js`), Curriculum and Syllabus:
+    1. Bo hops: "Preparing…", lasting exactly as long as the save and the copy.
+    2. After the copy is read back, a page grows out of her and fills top to bottom with
+       the REAL copied content (Skip finishes it).
+    3. A gold burst, "ready!", and Preview / Edit / Download / Continue.
+    - Preview and Download are the new routes `/department/programme/<code>/<c|s>/view` and
+      `/<c|s>.docx`, for the department's own programme only.
+    - A fault gives "That didn't work", with the server's words and Try again.
+    - kept / locked / nothing gives a kind heading with only Close.
+    - Reduced motion: no hopping, the page shown filled. The old box-by-box walk is gone; the
+      `?replicated=` reload stays as the fallback.
+  - **Sign out asks first** ("Are you sure you want to sign out?").
+  - **Undo / Redo** on the form pages (stage.js):
+    - a floating bar, plus Ctrl/Cmd+Z and Ctrl+Y / Ctrl+Shift+Z outside text boxes;
+    - snapshots after 600 ms of quiet, keeping 50;
+    - an undo is saved like any edit.
+  - The Help video and manual still show the old Bo (`img/bo.svg` is kept for them) until
+    they are made again.
 - **What's new** (`app/news.py`, `templates/_news.html`, `static/js/news.js`):
   "Replicate from another programme" told to every department login, 11–25 Dec
   2026 (Indian dates). A pop-up with Bo (Skip for now / See how it works →, a

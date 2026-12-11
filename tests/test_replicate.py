@@ -366,21 +366,40 @@ def test_the_test_login_is_sent_to_choose_its_test_programme(app):
         assert "test_url" not in r
 
 
-def test_the_curriculum_copy_walks_box_by_box_in_place():
+def test_the_copy_plays_in_the_replicate_animation_with_what_was_copied():
+    """The copy is shown in the Replicate animation (replicate-anim.js): Bo jumps while the
+    portal copies; the copy is read back from the page as the portal now serves it, put in
+    the form (no reload) and filled into the page; then "ready" and its four buttons."""
     import pathlib
     root = pathlib.Path(__file__).parent.parent
     js = (root / "app/static/js/replicate.js").read_text()
+    anim = (root / "app/static/js/replicate-anim.js").read_text()
     stage = (root / "app/static/js/stage.js").read_text()
-    css = (root / "app/static/css/app.css").read_text()
-    # the copy shown in place (no reload), box by box
+    css = (root / "app/static/css/bos.css").read_text()
+    # the copy shown in place (no reload), from what the page would open with
     assert "window.__stageLoad = d =>" in stage
-    assert "function walk(from)" in js and "box by box" in js and "Finish now" in js
-    assert 'id="stage-data"' in js           # what the page would open with, read from the page
-    # then the big screen: filled, the time saved, and check it
+    assert 'id="stage-data"' in js and "window.__stageLoad(d);" in js
+    assert "function walk(" not in js and "Finish now" not in js          # the box-by-box walk is gone
+    # every step follows a real state: start, then only after the copy is read back, the page
+    assert js.index('const a = anim("c");') < js.index("await post(R.url, { source: from, mode })") \
+        < js.index("pageData()", js.index("async function copyCurriculum")) < js.index("await a.build(")
+    assert "failWith(a, r, () => copyCurriculum(from, mode)" in js and "a.fail((r && (r.detail || r.error))" in js
+    # nothing copied because all is there, the page is submitted, or nothing is filled: said kindly, no "Try again"
+    assert 'kept: "Nothing new to copy"' in js and 'title ? { title, onClose } : { retry, onClose }' in js
+    # Preview, Edit, Download, Continue
+    for part in ('label: "Preview"', 'label: "Edit"', 'label: "Download"', "Continue to the Syllabus →",
+                 "R.view_url", "R.docx_url", "Continue with ${codes[0]} →"):
+        assert part in js, part
+    for words in ("Preparing your ${what}…", "Filling your ${what}…", "Your ${what} is ready!", "You saved ${duration(r.seconds)}",
+                  "Skip", "Try again", "prefers-reduced-motion"):
+        assert words in anim, words
+    for cls in (".bra", ".bra-paper", ".bra-wait", ".bra-scan", ".bra-sparks", ".bra.is-ready"):
+        assert cls in css, cls
+    # still, if the copy cannot be read back: the reload and the big screen
     assert "The Curriculum has been filled." in js and "You have saved ${duration(saved)}." in js
     assert "Please check the Curriculum if you need to edit, add or delete some of the courses." in js
-    for cls in (".rp-walker", ".rp-walkbar", ".rp-blank", ".rp-filled"):
-        assert cls in css
+    page = (root / "app/templates/dept/stage.html").read_text()
+    assert page.index("js/replicate-anim.js") < page.index("js/replicate.js")
 
 
 def _pos(app, year, code, pos, psos):

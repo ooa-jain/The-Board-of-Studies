@@ -2876,18 +2876,6 @@ footer.site { border-radius: 0; }
   .sk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* the page-to-page skeleton: covers the page below the top bar while the next
-   one is on its way, so a slow network never looks like a frozen click */
-/* the whole window, under the top bar: with the bar drawn in to its floating
-   pill on a scrolled page, nothing of the page being left shows around it */
-.page-skeleton {
-  position: fixed; left: 0; right: 0; bottom: 0; top: 0; z-index: 35;
-  background: var(--lv-bg, #f4f5f7); overflow: hidden; padding-top: 110px;
-  opacity: 0; transition: opacity .18s ease;
-}
-.page-skeleton.is-on { opacity: 1; }
-.page-skeleton[hidden] { display: none; }
-
 /* file previews shimmer until their picture arrives */
 .file-thumb:not(.is-drawn) {
   background: linear-gradient(90deg, #e4e7ec 0%, #f4f5f7 45%, #e4e7ec 90%);
@@ -3678,25 +3666,6 @@ a.pflow-card:hover { box-shadow: 0 10px 22px -12px rgba(43, 54, 71, .4); }
   .topbar.is-shrunk .wrap { width: calc(100% - 20px); }
   .nav-pill { display: none; }
 }
-
-/* ---------- LoaderOne (after Aceternity UI): three dots that bounce in turn ---------- */
-.loader-one { display: inline-flex; align-items: center; gap: 6px; height: 22px; }
-.loader-one i {
-  width: 10px; height: 10px; border-radius: 50%; display: block;
-  background: linear-gradient(to bottom, #d4d4d4, #a3a3a3);
-  border: 1px solid #d4d4d4;
-  animation: loader-one .9s ease-in-out infinite;
-}
-.loader-one i:nth-child(2) { animation-delay: .2s; }
-.loader-one i:nth-child(3) { animation-delay: .4s; }
-@keyframes loader-one { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(10px); } }
-.loader-one.is-gold i { background: linear-gradient(to bottom, #0e2a5c, #091324); border-color: #0e2a5c; }
-.loader-one.is-light i { background: linear-gradient(to bottom, #fff, #e4e7ec); border-color: #fff; }
-.loader-center { display: flex; justify-content: center; margin: 4px auto 18px; }
-.btn .loader-one { height: 16px; gap: 4px; margin-right: 8px; vertical-align: middle; }
-.btn .loader-one i { width: 7px; height: 7px; animation-name: loader-one-sm; }
-@keyframes loader-one-sm { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(4px); } }
-@media (prefers-reduced-motion: reduce) { .loader-one i { animation: none; } }
 
 /* ---------- My Submission: the container scroll (after Aceternity UI) ---------- */
 .cs { perspective: 1000px; padding: 30px 0 10px; }
@@ -4739,10 +4708,6 @@ body.has-side .dev-banner, body.has-side .site-banner { margin: 0; }
 .danger-zone .flex { gap: 10px; flex-wrap: wrap; }
 .danger-zone input { padding: 8px 12px; border: 1px solid #e3c4c0; border-radius: 9px; min-width: 240px; }
 
-/* the Office's pages: the sidebar stays, the page beside it waits */
-body.has-side .page-skeleton { left: var(--side-w); padding-top: 40px; z-index: 55; }
-@media (max-width: 900px) { body.has-side .page-skeleton { left: 0; padding-top: 100px; } }
-
 /* ==========================================================================
    A department's welcome scene, once after signing in (templates/_intro.html)
    ========================================================================== */
@@ -5564,13 +5529,9 @@ body.is-intro { margin: 0; background: #060c1a; color: #fff; }
 .sk-top-go { animation: sk-pulse 1.6s ease-in-out infinite; }
 @keyframes sk-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(242, 177, 52, .55); } 50% { box-shadow: 0 0 0 8px rgba(242, 177, 52, 0); } }
 
-/* the loader while the skill mapping is extracted: the React loader
-   (app/static/dist/skill-loader.*), a plain spinner until it has loaded */
+/* the loader while the skill mapping is extracted: Bo on her navy stage
+   (.skl-bo — in bos.css, the same in both themes), saying the step in hand */
 .skl { display: grid; gap: 14px; }
-.skl-react { min-height: 300px; display: grid; place-items: center; }
-.skl-react > div { width: 100%; }
-.skl-fallback { width: 42px; height: 42px; border-radius: 50%; border: 4px solid #dbe4f0; border-top-color: #2f7de1;
-  animation: skl-spin .8s linear infinite; }
 .skl-status { display: flex; align-items: baseline; gap: 12px; }
 .skl-pct { font-size: 1.6rem; color: var(--navy, #0e3d7c); min-width: 64px; }
 .skl-now { color: var(--muted, #5f6672); font-size: .9rem; }
@@ -5583,10 +5544,11 @@ body.is-intro { margin: 0; background: #060c1a; color: #fff; }
 .skl-step { display: flex; align-items: center; gap: 10px; font-size: .86rem; color: #9aa3b2; }
 .skl-tick { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #d3dbe7; flex: none; }
 .skl-step.is-now { color: var(--navy, #0e3d7c); font-weight: 600; }
-.skl-step.is-now .skl-tick { border-color: #2f7de1; border-top-color: transparent; animation: skl-spin .8s linear infinite; }
+.skl-step.is-now .skl-tick { border-color: var(--bos-gold, #fbb50b); background: var(--bos-gold-soft, #ffd56a);
+  animation: skl-pulse 1s ease-in-out infinite; }
 .skl-step.is-done { color: #2f8a55; }
 .skl-step.is-done .skl-tick { border-color: #22c55e; background: #22c55e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='white' stroke-width='2.2'/%3E%3C/svg%3E") center/14px no-repeat; }
-@keyframes skl-spin { to { transform: rotate(360deg); } }
+@keyframes skl-pulse { 50% { transform: scale(.7); opacity: .6; } }
 .skl-legend { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 @media (prefers-reduced-motion: reduce) { .skl-bar i, .sk-top-go, .skl-step.is-now .skl-tick { animation: none; } }
 
@@ -6033,23 +5995,6 @@ html.rp-screen-open { overflow: hidden; }
 .rv-box.is-flash { animation: rv-flash 1.4s ease-out 1; }
 @keyframes rv-flash { 0% { box-shadow: 0 0 0 0 rgba(45, 99, 200, .55); } 100% { box-shadow: 0 0 0 14px rgba(45, 99, 200, 0); } }
 @media (prefers-reduced-motion: reduce) { .rv-box.is-flash { animation: none; } }
-
-/* The Curriculum copied box by box (replicate.js): the mascot walks down the
-   form, each box filling as it passes, a bar with the count and Finish now */
-.rp-walker { position: fixed; left: 0; top: 0; z-index: 1200; width: 68px; height: 68px; object-fit: contain;
-  pointer-events: none; transition: transform .18s ease-out; filter: drop-shadow(0 6px 10px rgba(18, 48, 95, .25));
-  animation: rp-bob .5s ease-in-out infinite alternate; }
-@keyframes rp-bob { from { margin-top: 0; } to { margin-top: -6px; } }
-.rp-walkbar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 1201;
-  display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; background: #12305f;
-  color: #fff; box-shadow: 0 10px 30px rgba(18, 48, 95, .35); max-width: calc(100vw - 32px); flex-wrap: wrap; }
-.rp-walkbar .btn { background: #fff; color: #12305f; }
-.rp-walk-say { font-weight: 600; }
-.rp-walk-count { font-variant-numeric: tabular-nums; opacity: .85; }
-.rp-blank { color: transparent !important; }
-.rp-filled { animation: rp-fill .9s ease-out 1; }
-@keyframes rp-fill { 0% { background: #fde968; box-shadow: 0 0 0 3px #fde968; } 100% { background: inherit; box-shadow: none; } }
-@media (prefers-reduced-motion: reduce) { .rp-walker, .rp-filled { animation: none; } .rp-walker { transition: none; } }
 
 /* The Syllabus: the skill mapping to view, edit and acknowledge — then the
    course revision. */

@@ -49,7 +49,7 @@
     </ol>
 
     {% if error %}<div class="terms-error" role="alert">{{ error }}</div>{% endif %}
-    <form method="post" class="terms-form">
+    <form method="post" class="terms-form" data-loading="Opening your portal…">
       <input type="hidden" name="next" value="{{ nxt }}">
       <label class="terms-agree">
         <input type="checkbox" name="agree" id="terms-agree">
