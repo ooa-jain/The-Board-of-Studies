@@ -301,9 +301,11 @@ def _syllabus_row(c, batch_year, previous=False, objectives="", bca=False):
 
 # The Office's skill-mapped example (22BMTH6D22), word for word — the first
 # course "Fill sample syllabus" gives the test login, its skills not yet mapped
+# a new elective, taught in no earlier batch: "Revision: No" (nothing to revise)
 EVENT_MANAGEMENT_ROW = {"semester": 6, "nep_category": "Discipline Specific Elective (DSE)",
                         "course_code": "22BMTH6D22", "course_title": "Event Management",
-                        "l": 4, "t": 0, "p": 0, "e": 0, "credits": 4, "cia": 50, "ese": 50, "total_marks": 100}
+                        "l": 4, "t": 0, "p": 0, "e": 0, "credits": 4, "cia": 50, "ese": 50, "total_marks": 100,
+                        "revision": "No"}
 EVENT_MANAGEMENT = {
     "objectives": ("The objective is to provide students with a conceptual framework of Event Management, "
                    "Event Services, Conducting Event and Managing Public Relations."),
@@ -687,9 +689,7 @@ def with_revision(syllabus, sub, code):
         if not isinstance(c, dict):
             continue
         if not course_revisable(c, prev, skip):
-            # no previous version anywhere: answered "New course"
-            if str(c.get("course_code") or "").strip().upper() not in skip and not c.get("rev_band"):
-                c["rev_band"] = "new"
+            # "Revision: No" in the structure (a new course): nothing asked
             continue
         p = prev.get(str(c.get("course_code") or "").strip().upper()) or {}
         major = c.get("rev_band") == "major" if c.get("rev_band") else i % 3 == 0

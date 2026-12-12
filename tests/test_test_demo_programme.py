@@ -37,8 +37,13 @@ def test_the_demo_programme_has_every_part(app, client):
     rev = parts["prog_revision"]["data"]["courses"]
     assert rev and all(r["rev_band"] in ("major", "minor") and r["avg_change"] is not None for r in rev)
     revised = [c for c in courses if c.get("rev_band") in ("major", "minor")]
-    # a course with no previous version anywhere is answered "New course"
-    assert all(c.get("rev_band") in ("major", "minor", "new") for c in courses)
+    # every course answers less / greater than 30%, unless its structure row says "Revision: No"
+    # (Event Management, a new elective); "New course" is no longer an answer
+    not_rev = {str(r.get("course_code") or "").upper() for r in parts["prog_curriculum"]["data"]["semester_structure"]
+               if r.get("revision") == "No"}
+    assert all(c.get("rev_band") in ("major", "minor") or c["course_code"].upper() in not_rev for c in courses)
+    assert not any(c.get("rev_band") == "new" for c in courses)
+    assert "22BMTH6D22" in not_rev
     assert revised and all(m.get("pct") is not None and m.get("previous") for c in revised for m in c["modules"])
     batch = [k for k in parts if k.startswith("prog_syllabus_b")]
     assert batch, "each earlier batch filled"

@@ -323,7 +323,8 @@ DEPARTMENT_INFORMATION = {
                  "required": True, "min": 0, "max": 5000},
                 {"name": "students_first_year", "label": "Students in 1st year", "type": "integer",
                  "required": True, "min": 0, "max": 100000},
-                {"name": "students_final_semester", "label": "Students in the final semester",
+                # the key stays as it was saved; only the words changed
+                {"name": "students_final_semester", "label": "Students in the higher semester",
                  "type": "integer", "required": True, "min": 0, "max": 100000},
             ],
         },

@@ -229,19 +229,25 @@ def test_a_course_with_no_earlier_batch_here_takes_its_version_in_another_progra
     assert "26COM1C02" not in prev
 
 
-def test_a_new_course_is_asked_its_revision_too():
-    """No previous version anywhere: the course is still asked — "New
-    course" (nothing to revise), or less / greater than 30% with its
-    previous version typed by hand, which is then revised like the rest."""
+def test_a_course_with_no_previous_version_is_asked_less_or_greater_too():
+    """Only two answers: less or greater than 30%. No previous version
+    anywhere: the course is still asked, and its previous version is typed
+    by hand; a new course that is not revised is "Revision: No" in the
+    Programme structure. "New course" is no longer an answer."""
     import pathlib
-    from app.workflow import course_revisable, revision_gaps
+    from app.workflow import REVISION_BANDS, course_revisable
+    assert set(REVISION_BANDS) == {"major", "minor"}
     row = {"course_code": "X1", "modules": [{"title": "M", "revised": "Text"}]}
     assert not course_revisable(row, {}, set())
-    assert not course_revisable({**row, "rev_band": "new"}, {}, set())
     assert course_revisable({**row, "rev_band": "minor"}, {}, set())
     assert not course_revisable({**row, "rev_band": "minor"}, {}, {"X1"})
     stage = (pathlib.Path(__file__).parent.parent / "app/static/js/stage.js").read_text()
-    assert '"New course", "No previous version — nothing to revise: on to the next course"' in stage
+    assert '["new", "New course"' not in stage and 'new: "New course' not in stage and "is-three" not in stage
+    assert '["minor", "Less than 30%"' in stage and '["major", "Greater than 30%"' in stage
+    assert "type its previous version by hand under the modules" in stage
+    assert "set Revision: No for it in the Programme structure" in stage
+    # one saved as "New course" before is asked again
+    assert 'if (REV) data.forEach(r => { if (r && r.rev_band === "new") delete r.rev_band; });' in stage
     assert "const askable = r => REV && !NOT_REV.has(codeOf(r));" in stage
     # a course done: every course, and on to the next one
     assert "This course is done." in stage and "Stay on this course" in stage and "function coursesPopup" in stage

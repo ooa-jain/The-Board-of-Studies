@@ -6432,9 +6432,6 @@ html[data-theme="dark"] .rv-done-tick {
   background: #22c08a;
   color: #ffffff;
 }
-html[data-theme="dark"] .rv-ask-picks .rv-band[data-band="new"] strong {
-  color: #82e3c0;
-}
 html[data-theme="dark"] .rv-clist {
   border: 1px solid #273349;
 }

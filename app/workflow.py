@@ -1312,7 +1312,8 @@ def previous_courses(submission, programme_code) -> dict:
     keyed by the current syllabus's (or curriculum's) course codes. Not in
     this programme's earlier batches, a course also taught in another
     programme takes its version there (with "programme"). A course with no
-    earlier version anywhere is a new course: nothing to revise."""
+    earlier version anywhere has its previous version typed by hand, or is
+    "Revision: No" in the structure (a new course, nothing to revise)."""
     allp = submission.get("programmes") or {}
     progs = allp.get(programme_code, {})
     cur = [c for c in ((progs.get("prog_syllabus") or {}).get("data") or {}).get("courses") or []
@@ -1359,15 +1360,18 @@ def not_revised_codes(submission, programme_code) -> set:
     return out
 
 
-REVISION_BANDS = {"major": "Changed more than 30%", "minor": "Changed less than 30%",
-                  "new": "New course — nothing to revise"}
+# the two answers to "changed less or greater than 30%?" ("New course" is gone:
+# a course not revised is "Revision: No" in the Programme structure)
+REVISION_BANDS = {"major": "Changed more than 30%", "minor": "Changed less than 30%"}
 
 
 def course_revisable(row, prev, not_revised) -> bool:
     """A course revised in the Syllabus: it has an earlier version (or
     previous text typed in), or the department answered less / greater than
-    30% for it — and the structure does not say "Revision: No". A course with
-    no previous version answered "New course" is not revised."""
+    30% for it — and the structure does not say "Revision: No". A course
+    with no previous version found is asked less or greater than 30% all the
+    same, and its previous version is typed by hand; a new course that is not
+    revised is set to "Revision: No" in the structure."""
     code = str(row.get("course_code") or "").strip().upper()
     if code in not_revised:
         return False

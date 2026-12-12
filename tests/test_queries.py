@@ -17,7 +17,7 @@ def test_faculty_and_student_numbers_are_needed_to_submit(app, client):
     assert body["ok"] is False
     msgs = " ".join(i["message"] for i in body["issues"])
     assert "Number of faculty" in msgs and "Students in 1st year" in msgs
-    assert "Students in the final semester" in msgs
+    assert "Students in the higher semester" in msgs
 
     neg = dict(DEPT_INFO_OK, strength={"faculty_count": -1, "students_first_year": 10,
                                        "students_final_semester": 9})

@@ -4946,6 +4946,9 @@
        course. Submit once every course is done. (Course Revision is built
        from this; it has no page of its own.) */
     const REV = CTX.key === "prog_syllabus";
+    // "New course" is no longer an answer (a new course is "Revision: No" in the
+    // Programme structure): one saved before is asked again, less or greater than 30%
+    if (REV) data.forEach(r => { if (r && r.rev_band === "new") delete r.rev_band; });
     const PREV = CTX.prev_courses || {};
     const NOT_REV = new Set((CTX.not_revised || []).map(x => String(x).toUpperCase()));
     const codeOf = r => String((r && r.course_code) || "").trim().toUpperCase();
@@ -4957,10 +4960,8 @@
     // a previous version: from an earlier batch, or typed in by hand
     const hasPrev = r => !!prevOf(r) || (r.modules || []).some(m => m && String(m.previous || "").trim());
     const revisable = r => askable(r) && (hasPrev(r) || ["major", "minor"].includes(r.rev_band));
-    // answered: less / greater than 30% with each module's %, or — no
-    // previous version anywhere — "New course, nothing to revise"
-    const revDone = r => !askable(r) || (!hasPrev(r) && r.rev_band === "new") ||
-      (["major", "minor"].includes(r.rev_band) && (r.modules || []).filter(modWritten).every(m => pctOk(m.pct)));
+    // answered: less / greater than 30%, with each module's % of change
+    const revDone = r => !askable(r) || (["major", "minor"].includes(r.rev_band) && (r.modules || []).filter(modWritten).every(m => pctOk(m.pct)));
     // what a course's content still needs, as Submit checks it: its COs (each with its Bloom's level),
     // its modules, and its CO-PO-PSO Mapping with the Articulation of each column mapped
     const MAP_NAME = (() => {
@@ -6365,8 +6366,7 @@
       paint();
       return box;
     }
-    const REVISION_WORDS = { major: "Changed more than 30%", minor: "Changed less than 30%",
-                             new: "New course — nothing to revise" };
+    const REVISION_WORDS = { major: "Changed more than 30%", minor: "Changed less than 30%" };
 
     /* Revision, after the skill mapping. Under the modules: "Go to the
        course revision" — greyed out until the skill mapping is extracted. It
@@ -6379,7 +6379,6 @@
     // less or greater than 30%? — then the revision opens the matching way
     function setBand(row, v) {
       row.rev_band = v;
-      if (v === "new") { touch(); draw(); doneCheck(row); return; }
       fillPrevious(row);
       touch();
       if (v === "major") { openRevision(row); return; }
@@ -6399,13 +6398,13 @@
       win.appendChild(el("h3", "rv-ask-q", "Is there any change in your course — less than 30% or greater than 30%?"));
       const p = prevOf(row), none = !hasPrev(row);
       if (none) win.appendChild(el("p", "rv-ask-prev", "No previous version of this course was found in an earlier batch. " +
-        "A new course: nothing to revise. Revised: type its previous version by hand."));
+        "Choose less or greater than 30%, then type its previous version by hand under the modules. " +
+        "A new course that is not revised: set Revision: No for it in the Programme structure."));
       if (p) win.appendChild(el("p", "rv-ask-prev", (`Compared with ${p.code || ""} ${p.title || ""}, Batch of ${p.year}` +
         (p.programme ? ` (in ${p.programme})` : "")).replace(/\s+/g, " ")));
-      const picks = el("div", "rv-ask-picks" + (none ? " is-three" : ""));
+      const picks = el("div", "rv-ask-picks");
       [["minor", "Less than 30%", "The modules open: type each module's % of change beside it — its previous version is under it"],
        ["major", "Greater than 30%", "The Course Revision table pops up with every module — previous and revised side by side"]]
-        .concat(none ? [["new", "New course", "No previous version — nothing to revise: on to the next course"]] : [])
         .forEach(([v, t, hint]) => {
           const b = el("button", "rv-band" + (row.rev_band === v ? " is-on" : ""));
           b.type = "button";
@@ -6495,17 +6494,6 @@
         }
         const sum = el("div", "rv-sum");
         sum.appendChild(el("strong", "rv-chip", REVISION_WORDS[row.rev_band] || ""));
-        if (row.rev_band === "new") {
-          sum.appendChild(el("span", null, "No previous version — nothing to revise."));
-          if (!CTX.readonly) {
-            const ch = el("button", "btn btn-ghost btn-sm rv-change", "Change the answer");
-            ch.type = "button";
-            ch.addEventListener("click", () => askBand(row));
-            sum.appendChild(ch);
-          }
-          dyn.appendChild(sum);
-          return;
-        }
         const avg = average(row);
         const n = (row.modules || []).filter(modWritten).length;
         const typed = (row.modules || []).filter(m => modWritten(m) && pctOk(m.pct)).length;
