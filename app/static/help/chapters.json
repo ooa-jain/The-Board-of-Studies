@@ -3,72 +3,72 @@
   "title": "Signing in and your home page",
   "sub": "Sign in, say who you are, find your way",
   "start": 0.0,
-  "end": 115.37
+  "end": 115.85
  },
  {
   "title": "Department Information",
   "sub": "Stage 1 · the programmes you run",
-  "start": 115.37,
-  "end": 175.65
+  "start": 115.85,
+  "end": 176.29
  },
  {
   "title": "Pre-BoS",
   "sub": "Stage 2 · signed DIAC, DPAC and minutes",
-  "start": 175.65,
-  "end": 231.77
+  "start": 176.29,
+  "end": 232.93
  },
  {
   "title": "BoS Documents",
   "sub": "Stage 3 · the meeting and its documents",
-  "start": 231.77,
-  "end": 268.17
+  "start": 232.93,
+  "end": 269.37
  },
  {
   "title": "Curriculum",
   "sub": "Stage 4 · a programme's Curriculum",
-  "start": 268.17,
-  "end": 409.93
+  "start": 269.37,
+  "end": 412.73
  },
  {
   "title": "Replicate from another programme",
   "sub": "Its Curriculum and its courses, copied box by box",
-  "start": 409.93,
-  "end": 500.01
+  "start": 412.73,
+  "end": 504.81
  },
  {
   "title": "Syllabus",
   "sub": "One sheet per course",
-  "start": 500.01,
-  "end": 579.17
+  "start": 504.81,
+  "end": 584.29
  },
  {
   "title": "Skill mapping and course revision",
   "sub": "Extract, check, acknowledge — then less or greater than 30%",
-  "start": 579.17,
-  "end": 730.01
+  "start": 584.29,
+  "end": 737.53
  },
  {
   "title": "Earlier batches",
   "sub": "A Curriculum and a Syllabus for each earlier batch",
-  "start": 730.01,
-  "end": 760.49
+  "start": 737.53,
+  "end": 768.49
  },
  {
   "title": "Checking and submitting",
   "sub": "Autosave, the checks, Submit",
-  "start": 760.49,
-  "end": 898.41
+  "start": 768.49,
+  "end": 908.61
  },
  {
   "title": "Reports",
   "sub": "See your submission",
-  "start": 898.41,
-  "end": 936.13
+  "start": 908.61,
+  "end": 946.84
  },
  {
   "title": "Version history, password and help",
   "sub": "",
-  "start": 936.13,
-  "end": 1011.81
+  "start": 946.84,
+  "end": 1021.32
  }
 ]
