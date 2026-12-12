@@ -13,9 +13,12 @@ The GIF's ground is painted in three navies (#091f43 and two a shade lighter),
 with a shadow under Bo. It is cut away (cut_out), and the shadow round her feet
 stays as a soft see-through dark, so Bo stands on any page — white, grey or
 dark. Every picture is cropped the same, so the still and the jump line up when one
-replaces the other. Needs Pillow, numpy and scipy — only here, to make the
+replaces the other. Their version (a hash of the files) is written into bo.js,
+which puts it on their URLs. Needs Pillow, numpy and scipy — only here, to make the
 files; the portal itself just serves them.
 """
+import hashlib
+import re
 from pathlib import Path
 
 import numpy as np
@@ -25,6 +28,8 @@ from scipy import ndimage
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "tools" / "brand" / "bo-jump.gif"
 OUT = ROOT / "app" / "static" / "img" / "bo"
+BO_JS = ROOT / "app" / "static" / "js" / "bo.js"
+PICS = ("bo-face.webp", "bo-jump.webp", "bo-still.webp")
 CROP = (24, 0, 464, 337)          # every frame, with room for the jump and the gold lines
 GROUND = (9, 31, 67)               # #091f43
 # the only colours the GIF paints its open ground in (its own palette); the shadows
@@ -98,6 +103,22 @@ def cut_out(img, ref=None):
     return Image.fromarray(np.dstack([out.clip(0, 255), out_a * 255]).astype("uint8"), "RGBA")
 
 
+def pic_version():
+    """A short hash of the three pictures: bo.js puts it on their URLs."""
+    h = hashlib.sha256()
+    for name in PICS:
+        h.update((OUT / name).read_bytes())
+    return h.hexdigest()[:8]
+
+
+def stamp_version():
+    """Writes the pictures' version into bo.js (PIC_V), so a browser fetches the new ones."""
+    js = BO_JS.read_text(encoding="utf-8")
+    new = re.sub(r'const PIC_V = "[0-9a-f]+";', f'const PIC_V = "{pic_version()}";', js, count=1)
+    assert new != js or f'"{pic_version()}"' in js, "PIC_V not found in bo.js"
+    BO_JS.write_text(new, encoding="utf-8")
+
+
 def frames():
     im = Image.open(SRC)
     out = []
@@ -147,6 +168,7 @@ def main():
     cut[0].save(OUT / "bo-still.webp", quality=86, alpha_quality=90, method=6)
     mask, dots = face_dots(fr[0])
     cut_out(fill(fr[0], mask), ref=fr[0]).save(OUT / "bo-face.webp", quality=86, alpha_quality=90, method=6)
+    stamp_version()
     w, h = fr[0].size
     print(f"{w}x{h}, {len(fr)} frames at {ms} ms")
     for x, y, r in dots:

@@ -25,7 +25,11 @@
     const s = document.currentScript && document.currentScript.src;
     return s && /js\/bo\.js/.test(s) ? s.replace(/js\/bo\.js.*$/, "img/bo/") : "/static/img/bo/";
   })();
-  const PIC = { face: BASE + "bo-face.webp", still: BASE + "bo-still.webp", jump: BASE + "bo-jump.webp", jumpMs: 1440 };
+  // the pictures' version (tools/make_bo_assets.py writes it when it makes them): new pictures
+  // are new URLs, so no browser keeps the old ones (static files are kept for 30 days)
+  const PIC_V = "caf886de";
+  const PIC = { face: BASE + "bo-face.webp?v=" + PIC_V, still: BASE + "bo-still.webp?v=" + PIC_V,
+                jump: BASE + "bo-jump.webp?v=" + PIC_V, jumpMs: 1440 };
 
   const timers = new WeakMap();   // el → the talking timer
   const typing = new WeakMap();   // node → the typing timer

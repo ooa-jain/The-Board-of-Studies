@@ -28,7 +28,9 @@ sudo systemctl restart jain-bos-portal
 
 Use `./venv/bin/pip` / `./venv/bin/python` — system `pip` is locked on Ubuntu
 ("externally-managed-environment"). nginx serves `/static/` directly with
-`expires 30d`; static URLs carry `?v=<mtime>` so a deploy is picked up.
+`expires 30d`; static URLs carry `?v=<mtime>` so a deploy is picked up. The workflow page is a
+plain HTML file, so `/workflow` stamps its `/static/` links the same way; Bo's pictures carry
+`bo.js`'s `PIC_V` (a hash that `tools/make_bo_assets.py` writes when it remakes them).
 
 ## 2. How the person works (important)
 

@@ -85,8 +85,10 @@ def test_bo_guides_inside_the_portal():
 
 
 def test_the_workflow_page_has_bo_her_voice_and_the_scenes(client):
-    page = client.get("/workflow").get_data(as_text=True)
-    assert '<script src="/static/js/bo.js"></script>' in page and '<script src="/static/workflow/lines.js"></script>' in page
+    resp = client.get("/workflow")
+    page = resp.get_data(as_text=True)
+    assert re.search(r'<script src="/static/js/bo\.js\?v=\d+"></script>', page)
+    assert re.search(r'<script src="/static/workflow/lines\.js\?v=\d+"></script>', page)
     assert 'const VOICE_DIR = "/static/workflow/voice/"' in page and 'VOICE_DIR + "voice.json"' in page
     assert 'id="sound"' in page
     # the scenes: the Curriculum two ways, the Syllabus, the skill mapping and the revision
@@ -96,6 +98,25 @@ def test_the_workflow_page_has_bo_her_voice_and_the_scenes(client):
                   "Previous · 2025", "Revised · 2027", "% change", "Next course"):
         assert words in page, words
     assert client.get("/static/js/bo.js").status_code == 200
+
+
+def test_a_deploy_reaches_the_browser_not_last_month_s_files(client):
+    """Static files are kept for 30 days (deploy/nginx.conf), so every URL to one carries
+    its version: the workflow page (a plain HTML file) gets its files' dates stamped on,
+    and bo.js puts the pictures' version on their URLs."""
+    resp = client.get("/workflow")
+    page = resp.get_data(as_text=True)
+    assert resp.headers["Cache-Control"] == "no-cache"
+    v = int((STATIC / "css" / "bos.css").stat().st_mtime)
+    assert f'<link rel="stylesheet" href="/static/css/bos.css?v={v}">' in page
+    assert not re.search(r'(?:href|src)="/static/[^"?]+"', page)        # nothing left unstamped
+    # the pictures' version in bo.js is the hash of the pictures as they are now
+    # (tools/make_bo_assets.py writes it; run it after changing them)
+    sys.path.insert(0, str(ROOT / "tools"))
+    import make_bo_assets
+    js = (STATIC / "js" / "bo.js").read_text()
+    assert f'const PIC_V = "{make_bo_assets.pic_version()}";' in js
+    assert 'BASE + "bo-face.webp?v=" + PIC_V' in js and 'BASE + "bo-jump.webp?v=" + PIC_V' in js
 
 
 def test_every_line_bo_says_on_the_workflow_page_has_its_clip():

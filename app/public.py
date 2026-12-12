@@ -1,9 +1,11 @@
 """Public pages: the sign-in page and Help."""
 
 import json
+import re
+from pathlib import Path
 
-from flask import (Blueprint, abort, current_app, redirect, render_template, request, send_from_directory,
-                   session, url_for)
+from flask import (Blueprint, Response, abort, current_app, redirect, render_template, request,
+                   send_from_directory, session, url_for)
 
 from .db import get_db, settings
 from .workflow import get_or_create_submission, next_action, progress
@@ -133,11 +135,28 @@ def login_intro():
     return {"src": src, "poster": poster, "langs": [{"code": "en", "label": "English", "src": src, "on": True}]}
 
 
+_STATIC_REF = re.compile(r'((?:href|src)=")/static/([^"?#]+)(")')
+
+
 @bp.route("/workflow")
 def workflow():
     """How a submission moves through the portal: an animation anyone can
-    open, without signing in."""
-    return send_from_directory(current_app.static_folder + "/workflow", "index.html", max_age=0)
+    open, without signing in. It is a plain HTML file, so its own links to
+    /static/ (bo.js, bos.css, lines.js…) get the file's date stamped on here,
+    as url_for does for the portal's pages: static files are kept for 30
+    days, and a deploy must not leave a browser on the old ones."""
+    static = Path(current_app.static_folder)
+    page = (static / "workflow" / "index.html").read_text(encoding="utf-8")
+
+    def stamp(m):
+        try:
+            return f"{m.group(1)}/static/{m.group(2)}?v={int((static / m.group(2)).stat().st_mtime)}{m.group(3)}"
+        except OSError:
+            return m.group(0)
+
+    resp = Response(_STATIC_REF.sub(stamp, page), mimetype="text/html")
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
 
 
 def _resume_for(user):
