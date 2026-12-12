@@ -182,8 +182,11 @@ Status values: open, draft, submitted, returned, locked, approved.
        - The form is `inert` while writing; a `finally` (`restoreAll`) puts every box back,
          so the page always ends exactly as served. Undo takes the whole copy back off.
     3. The pen lifts; a ready card at the foot of the page: "Your … is ready!", time saved,
-       Preview / Download / Continue to the Syllabus → (or Continue with CODE →), ✕.
-       There is no Edit: the filled page is the form itself.
+       ✕. The Curriculum's card asks "Do you want to add, edit or delete anything in the
+       Curriculum?": "Yes, edit the Curriculum" (the card goes, the page scrolls to its top) or
+       "No, go to the Syllabus →". The Syllabus's card has "Continue with CODE →". Preview and
+       Download are small links under the buttons. No yellow on the card: the portal's navy
+       button (`.bos-btn-primary`), a green tick, a grey edge.
     - Preview and Download are the routes `/department/programme/<code>/<c|s>/view` and
       `/<c|s>.docx`, for the department's own programme only.
     - A fault gives "That didn't work", with the server's words and Try again.

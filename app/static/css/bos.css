@@ -98,11 +98,13 @@
 .bos-btn { appearance: none; border: 1px solid transparent; border-radius: 999px; padding: 10px 22px;
   font: inherit; font-weight: 600; font-size: .95rem; cursor: pointer; line-height: 1.2; text-decoration: none;
   display: inline-flex; align-items: center; gap: 8px; }
-.bos-btn-gold { background: var(--bos-gold); color: var(--bos-navy); }
-.bos-btn-gold:hover { background: var(--bos-gold-soft); }
 .bos-btn-ghost { background: #fff; color: var(--ink-800, #0f2440); border-color: #cfd6e2; }
 .bos-btn-ghost:hover { background: #eef1f6; }
-.bos-btn:focus-visible { outline: 3px solid var(--bos-gold-soft); outline-offset: 2px; }
+/* the portal's own main button: navy (blue in the dark theme) */
+.bos-btn-primary { background: #0e2a5c; color: #fff; }
+.bos-btn-primary:hover { background: #0b2249; }
+.bos-btn[aria-busy="true"] { opacity: .7; cursor: progress; }
+.bos-btn:focus-visible { outline: 3px solid rgba(37, 99, 235, .45); outline-offset: 2px; }
 .bos-loader-brand { position: absolute; left: 0; right: 0; bottom: max(18px, env(safe-area-inset-bottom));
   display: flex; align-items: center; justify-content: center; gap: 10px; opacity: .85;
   font-size: .72rem; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--ink-soft, #46536a);
@@ -224,11 +226,11 @@ tr.bw-row-in { animation: bw-in .35s ease-out both; }
   transform: scaleX(0); transform-origin: 0 50%; transition: transform .25s ease; }
 .bw-bar-acts { display: flex; gap: 8px; flex: none; }
 .bw-bar-acts .bos-btn { padding: 8px 14px; font-size: .85rem; }
-/* done: the card at the foot of the page, white, with a gold line round it */
+/* done: the card at the foot of the page, white as the portal, with a thin grey edge */
 .bw-card { position: fixed; z-index: 2147481500; left: 50%; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 58px);
   width: min(680px, calc(100vw - 32px)); box-sizing: border-box; display: flex; align-items: flex-start; gap: 18px;
   padding: 18px 20px; border-radius: 22px; color: var(--ink-800, #0f2440); text-align: left; background: #fff;
-  box-shadow: 0 24px 60px rgba(9, 19, 36, .18), 0 0 0 1.5px var(--bos-gold);
+  box-shadow: 0 24px 60px rgba(9, 19, 36, .18), 0 0 0 1px var(--line, #e4e7ec);
   transform: translate(-50%, 24px); opacity: 0; transition: transform .4s cubic-bezier(.2, .9, .25, 1.15), opacity .25s ease;
   font-family: var(--font, Roboto, system-ui, sans-serif); }
 .bw-card.is-on { transform: translate(-50%, 0); opacity: 1; }
@@ -237,19 +239,29 @@ tr.bw-row-in { animation: bw-in .35s ease-out both; }
 .bw-card-words { flex: 1; min-width: 0; }
 .bw-card-h { margin: 2px 0 4px; font-size: 1.25rem; line-height: 1.25; color: var(--ink-800, #0f2440); }
 .bw-card-h::before { content: "✓"; display: inline-grid; place-items: center; width: 1.3em; height: 1.3em;
-  margin-right: .4em; border-radius: 50%; background: var(--bos-gold); color: var(--bos-navy); font-size: .8em;
+  margin-right: .4em; border-radius: 50%; background: var(--ok, #1d6b3e); color: #fff; font-size: .8em;
   vertical-align: .08em; animation: bra-pop .5s cubic-bezier(.3, 1.6, .5, 1) .2s both; }
 .bw-card-s { margin: 0; color: var(--ink-soft, #46536a); font-variant-numeric: tabular-nums; }
 .bw-card-note { margin: 8px 0 0; color: var(--ink-faint, #566275); font-size: .9rem; line-height: 1.45; }
 .bw-card-warn { margin: 8px 0 0; padding: 7px 11px; border-radius: 10px; border-left: 3px solid var(--bos-gold);
   background: #fff7e0; color: var(--bos-gold-ink); font-size: .86rem; line-height: 1.45; }
-.bw-card-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.bw-card-q { margin: 14px 0 0; font-weight: 600; color: var(--ink-800, #0f2440); line-height: 1.4; }
+.bw-card-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .bw-card-acts .bos-btn { padding: 9px 16px; font-size: .9rem; }
 .bw-card-acts .bos-btn svg { width: 16px; height: 16px; flex: none; }
+.bw-card-links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 10px; }
+.bw-card-link { display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; font-size: .86rem; font-weight: 500;
+  color: var(--ink-soft, #46536a); text-decoration: none; }
+.bw-card-link:hover { color: var(--ink-800, #0f2440); text-decoration: underline; }
+.bw-card-link svg { width: 15px; height: 15px; flex: none; }
+.bw-card-link:focus-visible { outline: 2px solid var(--gold-500, #2563eb); outline-offset: 2px; border-radius: 4px; }
+/* its burst: the portal's blue, not gold */
+.bw-card .bra-sparks i { background: radial-gradient(circle, #fff 0, #93c5fd 40%, #2563eb 70%);
+  box-shadow: 0 0 10px rgba(37, 99, 235, .6); }
 .bw-card-x { position: absolute; top: 8px; right: 10px; width: 34px; height: 34px; border: 0; border-radius: 50%;
   background: transparent; color: var(--ink-soft, #46536a); font-size: 1.4rem; line-height: 1; cursor: pointer; }
 .bw-card-x:hover { background: #eef1f6; color: var(--ink-800, #0f2440); }
-.bw-card-x:focus-visible { outline: 2px solid var(--bos-gold); outline-offset: 1px; }
+.bw-card-x:focus-visible { outline: 2px solid var(--gold-500, #2563eb); outline-offset: 1px; }
 
 @media (max-width: 760px) {
   .bra-stage { padding: 20px 16px 24px; }
@@ -264,7 +276,7 @@ tr.bw-row-in { animation: bw-in .35s ease-out both; }
   .bw-card-h { font-size: 1.08rem; padding-right: 26px; }
   .bw-card-note { font-size: .84rem; }
   .bw-card-acts .bos-btn { flex: 1 1 40%; justify-content: center; padding: 9px 10px; }
-  .bw-card-acts .bos-btn-gold { flex-basis: 100%; }
+  .bw-card-acts .bos-btn-primary { flex-basis: 100%; }
   .bw-pen { transform-origin: 9px 111px; scale: .8; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -283,6 +295,8 @@ html[data-theme="dark"] .bos-loader-line { background: rgba(255, 255, 255, .12);
 html[data-theme="dark"] .bos-loader-brand { color: #a9b6c8; --bos-logo-ink: #fff; --bos-logo-paper: #131721; }
 html[data-theme="dark"] .bos-btn-ghost { background: transparent; color: #e7edf6; border-color: #3a4560; }
 html[data-theme="dark"] .bos-btn-ghost:hover { background: #1b2230; }
+html[data-theme="dark"] .bos-btn-primary { background: #1e55b8; color: #fff; }
+html[data-theme="dark"] .bos-btn-primary:hover { background: #2563c9; }
 html[data-theme="dark"] .skl-bo { background: #161d29; border-color: #2b3448; }
 html[data-theme="dark"] .skl-say { color: #e7edf6; }
 html[data-theme="dark"] .bw-bar, html[data-theme="dark"] .bw-card { background: #131721; color: #e7edf6; }
@@ -291,6 +305,10 @@ html[data-theme="dark"] .bw-bar-s, html[data-theme="dark"] .bw-card-s { color: #
 html[data-theme="dark"] .bw-bar-prog { background: #232b3a; }
 html[data-theme="dark"] .bw-card-h { color: #e7edf6; }
 html[data-theme="dark"] .bw-card-note { color: #a9b6c8; }
+html[data-theme="dark"] .bw-card-q { color: #e7edf6; }
+html[data-theme="dark"] .bw-card-link { color: #a9b6c8; }
+html[data-theme="dark"] .bw-card-link:hover { color: #fff; }
+html[data-theme="dark"] .bw-card-h::before { background: #2f9e5f; }
 html[data-theme="dark"] .bw-card-warn { background: rgba(251, 181, 11, .12); color: #ffe7a8; }
 html[data-theme="dark"] .bw-card-x { color: #a9b6c8; }
 html[data-theme="dark"] .bw-card-x:hover { background: #1b2230; color: #fff; }

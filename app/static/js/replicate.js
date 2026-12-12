@@ -12,7 +12,10 @@
    jumps while the portal copies; the copy is read back and put in the form,
    then Bo becomes a pen and writes it into this very page — the Curriculum
    section by section, the Syllabus course by course — and a card says "Your
-   curriculum is ready!": Preview, Download, Continue. If the copy cannot be
+   curriculum is ready!" and asks "Do you want to add, edit or delete anything
+   in the Curriculum?": Yes, edit the Curriculum (the card goes, the page
+   goes back to its top) or No, go to the Syllabus →; Preview and Download are
+   small links under them. If the copy cannot be
    read back, the page reloads and the big screen says it ("The Curriculum
    has been filled…").
 
@@ -199,7 +202,8 @@
   }
   const ICON = {
     eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
-    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>'
+    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>',
+    pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>'
   };
   const ctxFor = () => ({ programme: R.programme, name: R.name, dept_name: R.dept_name });
   // the animation, if replicate-anim.js is on the page
@@ -328,17 +332,29 @@
         const f = document.querySelector("#sections input:not([type=hidden]), #sections textarea, #sections select");
         if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* fine */ }
       };
-      a.ready({ seconds: r.seconds || 0, from, onClose: toForm, actions: [
-        { label: "Preview", icon: ICON.eye, href: R.view_url, blank: true },
-        { label: "Download", icon: ICON.down, href: R.docx_url, download: true },
-        { label: "Continue to the Syllabus →", kind: "gold", run: async (e) => {
-          const b = e.currentTarget;
-          b.setAttribute("aria-busy", "true");
-          await saveFirst();
-          if (window.__stageHold) window.__stageHold();
-          goTo(R.syllabus_url, "Opening the Syllabus…");
-        } }
-      ] });
+      // to edit: back to the top of the Curriculum, its first box ready to type in
+      const toEdit = () => {
+        const top = document.getElementById("sections");
+        if (top) top.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+        toForm();
+      };
+      // done: it asks whether anything is to be added, edited or deleted — edit here, or go on
+      a.ready({ seconds: r.seconds || 0, from, onClose: toForm,
+        question: "Do you want to add, edit or delete anything in the Curriculum?",
+        actions: [
+          { label: "Yes, edit the Curriculum", icon: ICON.pen, closes: true, run: toEdit },
+          { label: "No, go to the Syllabus →", kind: "primary", run: async (e) => {
+            const b = e.currentTarget;
+            b.setAttribute("aria-busy", "true");
+            await saveFirst();
+            if (window.__stageHold) window.__stageHold();
+            goTo(R.syllabus_url, "Opening the Syllabus…");
+          } }
+        ],
+        links: [
+          { label: "Preview", icon: ICON.eye, href: R.view_url, blank: true },
+          { label: "Download", icon: ICON.down, href: R.docx_url, download: true }
+        ] });
     }
     if (session.get(NO) !== "1") ask();
     return;
@@ -460,10 +476,11 @@
       // the page opens again at the course, so the list above shows what was copied
       a.ready({ seconds: r.seconds || 0, from, count: codes.length, mapping: r.mapping,
         onClose: () => goTo(at(last || codes[0]), "Opening the courses…"), actions: [
-        { label: "Preview", icon: ICON.eye, href: R.view_url, blank: true },
-        { label: "Download", icon: ICON.down, href: R.docx_url, download: true },
-        { label: codes[0] ? `Continue with ${codes[0]} →` : "Continue →", kind: "gold",
+        { label: codes[0] ? `Continue with ${codes[0]} →` : "Continue →", kind: "primary",
           run: () => goTo(at(codes[0]), codes[0] ? `Opening ${codes[0]}…` : "Opening the courses…") }
+      ], links: [
+        { label: "Preview", icon: ICON.eye, href: R.view_url, blank: true },
+        { label: "Download", icon: ICON.down, href: R.docx_url, download: true }
       ] });
     }
     if (session.get(NO) === "1") {

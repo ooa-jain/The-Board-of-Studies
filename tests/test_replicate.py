@@ -399,11 +399,25 @@ def test_bo_turns_into_a_pen_and_writes_the_copy_into_the_real_form():
     assert "failWith(a, r, () => copyCurriculum(from, mode)" in js and "a.fail((r && (r.detail || r.error))" in js
     # nothing copied because all is there, the page is submitted, or nothing is filled: said kindly, no "Try again"
     assert 'kept: "Nothing new to copy"' in js and 'title ? { title, onClose } : { retry, onClose }' in js
-    # the ready card: Preview, Download, Continue; the filled form is the page itself, so no Edit
-    for part in ('label: "Preview"', 'label: "Download"', "Continue to the Syllabus →",
-                 "R.view_url", "R.docx_url", "Continue with ${codes[0]} →"):
+    # the Curriculum's ready card asks what next: edit it here (the card goes, the page goes back
+    # to its top), or go on to the Syllabus; Preview and Download are small links under them
+    for part in ('question: "Do you want to add, edit or delete anything in the Curriculum?"',
+                 '{ label: "Yes, edit the Curriculum", icon: ICON.pen, closes: true, run: toEdit }',
+                 '{ label: "No, go to the Syllabus →", kind: "primary"', "goTo(R.syllabus_url, \"Opening the Syllabus…\")",
+                 'top.scrollIntoView(', 'label: "Preview"', 'label: "Download"', "R.view_url", "R.docx_url",
+                 "Continue with ${codes[0]} →"):
         assert part in js, part
-    assert 'label: "Edit"' not in js
+    assert js.count("links: [") == 2 and 'kind: "gold"' not in js + anim
+    for part in ('if (r.question) body.appendChild(el("p", "bw-card-q", r.question));',
+                 "b.closes", "{ shut(); if (b.run) b.run(e); }", '"bw-card-links"', '"bw-card-link"'):
+        assert part in anim, part
+    # no yellow on the card: the portal's navy button, a green tick, a grey edge, a blue burst
+    for rule in (".bos-btn-primary { background: #0e2a5c; color: #fff; }", ".bw-card-q {", ".bw-card-link {",
+                 "background: var(--ok, #1d6b3e); color: #fff;", "0 0 0 1px var(--line, #e4e7ec);",
+                 ".bw-card .bra-sparks i {", 'html[data-theme="dark"] .bos-btn-primary { background: #1e55b8;'):
+        assert rule in css, rule
+    card = css[css.index(".bw-card {"):css.index(".bw-card-warn {")]
+    assert "bos-gold" not in card and ".bos-btn-gold" not in css
     # the pen: Bo's face on it, the bar's words and buttons, the card
     for words in ("Preparing your ${what}…", 'cls: "bw-pen-bo"', "Writing ${g.label}", "Section ${i + 1} of ${n}",
                   "Course ${i + 1} of ${n}", "Finish now", "Skip this course", "Finish all now",

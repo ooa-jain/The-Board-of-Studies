@@ -142,8 +142,8 @@ SAY = {
     "replicate.walk": "Press Replicate. A pen writes the copy into the Curriculum, box by box, so you can see "
                       "what came in.",
     "replicate.finish": "No need to wait: Finish now fills in the rest at once.",
-    "replicate.done": "Done. It says how much time you have saved. Check the Curriculum, change only what differs, "
-                      "then go on to the Syllabus.",
+    "replicate.done": "Done. It says how much time you have saved, and asks if you want to add, edit or delete "
+                      "anything. Yes takes you back to the Curriculum to change it; No goes on to the Syllabus.",
     "replicate.syllabus": "The Syllabus offers the same: the courses also taught in other programmes, ready to "
                           "replicate, one by one or all at once.",
     "replicate.pen": "The pen writes each course into its sheet. Skip this course jumps to the next one; Finish "
@@ -869,7 +869,7 @@ def sec_replicate(r):
     r.wait(1.2)                                        # the sparks, and Bo's hop
     r.shot("replicate_done", ".bw-card")
     r.point(".bw-card", "replicate.done", scroll=False)
-    r.click(".bw-card .bos-btn-gold", nav=True, scroll=False)      # Continue to the Syllabus →
+    r.click(".bw-card .bos-btn-primary", nav=True, scroll=False)   # No, go to the Syllabus →
     r.page.locator(".rp-syl").wait_for(state="visible", timeout=15000)
     r.shot("replicate_syllabus", ".rp-syl")
     r.point(".rp-syl", "replicate.syllabus", scroll=False)
@@ -886,7 +886,7 @@ def sec_replicate(r):
     r.page.locator(".bw-card.is-on").wait_for(state="visible", timeout=120000)
     r.wait(1.2)
     r.point(".bw-card", "replicate.syldone", scroll=False)
-    r.click(".bw-card .bos-btn-gold", nav=True, scroll=False)      # Continue with <the first course> →
+    r.click(".bw-card .bos-btn-primary", nav=True, scroll=False)   # Continue with <the first course> →
 
 
 def sec_syllabus(r):
@@ -1384,9 +1384,10 @@ MANUAL = [
                "not here) or “Start over” (replace it with the copy).",
                "The Curriculum is copied, and Bo, as a pen, writes it into the form section by section, so you see "
                "what came in. “Finish now” on the bar at the foot fills in the rest at once.",
-               "A card says “Your Curriculum is ready!” with the time you have saved. Preview and Download show the "
-               "copy; close the card (×) to check the Curriculum and change what differs, or press “Continue to "
-               "the Syllabus →”.",
+               "A card says “Your Curriculum is ready!” with the time you have saved, and asks “Do you want to "
+               "add, edit or delete anything in the Curriculum?”. “Yes, edit the Curriculum” closes the card and "
+               "takes you to the top of the Curriculum to change what differs; “No, go to the Syllabus →” goes on. "
+               "Preview and Download, under them, show the copy.",
                "In the Syllabus, the courses also taught in other programmes are listed: “Replicate” one, or "
                "“Replicate all”. Each course's information stays this programme's own; its skill mapping and revision "
                "are done here, course by course. Its CO-PO-PSO Mapping comes along when the two programmes have "

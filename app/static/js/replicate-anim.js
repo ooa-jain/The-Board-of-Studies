@@ -16,9 +16,10 @@
          the Syllabus: each copied course opened in turn (__openSheet) and
          written part by part — the first at full pace, the rest quicker.
          Skip this course / Finish all now.
-     a.ready({seconds, from, count, mapping, actions, onClose})
-         the pen lifts; a card at the foot of the page: a gold burst, Bo hops,
-         "Your curriculum is ready!", and its buttons
+     a.ready({seconds, from, count, mapping, question, actions, links, onClose})
+         the pen lifts; a card at the foot of the page: a burst, Bo hops,
+         "Your curriculum is ready!", the question and its answers (one that
+         `closes` puts the card away first), and small links under them
 
    The writing only changes what the boxes SHOW (their values are blanked and
    typed back); what the page holds and saves is never touched, and whatever
@@ -479,7 +480,7 @@
         h.textContent = fo.title || "That didn't work";
         sub.textContent = msg || "Nothing was copied.";
         const list = [];
-        if (fo.retry) list.push({ label: "Try again", kind: "gold", run: () => { close(); fo.retry(); } });
+        if (fo.retry) list.push({ label: "Try again", kind: "primary", run: () => { close(); fo.retry(); } });
         list.push({ label: "Close", kind: "ghost", run: () => { close(); if (fo.onClose) fo.onClose(); } });
         fillButtons(acts, list);
         onEsc = () => { close(); if (fo.onClose) fo.onClose(); };
@@ -560,14 +561,6 @@
           : "Now each course: check its units, click Extract skill mapping, then go to the course revision.")));
         if (r.mapping === false) body.appendChild(el("p", "bw-card-warn", `${r.from} has other POs and PSOs than this programme, ` +
           "so each course's CO-PO-PSO Mapping is left for you to fill in."));
-        const cacts = el("div", "bw-card-acts");
-        fillButtons(cacts, r.actions || []);
-        body.appendChild(cacts);
-        const x = el("button", "bw-card-x", "×");
-        x.type = "button";
-        x.setAttribute("aria-label", "Close");
-        card.appendChild(spot); card.appendChild(body); card.appendChild(x);
-        document.body.appendChild(card);
         const shut = () => {
           document.removeEventListener("keydown", key);
           onEsc = null;
@@ -575,6 +568,30 @@
           setTimeout(() => card.remove(), reduce ? 0 : 280);
         };
         const closeIt = () => { shut(); if (r.onClose) r.onClose(); };
+        // what next: a question, and its answers (an answer that `closes` puts the card away first)
+        if (r.question) body.appendChild(el("p", "bw-card-q", r.question));
+        const cacts = el("div", "bw-card-acts");
+        fillButtons(cacts, (r.actions || []).map(b => b.closes
+          ? Object.assign({}, b, { run: e => { shut(); if (b.run) b.run(e); } }) : b));
+        body.appendChild(cacts);
+        // Preview, Download: small links under the answers
+        if (r.links && r.links.length) {
+          const lk = el("div", "bw-card-links");
+          r.links.forEach(l => {
+            const a = el("a", "bw-card-link", l.label);
+            a.href = l.href;
+            if (l.download) a.setAttribute("download", "");
+            if (l.blank) { a.target = "_blank"; a.rel = "noopener"; }
+            if (l.icon) a.insertAdjacentHTML("afterbegin", l.icon);
+            lk.appendChild(a);
+          });
+          body.appendChild(lk);
+        }
+        const x = el("button", "bw-card-x", "×");
+        x.type = "button";
+        x.setAttribute("aria-label", "Close");
+        card.appendChild(spot); card.appendChild(body); card.appendChild(x);
+        document.body.appendChild(card);
         x.addEventListener("click", closeIt);
         onEsc = closeIt;
         requestAnimationFrame(() => card.classList.add("is-on"));
@@ -582,7 +599,7 @@
           sparksAround(spot, 22, 120);
           if (window.Bo) window.Bo.hop(cbo);
         }, 260);
-        setTimeout(() => { const g = cacts.querySelector(".bos-btn-gold") || cacts.querySelector("a, button"); if (g) try { g.focus({ preventScroll: true }); } catch (_) { /* fine */ } }, 80);
+        setTimeout(() => { const g = cacts.querySelector(".bos-btn-primary") || cacts.querySelector("a, button"); if (g) try { g.focus({ preventScroll: true }); } catch (_) { /* fine */ } }, 80);
         return { close: shut, el: card };
       }
     };
