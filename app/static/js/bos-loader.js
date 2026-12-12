@@ -1,6 +1,6 @@
 /* The BOS loader — one way to wait, everywhere in the portal (styles: bos.css).
 
-   BOS.loader.show(msg, {delay})   the navy stage with Bo jumping and the words;
+   BOS.loader.show(msg, {delay})   the white stage with Bo jumping and the words;
                                    it shows only if the work takes longer than
                                    `delay` ms (350). Returns {update(msg), done(),
                                    fail(msg, {retry, title})}. There is only ever

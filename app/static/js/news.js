@@ -18,7 +18,7 @@
     fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
                  body: JSON.stringify({ do: what }) }).catch(function () {});
   }
-  // Bo, in the corner of the pop-up, on her navy tile (her standing picture if bo.js is not there)
+  // Bo, in the corner of the pop-up (her standing picture if bo.js is not there)
   function placeBo() {
     if (bo) return bo;
     var spot = d.querySelector(".news-bo");

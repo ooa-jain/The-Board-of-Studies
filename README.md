@@ -191,7 +191,7 @@ in the section's `rules`.
 
 ## Loading and the mascot (BOS loader)
 
-Every wait in the portal uses Bo, the BOS mascot, on her navy stage — no spinners.
+Every wait in the portal uses Bo, the BOS mascot, on a white stage — no spinners.
 `app/static/js/bos-loader.js` (`window.BOS`) gives the page loader (only when a page
 takes longer than 350 ms), the full-screen loader for long work, a small three-dot
 bubble for busy buttons, and the "Sign out?" question. `app/static/js/replicate-anim.js`

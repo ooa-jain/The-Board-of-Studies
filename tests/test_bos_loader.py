@@ -92,7 +92,29 @@ def test_undo_and_redo_on_the_form_pages():
     # a Replicate can be undone
     load = js[js.index("window.__stageLoad = d => {"):]
     assert "stamp();" in load[:load.index("};")]
-    assert ".bos-undo" in _read("app/static/css/bos.css")
+    css = _read("app/static/css/bos.css")
+    assert ".bos-undo" in css
+
+
+def test_undo_and_redo_are_two_arrows_in_the_top_bar():
+    js = _read("app/static/js/stage.js")
+    paint = js[js.index("function paintUndo() {"):]
+    paint = paint[:paint.index("\n  }\n")]
+    # placed in the bar at the top, at the start of its right side; nowhere else
+    assert 'document.querySelector(".erp-right")' in paint and "top.insertBefore(undoBar, top.firstChild);" in paint
+    assert "document.body.appendChild" not in paint
+    # only the arrow: the words are the tooltip and what a screen reader says
+    assert "b.innerHTML = ARROW[kind];" in paint and 'b.setAttribute("aria-label", label);' in paint
+    assert "bos-undo-sep" not in js and "bos-undo-sep" not in _read("app/static/css/bos.css")
+    assert "undoBtn.disabled = !past.length;" in paint and "redoBtn.disabled = !future.length;" in paint
+    # there from the start, greyed out until something is changed
+    opened = "current = CTX.readonly ? null : snapshot();"
+    assert "paintUndo();" in js[js.index(opened):js.index(opened) + 200]
+    # out of reach while the Replicate pen writes
+    assert 'document.documentElement.classList.contains("bw-writing")' in js
+    assert "html.bw-writing .bos-undo { visibility: hidden; }" in _read("app/static/css/bos.css")
+    # the bar is in every signed-in page
+    assert 'class="erp-right"' in _read("app/templates/base.html")
 
 
 def test_the_real_work_waits_with_bo_and_no_spinner():

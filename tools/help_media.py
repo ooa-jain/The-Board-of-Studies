@@ -228,7 +228,7 @@ OVERLAY_JS = r"""
 (() => {
   if (window.__help) return;
   const css = `
-  .demo-strip, #btn-sample, .demo-fill, .bos-undo { display: none !important; }
+  .demo-strip, #btn-sample, .demo-fill { display: none !important; }
   /* the Replicate pen's bar and its ready card: above the caption */
   .bw-bar, .bw-card { bottom: 150px !important; }
   #hx-cursor { position: fixed; left: -60px; top: -60px; width: 30px; height: 30px; z-index: 2147483647;
@@ -1525,7 +1525,7 @@ def manual(chapters):
           {pics}
         </section>""")
     logo = (ROOT / "app" / "static" / "img" / "jain-logo.png").as_uri()
-    bo = (ROOT / "app" / "static" / "img" / "bo" / "bo-still.webp").as_uri()     # Bo, on its navy tile
+    bo = (ROOT / "app" / "static" / "img" / "bo" / "bo-still.webp").as_uri()     # Bo, see-through, no tile
     doc = f"""<!doctype html><html><head><meta charset="utf-8"><title>BoS Academic Portal — User manual</title>
 <style>
   @page {{ size: A4; margin: 18mm 16mm 18mm 16mm; }}
@@ -1538,8 +1538,8 @@ def manual(chapters):
   .cover p {{ font-size: 13pt; opacity: .9; max-width: 140mm; }}
   .cover .bar {{ width: 70px; height: 5px; background: #f59e0b; border-radius: 3px; margin: 22px 0; }}
   .cover .bo {{ display: flex; align-items: flex-end; gap: 14px; margin-top: 34px; }}
-  .cover .bo img {{ width: 150px; background: #091f43; padding: 0; border-radius: 24px;
-    box-shadow: 0 0 0 2px #fbb50b, 0 10px 24px rgba(0,0,0,.3); }}
+  .cover .bo img {{ width: 150px; background: none; padding: 0; border-radius: 0;
+    filter: drop-shadow(0 8px 12px rgba(0,0,0,.3)); }}
   .cover .bo span {{ background: #fff; color: #0e2a5c; font-weight: 700; padding: 10px 14px; border-radius: 14px 14px 14px 2px;
     font-size: 11.5pt; max-width: 110mm; margin-bottom: 60px; }}
   .toc {{ page-break-after: always; }}

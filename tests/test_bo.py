@@ -1,7 +1,7 @@
 """Bo, the guide: the BOS mascot — the navy-and-gold speech bubble — as a "she".
 
-Her pictures (img/bo/*.webp, made by tools/make_bo_assets.py from the jumping
-GIF) and bo.js; she guides without a voice inside the portal, and with her
+Her pictures (img/bo/*.webp, cut out of the jumping GIF by
+tools/make_bo_assets.py, see-through so she stands on any page) and bo.js; she guides without a voice inside the portal, and with her
 voice — a calm, professional voice, like a professor (edge-tts,
 en-GB-SoniaNeural) — on the workflow page and in the Help walkthrough video
 and manual. The old orange folder Bo (img/bo.svg) is gone everywhere."""
@@ -36,6 +36,37 @@ def test_bo_is_her_pictures_and_keeps_her_ways():
     assert not (STATIC / "img" / "bo.svg").exists()
     media = (ROOT / "tools" / "help_media.py").read_text()
     assert "bo.svg" not in media and '"bo" / "bo-still.webp"' in media     # the manual's cover: the new Bo
+
+
+def test_her_pictures_are_see_through_with_no_navy_tile():
+    """No navy square round Bo anywhere: her pictures carry their own see-through
+    ground, and nothing in the portal paints a tile, a ring or a mask round her."""
+    from PIL import Image
+    for name in ("bo-still.webp", "bo-face.webp", "bo-jump.webp"):
+        im = Image.open(STATIC / "img" / "bo" / name)
+        frames = getattr(im, "n_frames", 1)
+        assert frames == (9 if name == "bo-jump.webp" else 1), name
+        for i in range(frames):
+            im.seek(i)
+            px = im.convert("RGBA")
+            w, h = px.size
+            # the corners and the top edge are clear; Bo herself is solid (about a fifth of the frame)
+            for xy in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1), (w // 2, 0)):
+                assert px.getpixel(xy)[3] == 0, (name, i, xy)
+            alpha = px.getchannel("A").histogram()
+            assert 0.15 < alpha[255] / (w * h) < 0.35, (name, i)
+            assert alpha[0] / (w * h) > 0.6, (name, i)
+    css = (STATIC / "css" / "bos.css").read_text()
+    assert "background: transparent; isolation: isolate;" in css
+    assert "mask-image" not in css and "--bos-stage" not in css and "#091f43" not in css
+    # the loader, the Replicate stage, the pen's bar and the ready card: white, as the portal
+    for rule in (".bos-loader {", ".bra {", ".bw-bar {", ".bw-card {"):
+        body = css[css.index(rule):]
+        body = body[:body.index("}")]
+        assert "#fff" in body and "var(--ink-800" in body, rule
+    for spot in ("app/static/workflow/index.html", "tools/help_media.py"):
+        assert "#091f43" not in (ROOT / spot).read_text(), spot
+    assert ".hero .bo { width: 100%; height: 100%; filter: drop-shadow(" in (STATIC / "workflow" / "index.html").read_text()
 
 
 def test_bo_guides_inside_the_portal():

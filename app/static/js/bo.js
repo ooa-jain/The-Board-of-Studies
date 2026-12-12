@@ -1,8 +1,9 @@
 /* Bo — the portal's guide: the navy-and-gold speech bubble with gloves and
-   sneakers, on her navy stage (her pictures: img/bo/, made from the jumping
-   GIF by tools/make_bo_assets.py; her styles: css/bos.css).
+   sneakers. Her pictures are see-through, so she stands on whatever is behind
+   her (img/bo/, cut out of the jumping GIF by tools/make_bo_assets.py; her
+   styles: css/bos.css).
 
-   Bo.make(size, {still, cls})  an element with Bo standing in it (a navy tile);
+   Bo.make(size, {still, cls})  an element with Bo standing in it (no tile);
                                  she bobs a little unless `still`
    Bo.talk(el, ms)    the three dots on her face bounce, like typing (for ms,
                       or until Bo.quiet(el))

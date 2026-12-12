@@ -7569,8 +7569,8 @@
 
   /* Undo / Redo: the page as it was a moment after each change (one step per
      pause in typing, the last 50). Going back or forward puts that page back
-     in place and saves it, like any other change. The floating Undo · Redo
-     bar comes once there is something to undo; Ctrl+Z, and Ctrl+Y or
+     in place and saves it, like any other change. Two arrows in the bar at
+     the top (greyed out while there is nothing to undo or redo); Ctrl+Z, and Ctrl+Y or
      Ctrl+Shift+Z, do the same outside a text box (a text box keeps the
      browser's own undo of what is typed in it). A Replicate or the sample
      data can be undone too. */
@@ -7650,10 +7650,12 @@
     redo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>'
   };
   let undoBtn = null, redoBtn = null;
+  // the two arrows, at the start of the bar's right side (where there is no bar: the keys alone)
   function paintUndo() {
     if (CTX.readonly) return;
     if (!undoBar) {
-      if (!past.length && !future.length) return;
+      const top = document.querySelector(".erp-right");
+      if (!top) return;
       undoBar = el("div", "bos-undo");
       undoBar.setAttribute("role", "toolbar");
       undoBar.setAttribute("aria-label", "Undo and redo");
@@ -7662,8 +7664,8 @@
         const b = el("button", "bos-undo-" + kind);
         b.type = "button";
         b.innerHTML = ARROW[kind];
-        b.appendChild(el("span", null, label));
         b.title = `${label} (${keys})`;
+        b.setAttribute("aria-label", label);
         b.setAttribute("aria-keyshortcuts", aria);
         b.addEventListener("click", fn);
         return b;
@@ -7671,10 +7673,8 @@
       undoBtn = make("undo", "Undo", key + "Z", MAC ? "Meta+Z" : "Control+Z", undo);
       redoBtn = make("redo", "Redo", MAC ? "⇧⌘Z" : "Ctrl+Y", MAC ? "Meta+Shift+Z" : "Control+Y Control+Shift+Z", redo);
       undoBar.appendChild(undoBtn);
-      undoBar.appendChild(el("span", "bos-undo-sep"));
       undoBar.appendChild(redoBtn);
-      document.body.appendChild(undoBar);
-      requestAnimationFrame(() => requestAnimationFrame(() => undoBar.classList.add("is-on")));
+      top.insertBefore(undoBar, top.firstChild);
     }
     undoBtn.disabled = !past.length;
     redoBtn.disabled = !future.length;
@@ -7688,8 +7688,9 @@
     const typing = t && (t.isContentEditable || t.tagName === "TEXTAREA" || (t.tagName === "INPUT" &&
       /^(text|number|email|url|search|tel|password|date|time|month|week|datetime-local)$/i.test(t.type || "text")));
     if (typing) return;
-    // not under a dialog, a pop-up or the Replicate animation
+    // not under a dialog, a pop-up or the Replicate animation (nor while its pen writes)
     if (document.querySelector("dialog[open], .bra, .rv-modal, .sec-pop, .file-viewer, .rp-screen, .pf-shade")) return;
+    if (document.documentElement.classList.contains("bw-writing")) return;
     e.preventDefault();
     if (back) undo(); else redo();
   });
@@ -8290,6 +8291,7 @@
   refresh();
   if (fromCopy) { dirty = true; edits++; save(); }
   current = CTX.readonly ? null : snapshot();      // Undo goes back no further than the page as it opened
+  paintUndo();                                     // the two arrows in the top bar, greyed out for now
   /* An earlier batch is three pages of one part, as the current batch is:
      its Curriculum (the courses it studied), its Syllabus and its Course
      Revision. Moving between them happens in place — the address follows

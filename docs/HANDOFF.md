@@ -145,14 +145,16 @@ Status values: open, draft, submitted, returned, locked, approved.
     and keeps the name Bo. `bo.js` keeps its API (`make`, `talk`, `quiet`, `wave`, `hop`,
     `say`) and draws her from `app/static/img/bo/` (`bo-jump.webp` 9 frames, `bo-still`,
     `bo-face`). Those are made by `tools/make_bo_assets.py` from `tools/brand/bo-jump.gif`.
-    Her pictures have a navy ground (#091f43), so she always stands on a navy stage and the
-    picture's edges are masked into it.
+    Her pictures are see-through (cut out of the GIF's navy ground with a watershed, a soft
+    edge and only a light floor shadow kept), so she stands on any background with no tile.
+    The loader, the Replicate stage, the pen's bar and the ready card are white, in the
+    portal's colours (dark rules in `bos.css` for the dark theme).
   - **BOS logo.** `tools/make_bos_logo.py` makes `img/bos-logo.svg`, `bos-mark.svg` and the
     partials `_bos_logo.html` / `_bos_mark.html`. It is used on the sign-in page and the
     loader only; the menu keeps the JAIN logo.
   - **One loader** (`static/js/bos-loader.js`, `window.BOS`, styles in `static/css/bos.css`).
     `bos.css` is not run through make_dark_css; it carries its own dark rules.
-    - `BOS.loader.show(msg)` → `{update, done, fail}`: the navy stage, with Try again / Close
+    - `BOS.loader.show(msg)` → `{update, done, fail}`: the white stage, with Try again / Close
       on fail.
     - `BOS.busy(button, msg)`: dots on a button.
     - `BOS.go(url, msg)`: go to a page from code, with the stage at once.
@@ -173,7 +175,7 @@ Status values: open, draft, submitted, returned, locked, approved.
          one, a ✓ by each heading; about 20 s.
        - Syllabus: course after course (`writeCourses()`, via `window.__openSheet`). The
          first course goes at a brisk pace (about 7 s), the rest fast (about 3.5 s each).
-       - A navy bar at the foot: "Writing …" / "Course 4 of 39 · CODE Title", a progress
+       - A white bar at the foot: "Writing …" / "Course 4 of 39 · CODE Title", a progress
          line, Finish now (Escape), and Skip this course / Finish all now.
        - The form is `inert` while writing; a `finally` (`restoreAll`) puts every box back,
          so the page always ends exactly as served. Undo takes the whole copy back off.
@@ -188,7 +190,8 @@ Status values: open, draft, submitted, returned, locked, approved.
       The `?replicated=` reload stays as the fallback.
   - **Sign out asks first** ("Are you sure you want to sign out?").
   - **Undo / Redo** on the form pages (stage.js):
-    - a floating bar, plus Ctrl/Cmd+Z and Ctrl+Y / Ctrl+Shift+Z outside text boxes;
+    - two arrow buttons in the top bar (`.bos-undo` inside `.erp-right`, greyed out while there
+      is nothing to undo or redo), plus Ctrl/Cmd+Z and Ctrl+Y / Ctrl+Shift+Z outside text boxes;
     - snapshots after 600 ms of quiet, keeping 50;
     - an undo is saved like any edit.
   - The Help video and manual were made again with the new Bo and Sonia's voice; the old
@@ -245,7 +248,7 @@ programme TDEMOBCA. `--only 8` records one section to try a change; `--redo 12` 
 remakes the video and manual with the other sections of the last full run (same `HELP_WORK` folder).
 Needs Playwright + Chromium and ffmpeg (a developer machine, not the server). Each recording login
 has the "What's new" pop-up marked read first (`news_read()`), so it never covers the video; the
-recorder's overlay hides the Undo pill and lifts the Replicate pen's bar and card above the captions.
+recorder's overlay lifts the Replicate pen's bar and card above the captions.
 
 The voice uses edge-tts (`pip install edge-tts`; it reaches
 `speech.platform.bing.com`). Without that host: on the **server**

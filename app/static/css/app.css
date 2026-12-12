@@ -5529,8 +5529,8 @@ body.is-intro { margin: 0; background: #060c1a; color: #fff; }
 .sk-top-go { animation: sk-pulse 1.6s ease-in-out infinite; }
 @keyframes sk-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(242, 177, 52, .55); } 50% { box-shadow: 0 0 0 8px rgba(242, 177, 52, 0); } }
 
-/* the loader while the skill mapping is extracted: Bo on her navy stage
-   (.skl-bo — in bos.css, the same in both themes), saying the step in hand */
+/* the loader while the skill mapping is extracted: Bo in a light panel
+   (.skl-bo — in bos.css), saying the step in hand */
 .skl { display: grid; gap: 14px; }
 .skl-status { display: flex; align-items: baseline; gap: 12px; }
 .skl-pct { font-size: 1.6rem; color: var(--navy, #0e3d7c); min-width: 64px; }

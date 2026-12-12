@@ -4,7 +4,7 @@
    portal has copied and the copy has been read back:
 
      const a = BosReplicate.start("c" | "s", {from})
-         the navy stage at once: Bo jumps, "Preparing your curriculum…"
+         the white stage at once: Bo jumps, "Preparing your curriculum…"
          (while the page saves and the copy is made)
      a.fail(message, {retry, onClose, title})
          it did not copy: the portal's own words, Try again, Close

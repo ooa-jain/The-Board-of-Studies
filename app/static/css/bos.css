@@ -1,16 +1,15 @@
 /* BOS — the portal's own look for its mascot and its waits.
-   Bo (bo.js) on her navy stage; the loader (bos-loader.js) for page changes
-   and long work; the small three-dot bubble for a button that is busy; the
-   "Sign out?" question; Undo / Redo; and the Replicate animation
-   (replicate-anim.js). The rest of the portal keeps its own colours.
+   Bo (bo.js); the loader (bos-loader.js) for page changes and long work; the
+   small three-dot bubble for a button that is busy; the "Sign out?"
+   question; Undo / Redo in the bar at the top; and the Replicate animation
+   (replicate-anim.js). All in the portal's own colours: white and light grey,
+   navy words, the logo's gold for the one button that matters.
 
-   Bo's pictures (img/bo/*.webp, made by tools/make_bo_assets.py) stand on a
-   flat navy, #091f43 — so wherever she is, the ground under her is that navy. */
+   Bo's pictures (img/bo/*.webp, made by tools/make_bo_assets.py) are
+   see-through: no square of navy round her, whatever the page under her. */
 
 :root {
   --bos-navy: #011948;      /* the logo's navy */
-  --bos-stage: #091f43;     /* the ground of Bo's pictures */
-  --bos-stage-2: #0d2a58;
   --bos-gold: #fbb50b;      /* the logo's gold */
   --bos-gold-soft: #ffd56a;
   --bos-gold-ink: #8a5a00;  /* gold that can carry text on white */
@@ -19,9 +18,9 @@
 
 /* ------------------------------------------------------------------ Bo */
 /* (:where — no weight, so a page's own size and corners for her win) */
-:where(.bo) { width: 96px; height: 96px; border-radius: 22%; }
+:where(.bo) { width: 96px; height: 96px; }
 .bo { position: relative; display: inline-block; flex: none; overflow: hidden; line-height: 0;
-  background: var(--bos-stage); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); isolation: isolate; }
+  background: transparent; isolation: isolate; }
 .bo .bo-frame { position: absolute; top: 0; bottom: 0; left: 50%; aspect-ratio: 440 / 337;
   height: 100%; transform: translateX(-51%); }
 .bo .bo-frame img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -45,7 +44,8 @@
 @keyframes bo-bob { 50% { transform: translateX(-51%) translateY(-2.5%); } }
 /* pictures missing: her face alone, the three-dot bubble */
 .bo.no-pic .bo-frame { display: none; }
-.bo.no-pic::after { content: ""; position: absolute; inset: 26% 18% 30%; border-radius: 22%; background: #fff; }
+.bo.no-pic::after { content: ""; position: absolute; inset: 26% 18% 30%; border-radius: 22%; background: #fff;
+  box-shadow: 0 0 0 2px var(--bos-navy); }
 
 /* ------------------------------------------- the small three-dot bubble */
 .bos-dots { display: inline-flex; align-items: center; justify-content: center; gap: 2px; position: relative;
@@ -64,36 +64,30 @@
 /* ------------------------------------------------------------ the loader */
 .bos-loader { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 6px; padding: 24px 16px;
-  color: #fff; text-align: center; font-family: var(--font, Roboto, system-ui, sans-serif);
-  /* the middle is the very navy of Bo's pictures, so no square shows round her */
-  background: radial-gradient(120% 85% at 50% 42%, var(--bos-stage) 0%, var(--bos-stage) 34%, #061633 100%);
+  color: var(--ink-800, #0f2440); text-align: center; font-family: var(--font, Roboto, system-ui, sans-serif);
+  /* the portal's own ground: white in the middle, its light grey round the edge */
+  background: radial-gradient(120% 85% at 50% 42%, #fff 0%, #fff 38%, var(--canvas, #f4f5f7) 100%);
   opacity: 0; visibility: hidden; pointer-events: none;
   transition: opacity .3s ease, visibility 0s linear .3s; }
 .bos-loader.is-on, html.bos-arriving .bos-loader { opacity: 1; visibility: visible; pointer-events: auto;
   transition: opacity .3s ease; }
 .bos-loader-bo { position: relative; width: min(300px, 70vw); aspect-ratio: 440 / 337; }
-/* a soft gold light behind her, and her picture's edges melting into the stage */
+/* a soft gold light behind him */
 .bos-loader-bo::before { content: ""; position: absolute; inset: -18% -10% -6%; border-radius: 50%;
   background: radial-gradient(closest-side, rgba(251, 181, 11, .16), rgba(251, 181, 11, .05) 55%, transparent 75%);
   animation: bos-glow 1.44s ease-in-out infinite; }
 @keyframes bos-glow { 50% { transform: scale(1.06); opacity: .75; } }
-.bos-loader-bo img { position: absolute; inset: 0; width: 100%; height: 100%;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent),
-    linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent);
-  -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent),
-    linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent);
-  mask-composite: intersect; }
+.bos-loader-bo img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .bos-loader-bo .bos-still { opacity: 0; }
 .bos-loader.is-error .bos-loader-bo .bos-still, .bos-loader.is-calm .bos-loader-bo .bos-still { opacity: 1; }
 .bos-loader.is-error .bos-loader-bo .bos-jump, .bos-loader.is-calm .bos-loader-bo .bos-jump { opacity: 0; }
 .bos-loader.is-error .bos-loader-bo::before { animation: none; opacity: .4; }
-.bos-loader-title { margin: 4px 0 0; font-size: 1.25rem; font-weight: 700; letter-spacing: .01em; }
+.bos-loader-title { margin: 4px 0 0; font-size: 1.25rem; font-weight: 700; letter-spacing: .01em; color: var(--ink-800, #0f2440); }
 .bos-loader-title:empty { display: none; }
-.bos-loader-msg { margin: 2px 0 0; max-width: 34em; font-size: 1.05rem; font-weight: 500; color: #e6ecf7; min-height: 1.5em; }
+.bos-loader-msg { margin: 2px 0 0; max-width: 34em; font-size: 1.05rem; font-weight: 500; color: var(--ink-soft, #46536a); min-height: 1.5em; }
 /* the travelling gold line under the words */
 .bos-loader-line { width: 132px; height: 3px; margin: 12px auto 0; border-radius: 3px; overflow: hidden;
-  background: rgba(255, 255, 255, .12); }
+  background: rgba(15, 36, 64, .1); }
 .bos-loader-line::after { content: ""; display: block; width: 40%; height: 100%; border-radius: 3px;
   background: linear-gradient(90deg, transparent, var(--bos-gold), var(--bos-gold-soft), transparent);
   animation: bos-line 1.3s ease-in-out infinite; }
@@ -106,13 +100,13 @@
   display: inline-flex; align-items: center; gap: 8px; }
 .bos-btn-gold { background: var(--bos-gold); color: var(--bos-navy); }
 .bos-btn-gold:hover { background: var(--bos-gold-soft); }
-.bos-btn-ghost { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .45); }
-.bos-btn-ghost:hover { background: rgba(255, 255, 255, .1); }
+.bos-btn-ghost { background: #fff; color: var(--ink-800, #0f2440); border-color: #cfd6e2; }
+.bos-btn-ghost:hover { background: #eef1f6; }
 .bos-btn:focus-visible { outline: 3px solid var(--bos-gold-soft); outline-offset: 2px; }
 .bos-loader-brand { position: absolute; left: 0; right: 0; bottom: max(18px, env(safe-area-inset-bottom));
   display: flex; align-items: center; justify-content: center; gap: 10px; opacity: .85;
-  font-size: .72rem; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: #dfe6f3;
-  --bos-logo-ink: #fff; --bos-logo-paper: var(--bos-stage); }
+  font-size: .72rem; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--ink-soft, #46536a);
+  --bos-logo-ink: var(--bos-navy); --bos-logo-paper: #fff; }
 .bos-loader-brand .bos-mark { width: 26px; height: 26px; }
 html.bos-loading, html.bos-loading body { overflow: hidden; }
 
@@ -121,41 +115,36 @@ html.bos-loading, html.bos-loading body { overflow: hidden; }
   box-shadow: 0 24px 64px rgba(9, 19, 36, .28); background: var(--surface, #fff); color: var(--ink, #17202e); }
 .bos-ask::backdrop { background: rgba(6, 22, 51, .55); backdrop-filter: blur(2px); }
 .bos-ask-top { display: flex; align-items: center; gap: 14px; padding: 22px 22px 6px; }
-.bos-ask-top .bo { width: 64px; height: 64px; border-radius: 18px; }
+.bos-ask-top .bo { width: 64px; height: 64px; }
 .bos-ask h2 { margin: 0; font-size: 1.2rem; color: var(--ink-800, #0f2440); }
 .bos-ask p { margin: 4px 22px 0; color: var(--ink-soft, #46536a); font-size: .95rem; }
 .bos-ask-acts { display: flex; justify-content: flex-end; gap: 10px; padding: 20px 22px 22px; }
 .bos-ask-acts .btn { min-width: 110px; justify-content: center; }
 
-/* ---------------------------------------------------------- Undo / Redo */
-.bos-undo { position: fixed; z-index: 60; left: 50%; bottom: max(16px, env(safe-area-inset-bottom));
-  transform: translate(-50%, 140%); display: flex; gap: 2px; padding: 4px; border-radius: 999px;
-  background: var(--ink-800, #0f2440); box-shadow: 0 10px 30px rgba(9, 19, 36, .28);
-  transition: transform .25s ease; }
-.bos-undo.is-on { transform: translate(-50%, 0); }
-.bos-undo button { appearance: none; border: 0; background: transparent; color: #fff; font: inherit; font-size: .85rem;
-  font-weight: 600; padding: 8px 14px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-.bos-undo button:hover:not(:disabled) { background: rgba(255, 255, 255, .12); }
-.bos-undo button:disabled { opacity: .4; cursor: default; }
-.bos-undo button:focus-visible { outline: 2px solid var(--bos-gold); outline-offset: 1px; }
-.bos-undo svg { width: 16px; height: 16px; }
-.bos-undo .bos-undo-sep { width: 1px; margin: 6px 2px; background: rgba(255, 255, 255, .2); }
+/* ------------------------------------- Undo / Redo: two arrows in the top bar */
+.bos-undo { display: inline-flex; align-items: center; gap: 6px; }
+.bos-undo button { appearance: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0;
+  border-radius: 50%; border: 1px solid #dfe4ec; background: #fff; color: var(--ink-800, #0f2440); cursor: pointer; }
+.bos-undo button:hover:not(:disabled) { background: #eef1f6; }
+.bos-undo button:disabled { opacity: .35; cursor: default; }
+.bos-undo button:focus-visible { outline: 2px solid var(--gold-500, #2563eb); outline-offset: 2px; }
+.bos-undo svg { width: 17px; height: 17px; }
+/* while the Replicate pen writes, the page is not to be changed: the arrows step aside */
+html.bw-writing .bos-undo { visibility: hidden; }
 
 /* ---------------- Bo while the skill mapping is extracted (stage.js) */
 .skl-bo { display: grid; justify-items: center; gap: 10px; padding: 18px 12px 14px; border-radius: 18px;
-  background: radial-gradient(120% 90% at 50% 40%, var(--bos-stage) 0%, var(--bos-stage) 40%, #061633 100%); }
-.skl-bo .skl-mascot { width: 150px; height: 150px; border-radius: 30%; background: transparent; box-shadow: none;
-  -webkit-mask-image: radial-gradient(closest-side, #000 78%, transparent 100%);
-  mask-image: radial-gradient(closest-side, #000 78%, transparent 100%); }
-.skl-say { margin: 0; min-height: 1.5em; color: #fff; font-weight: 600; text-align: center; }
+  background: var(--canvas, #f4f5f7); border: 1px solid var(--line, #e4e7ec); }
+.skl-bo .skl-mascot { width: 150px; height: 150px; }
+.skl-say { margin: 0; min-height: 1.5em; color: var(--ink-800, #0f2440); font-weight: 600; text-align: center; }
 
 /* ------------------------------------- the Replicate animation (replicate-anim.js)
-   prep: the navy stage, Bo jumps while the copy is made · write: the stage
+   prep: a white stage, Bo jumps while the copy is made · write: the stage
    lifts, Bo becomes a pen and writes the copy into the real page · ready: a
    card at the foot of the page, a gold burst, the buttons */
-.bra { position: fixed; inset: 0; z-index: 2147482000; overflow: auto; color: #fff;
+.bra { position: fixed; inset: 0; z-index: 2147482000; overflow: auto; color: var(--ink-800, #0f2440);
   font-family: var(--font, Roboto, system-ui, sans-serif);
-  background: radial-gradient(120% 90% at 50% 40%, var(--bos-stage) 0%, var(--bos-stage) 34%, #061633 100%);
+  background: radial-gradient(120% 90% at 50% 40%, #fff 0%, #fff 38%, var(--canvas, #f4f5f7) 100%);
   opacity: 0; transition: opacity .28s ease; }
 .bra.is-in { opacity: 1; }
 .bra-stage { box-sizing: border-box; min-height: 100%; padding: 32px 24px 40px; display: grid; gap: 6px 44px;
@@ -165,12 +154,10 @@ html.bos-loading, html.bos-loading body { overflow: hidden; }
 .bra-bo-spot::before { content: ""; position: absolute; inset: -22%; border-radius: 50%; pointer-events: none;
   background: radial-gradient(closest-side, rgba(251, 181, 11, .18), rgba(251, 181, 11, .05) 55%, transparent 75%);
   animation: bos-glow 1.44s ease-in-out infinite; }
-.bra .bra-bo { width: 210px; height: 210px; border-radius: 30%; background: transparent; box-shadow: none;
-  -webkit-mask-image: radial-gradient(closest-side, #000 78%, transparent 100%);
-  mask-image: radial-gradient(closest-side, #000 78%, transparent 100%); }
+.bra .bra-bo { width: 210px; height: 210px; }
 .bra-words { grid-area: words; justify-self: center; max-width: 34em; }
-.bra-h2 { margin: 8px 0 4px; font-size: 1.55rem; line-height: 1.25; font-weight: 700; color: #fff; }
-.bra-sub { margin: 0; min-height: 1.5em; color: #dfe6f3; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.bra-h2 { margin: 8px 0 4px; font-size: 1.55rem; line-height: 1.25; font-weight: 700; color: var(--ink-800, #0f2440); }
+.bra-sub { margin: 0; min-height: 1.5em; color: var(--ink-soft, #46536a); font-size: 1rem; font-variant-numeric: tabular-nums; }
 .bra-sub:empty { min-height: 0; }
 .bra .bos-loader-line { margin: 14px auto 0; }
 .bra.is-error .bos-loader-line { display: none; }
@@ -199,8 +186,7 @@ html.bos-loading, html.bos-loading body { overflow: hidden; }
 .bw-pen.is-leaving { opacity: 0; transition: opacity .35s ease, transform .35s ease; }
 .bw-pen-in { position: absolute; inset: 0; transform-origin: 9px 111px; }
 .bw-pen-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.bw-pen .bw-pen-bo { position: absolute; left: 60px; top: 0; width: 50px; height: 50px; border-radius: 15px;
-  box-shadow: 0 0 0 2px var(--bos-gold), 0 6px 14px rgba(9, 19, 36, .35); }
+.bw-pen .bw-pen-bo { position: absolute; left: 60px; top: 0; width: 50px; height: 50px; }
 .bw-pen.is-writing .bw-pen-in { animation: bw-scribble .22s ease-in-out infinite alternate; }
 @keyframes bw-scribble { from { transform: rotate(-3deg) translate(-1px, 1px); } to { transform: rotate(3deg) translate(1px, -1px); } }
 /* the part being written, and its tick when done */
@@ -221,50 +207,48 @@ tr.bw-row-in { animation: bw-in .35s ease-out both; }
 .bw-typing { caret-color: transparent; box-shadow: 0 0 0 2px rgba(245, 179, 31, .55) !important; }
 .bw-inked { animation: bw-ink .9s ease-out 1; }
 @keyframes bw-ink { from { background-color: rgba(251, 181, 11, .24); } to { background-color: transparent; } }
-/* the bar at the foot while Bo writes */
+/* the bar at the foot while Bo writes: white, as the portal */
 .bw-bar { position: fixed; z-index: 2147481500; left: 50%; bottom: max(16px, env(safe-area-inset-bottom));
   width: min(720px, calc(100vw - 32px)); box-sizing: border-box; display: flex; align-items: center; gap: 14px;
-  padding: 10px 12px 10px 10px; border-radius: 18px; color: #fff; background: var(--bos-stage);
-  box-shadow: 0 16px 40px rgba(9, 19, 36, .35), 0 0 0 1px rgba(255, 255, 255, .08);
+  padding: 10px 12px 10px 10px; border-radius: 18px; color: var(--ink-800, #0f2440); background: #fff;
+  box-shadow: 0 16px 40px rgba(9, 19, 36, .16), 0 0 0 1px var(--line, #e4e7ec);
   transform: translate(-50%, 150%); opacity: 0; transition: transform .35s cubic-bezier(.2, .8, .2, 1), opacity .25s ease;
   font-family: var(--font, Roboto, system-ui, sans-serif); }
 .bw-bar.is-on { transform: translate(-50%, 0); opacity: 1; }
-.bw-bar .bw-bar-bo { width: 48px; height: 48px; border-radius: 14px; }
+.bw-bar .bw-bar-bo { width: 48px; height: 48px; }
 .bw-bar-words { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.bw-bar-t { color: #fff; font-weight: 700; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bw-bar-s { font-size: .82rem; color: #cfd8ea; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bw-bar-prog { height: 4px; margin-top: 5px; border-radius: 4px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+.bw-bar-t { color: var(--ink-800, #0f2440); font-weight: 700; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bw-bar-s { font-size: .82rem; color: var(--ink-soft, #46536a); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bw-bar-prog { height: 4px; margin-top: 5px; border-radius: 4px; background: #eef1f6; overflow: hidden; }
 .bw-bar-prog i { display: block; height: 100%; background: linear-gradient(90deg, var(--bos-gold), var(--bos-gold-soft));
   transform: scaleX(0); transform-origin: 0 50%; transition: transform .25s ease; }
 .bw-bar-acts { display: flex; gap: 8px; flex: none; }
 .bw-bar-acts .bos-btn { padding: 8px 14px; font-size: .85rem; }
-html.bw-writing .bos-undo { transform: translate(-50%, 160%) !important; }
-/* done: the card at the foot of the page (the Undo pill stays below it) */
+/* done: the card at the foot of the page, white, with a gold line round it */
 .bw-card { position: fixed; z-index: 2147481500; left: 50%; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 58px);
   width: min(680px, calc(100vw - 32px)); box-sizing: border-box; display: flex; align-items: flex-start; gap: 18px;
-  padding: 18px 20px; border-radius: 22px; color: #fff; text-align: left;
-  background: radial-gradient(130% 160% at 0% 0%, #10306a 0%, var(--bos-stage) 55%, #061633 100%);
-  box-shadow: 0 24px 60px rgba(9, 19, 36, .45), 0 0 0 1.5px var(--bos-gold);
+  padding: 18px 20px; border-radius: 22px; color: var(--ink-800, #0f2440); text-align: left; background: #fff;
+  box-shadow: 0 24px 60px rgba(9, 19, 36, .18), 0 0 0 1.5px var(--bos-gold);
   transform: translate(-50%, 24px); opacity: 0; transition: transform .4s cubic-bezier(.2, .9, .25, 1.15), opacity .25s ease;
   font-family: var(--font, Roboto, system-ui, sans-serif); }
 .bw-card.is-on { transform: translate(-50%, 0); opacity: 1; }
 .bw-card-bo { position: relative; flex: none; }
-.bw-card .bw-card-mascot { width: 84px; height: 84px; border-radius: 24px; }
+.bw-card .bw-card-mascot { width: 84px; height: 84px; }
 .bw-card-words { flex: 1; min-width: 0; }
-.bw-card-h { margin: 2px 0 4px; font-size: 1.25rem; line-height: 1.25; color: #fff; }
+.bw-card-h { margin: 2px 0 4px; font-size: 1.25rem; line-height: 1.25; color: var(--ink-800, #0f2440); }
 .bw-card-h::before { content: "✓"; display: inline-grid; place-items: center; width: 1.3em; height: 1.3em;
   margin-right: .4em; border-radius: 50%; background: var(--bos-gold); color: var(--bos-navy); font-size: .8em;
   vertical-align: .08em; animation: bra-pop .5s cubic-bezier(.3, 1.6, .5, 1) .2s both; }
-.bw-card-s { margin: 0; color: #dfe6f3; font-variant-numeric: tabular-nums; }
-.bw-card-note { margin: 8px 0 0; color: #cfd8ea; font-size: .9rem; line-height: 1.45; }
+.bw-card-s { margin: 0; color: var(--ink-soft, #46536a); font-variant-numeric: tabular-nums; }
+.bw-card-note { margin: 8px 0 0; color: var(--ink-faint, #566275); font-size: .9rem; line-height: 1.45; }
 .bw-card-warn { margin: 8px 0 0; padding: 7px 11px; border-radius: 10px; border-left: 3px solid var(--bos-gold);
-  background: rgba(251, 181, 11, .12); color: #ffe7a8; font-size: .86rem; line-height: 1.45; }
+  background: #fff7e0; color: var(--bos-gold-ink); font-size: .86rem; line-height: 1.45; }
 .bw-card-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .bw-card-acts .bos-btn { padding: 9px 16px; font-size: .9rem; }
 .bw-card-acts .bos-btn svg { width: 16px; height: 16px; flex: none; }
 .bw-card-x { position: absolute; top: 8px; right: 10px; width: 34px; height: 34px; border: 0; border-radius: 50%;
-  background: transparent; color: #cfd8ea; font-size: 1.4rem; line-height: 1; cursor: pointer; }
-.bw-card-x:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+  background: transparent; color: var(--ink-soft, #46536a); font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.bw-card-x:hover { background: #eef1f6; color: var(--ink-800, #0f2440); }
 .bw-card-x:focus-visible { outline: 2px solid var(--bos-gold); outline-offset: 1px; }
 
 @media (max-width: 760px) {
@@ -276,7 +260,7 @@ html.bw-writing .bos-undo { transform: translate(-50%, 160%) !important; }
   .bw-bar-acts { width: 100%; }
   .bw-bar-acts .bos-btn { flex: 1; justify-content: center; }
   .bw-card { gap: 12px; padding: 14px 14px 16px; border-radius: 18px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 54px); }
-  .bw-card .bw-card-mascot { width: 56px; height: 56px; border-radius: 16px; }
+  .bw-card .bw-card-mascot { width: 56px; height: 56px; }
   .bw-card-h { font-size: 1.08rem; padding-right: 26px; }
   .bw-card-note { font-size: .84rem; }
   .bw-card-acts .bos-btn { flex: 1 1 40%; justify-content: center; padding: 9px 10px; }
@@ -290,15 +274,34 @@ html.bw-writing .bos-undo { transform: translate(-50%, 160%) !important; }
 @media print { .bra, .bw-pen, .bw-bar, .bw-card { display: none !important; } }
 
 /* ------------------------------------------------------------ dark theme
-   (bos.css is not run through tools/make_dark_css.py: the navy stages, the
-   pen, its bar and the ready card look the same in both themes) */
+   (bos.css is not run through tools/make_dark_css.py: its dark colours are here) */
+html[data-theme="dark"] .bos-loader, html[data-theme="dark"] .bra {
+  background: radial-gradient(120% 85% at 50% 42%, #161b26 0%, #131721 38%, #0d1017 100%); color: #e7edf6; }
+html[data-theme="dark"] .bos-loader-title, html[data-theme="dark"] .bra-h2 { color: #e7edf6; }
+html[data-theme="dark"] .bos-loader-msg, html[data-theme="dark"] .bra-sub { color: #a9b6c8; }
+html[data-theme="dark"] .bos-loader-line { background: rgba(255, 255, 255, .12); }
+html[data-theme="dark"] .bos-loader-brand { color: #a9b6c8; --bos-logo-ink: #fff; --bos-logo-paper: #131721; }
+html[data-theme="dark"] .bos-btn-ghost { background: transparent; color: #e7edf6; border-color: #3a4560; }
+html[data-theme="dark"] .bos-btn-ghost:hover { background: #1b2230; }
+html[data-theme="dark"] .skl-bo { background: #161d29; border-color: #2b3448; }
+html[data-theme="dark"] .skl-say { color: #e7edf6; }
+html[data-theme="dark"] .bw-bar, html[data-theme="dark"] .bw-card { background: #131721; color: #e7edf6; }
+html[data-theme="dark"] .bw-bar { box-shadow: 0 16px 40px rgba(0, 0, 0, .5), 0 0 0 1px #2b3448; }
+html[data-theme="dark"] .bw-bar-s, html[data-theme="dark"] .bw-card-s { color: #a9b6c8; }
+html[data-theme="dark"] .bw-bar-prog { background: #232b3a; }
+html[data-theme="dark"] .bw-card-h { color: #e7edf6; }
+html[data-theme="dark"] .bw-card-note { color: #a9b6c8; }
+html[data-theme="dark"] .bw-card-warn { background: rgba(251, 181, 11, .12); color: #ffe7a8; }
+html[data-theme="dark"] .bw-card-x { color: #a9b6c8; }
+html[data-theme="dark"] .bw-card-x:hover { background: #1b2230; color: #fff; }
 html[data-theme="dark"] .bos-ask { background: #131721; color: #ced8e6; box-shadow: 0 24px 64px rgba(0, 0, 0, .55); }
 html[data-theme="dark"] .bos-ask h2 { color: #e7edf6; }
 html[data-theme="dark"] .bos-ask p { color: #a9b6c8; }
-html[data-theme="dark"] .bos-undo { background: #0d2a58; box-shadow: 0 10px 30px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .1); }
+html[data-theme="dark"] .bos-undo button { border-color: #2b3448; background: #121519; color: #a6c1f2; }
+html[data-theme="dark"] .bos-undo button:hover:not(:disabled) { background: #161d29; }
 html[data-theme="dark"] .bos-dots { box-shadow: 0 0 0 1px rgba(255, 255, 255, .2); }
 /* dark.css colours every strong light blue; the bar's title stays white */
-html[data-theme="dark"] .bw-bar-t { color: #fff; }
+html[data-theme="dark"] .bw-bar-t { color: #e7edf6; }
 
 /* ------------------------------------------------ the logo on sign-in */
 .bos-logo, .bos-mark { display: block; height: auto; }
@@ -311,7 +314,7 @@ html[data-theme="dark"] .bw-bar-t { color: #fff; }
   .bos-dots i, .bos-loader-bo::before, .bos-loader-line::after { animation: none; }
   .bos-loader-bo .bos-still { opacity: 1; }
   .bos-loader-bo .bos-jump { opacity: 0; }
-  .bos-loader, .bos-undo { transition: none; }
+  .bos-loader { transition: none; }
 }
 
 @media print { .bos-loader, .bos-undo, .bos-ask { display: none !important; } }

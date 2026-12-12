@@ -116,7 +116,7 @@
   /* ---- the character: Bo (bo.js, her styles in /static/css/bos.css) ---- */
   .hero { position: absolute; left: 0; top: 0; z-index: 5; width: 104px; height: 104px; pointer-events: none; will-change: transform; }
   .hero-inner { width: 100%; height: 100%; transform-origin: 50% 100%; }
-  .hero .bo { width: 100%; height: 100%; border-radius: 26%; box-shadow: 0 8px 22px rgba(1, 25, 72, .28); }
+  .hero .bo { width: 100%; height: 100%; filter: drop-shadow(0 6px 8px rgba(1, 25, 72, .22)); }
   .hero.idle .bo-frame { animation: bob 1.6s ease-in-out infinite; }
   @keyframes bob { 50% { transform: translateX(-51%) translateY(-2.5%); } }
   /* on the way: little bounces as she goes */
