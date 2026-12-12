@@ -33,42 +33,42 @@
   "title": "Replicate from another programme",
   "sub": "Its Curriculum and its courses, copied box by box",
   "start": 412.73,
-  "end": 504.81
+  "end": 506.61
  },
  {
   "title": "Syllabus",
   "sub": "One sheet per course",
-  "start": 504.81,
-  "end": 584.29
+  "start": 506.61,
+  "end": 586.09
  },
  {
   "title": "Skill mapping and course revision",
   "sub": "Extract, check, acknowledge — then less or greater than 30%",
-  "start": 584.29,
-  "end": 737.53
+  "start": 586.09,
+  "end": 739.33
  },
  {
   "title": "Earlier batches",
   "sub": "A Curriculum and a Syllabus for each earlier batch",
-  "start": 737.53,
-  "end": 768.49
+  "start": 739.33,
+  "end": 770.29
  },
  {
   "title": "Checking and submitting",
   "sub": "Autosave, the checks, Submit",
-  "start": 768.49,
-  "end": 908.61
+  "start": 770.29,
+  "end": 910.41
  },
  {
   "title": "Reports",
   "sub": "See your submission",
-  "start": 908.61,
-  "end": 946.84
+  "start": 910.41,
+  "end": 948.64
  },
  {
   "title": "Version history, password and help",
   "sub": "",
-  "start": 946.84,
-  "end": 1021.32
+  "start": 948.64,
+  "end": 1023.12
  }
 ]
