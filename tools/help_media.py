@@ -49,7 +49,7 @@ WORK = Path(os.environ.get("HELP_WORK") or ROOT / "uploads" / "_help_work")
 VIEW = {"width": 1280, "height": 720}
 PORT = int(os.environ.get("HELP_PORT") or 5399)
 B = f"http://127.0.0.1:{PORT}"
-VOICE = "en-US-AnaNeural"             # Bo's voice: a bright, playful cartoon voice (a stock edge-tts voice)
+VOICE = "en-GB-SoniaNeural"           # Bo's voice: a calm, professional voice, like a professor (a stock edge-tts voice)
 WF_RATE = "+0%"                       # her pace on the workflow page
 WF_LEAD_MS = 250                      # silence before her first word in each workflow clip
 WF = ROOT / "app" / "static" / "workflow"   # the workflow page: Bo's lines (lines.js) and her clips (voice/)
@@ -92,7 +92,7 @@ SAY = {
     "dept.open": "Stage one is Department Information. Your department's name, faculty, school and campus come "
                  "from the Office's records.",
     "dept.numbers": "Then give the number of faculty, the students in the first year, and the students in the "
-                    "final semester.",
+                    "higher semester.",
     "dept.progs": "Open the list and tick the programmes you run this year. Search by name or by short form, "
                   "such as B B A or M C A.",
     "dept.add": "A programme missing from the list? Type its name, such as M A English, and press Add. "
@@ -139,12 +139,15 @@ SAY = {
 
     "replicate.ask": "A programme that shares most of its courses with one you filled before need not be typed "
                      "again. On entering its Curriculum, choose the programme to replicate from.",
-    "replicate.walk": "The Curriculum is copied, and the portal goes through it box by box, so you can see what "
-                      "came in.",
+    "replicate.walk": "Press Replicate. A pen writes the copy into the Curriculum, box by box, so you can see "
+                      "what came in.",
+    "replicate.finish": "No need to wait: Finish now fills in the rest at once.",
     "replicate.done": "Done. It says how much time you have saved. Check the Curriculum, change only what differs, "
                       "then go on to the Syllabus.",
     "replicate.syllabus": "The Syllabus offers the same: the courses also taught in other programmes, ready to "
                           "replicate, one by one or all at once.",
+    "replicate.pen": "The pen writes each course into its sheet. Skip this course jumps to the next one; Finish "
+                     "all now fills the rest at once.",
     "replicate.syldone": "Every shared course is filled in. Each one is then checked, course by course: its "
                          "content, its skill mapping and its revision.",
     "syllabus.open": "The Syllabus has one sheet per course. Pick a semester and a course. Its information comes "
@@ -169,8 +172,8 @@ SAY = {
                      "It is saved as you go.",
     "revision.ack": "When it is right, tick I have checked this course's skill mapping, and press Acknowledge. "
                     "The course revision opens next.",
-    "revision.ask": "The question: has the course changed less than thirty percent, or more? A course with no "
-                    "earlier version can be marked as a new course.",
+    "revision.ask": "The question: has the course changed less than thirty percent, or more? A new course that "
+                    "is not revised is set to Revision: No in the programme structure, and is not asked.",
     "revision.previous": "More than thirty percent: the Course Revision table opens, the previous version beside "
                          "the revised one. The previous year, code and title are filled in from the earlier batch, "
                          "and can be typed when none is found.",
@@ -225,7 +228,9 @@ OVERLAY_JS = r"""
 (() => {
   if (window.__help) return;
   const css = `
-  .demo-strip, #btn-sample, .demo-fill { display: none !important; }
+  .demo-strip, #btn-sample, .demo-fill, .bos-undo { display: none !important; }
+  /* the Replicate pen's bar and its ready card: above the caption */
+  .bw-bar, .bw-card { bottom: 150px !important; }
   #hx-cursor { position: fixed; left: -60px; top: -60px; width: 30px; height: 30px; z-index: 2147483647;
     pointer-events: none; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); }
   #hx-cursor::before { content: ""; position: absolute; left: -14px; top: -14px; width: 34px; height: 34px;
@@ -850,21 +855,38 @@ def sec_replicate(r):
     r.page.select_option(".rp-screen .rp-select", "TDEMOBCA")
     r.wait(0.6)
     r.click(".rp-screen .rp-screen-acts .btn-gold", scroll=False)
-    r.page.locator(".rp-walkbar").wait_for(state="visible", timeout=30000)
-    r.say("replicate.walk")
-    r.page.locator(".rp-screen-tick").wait_for(state="visible", timeout=120000)
-    r.wait(0.8)
-    r.shot("replicate_done", ".rp-screen-card")
-    r.point(".rp-screen-card", "replicate.done", scroll=False)
-    r.click(".rp-screen a.btn-gold", nav=True, scroll=False)
-    r.page.locator(".rp-syl").wait_for(state="visible", timeout=10000)
+    # Bo becomes a pen and writes the copy into the form, section by section
+    r.page.locator(".bw-bar.is-on").wait_for(state="visible", timeout=60000)
+    r.say("replicate.walk", extra=3.0)
+    finish = r.page.locator(".bw-bar.is-on button", has_text="Finish")
+    if finish.count():
+        r.point(finish.first, "replicate.finish", scroll=False)
+        try:
+            r.click(finish.first, scroll=False)
+        except Exception:
+            pass                                       # it finished by itself meanwhile
+    r.page.locator(".bw-card.is-on").wait_for(state="visible", timeout=120000)
+    r.wait(1.2)                                        # the sparks, and Bo's hop
+    r.shot("replicate_done", ".bw-card")
+    r.point(".bw-card", "replicate.done", scroll=False)
+    r.click(".bw-card .bos-btn-gold", nav=True, scroll=False)      # Continue to the Syllabus →
+    r.page.locator(".rp-syl").wait_for(state="visible", timeout=15000)
     r.shot("replicate_syllabus", ".rp-syl")
     r.point(".rp-syl", "replicate.syllabus", scroll=False)
     r.click(".rp-syl .rp-acts .btn-gold")          # below the list of courses: scrolled to first
-    r.page.locator(".rp-screen-tick").wait_for(state="visible", timeout=60000)
-    r.landed()
-    r.point(".rp-screen-card", "replicate.syldone", scroll=False)
-    r.click(".rp-screen .rp-screen-acts .btn-gold", scroll=False)
+    r.page.locator(".bw-bar.is-on").wait_for(state="visible", timeout=60000)
+    r.shot("replicate_pen")
+    r.say("replicate.pen", extra=2.0)
+    finish = r.page.locator(".bw-bar.is-on button", has_text="Finish")
+    if finish.count():
+        try:
+            r.click(finish.first, scroll=False)
+        except Exception:
+            pass
+    r.page.locator(".bw-card.is-on").wait_for(state="visible", timeout=120000)
+    r.wait(1.2)
+    r.point(".bw-card", "replicate.syldone", scroll=False)
+    r.click(".bw-card .bos-btn-gold", nav=True, scroll=False)      # Continue with <the first course> →
 
 
 def sec_syllabus(r):
@@ -1121,7 +1143,19 @@ def enter(browser, login, who="Dr. Asha Rao", email="asha.rao@jainuniversity.ac.
         # not "networkidle": the intro page streams its film, so the network is never quiet there
         page.wait_for_url(lambda u: u != before, timeout=20000)
         page.wait_for_load_state("load")
+    news_read(page)
     return ctx, page
+
+
+def news_read(page):
+    """The "What's new" pop-up (app/news.py), while one runs, would open over the recording:
+    marked read for this login, as "See how it works" does."""
+    page.goto(B + "/department/")
+    settle(page)
+    url = page.evaluate("() => { const d = document.getElementById('news-dialog');"
+                        " return d ? d.getAttribute('data-mark') : null; }")
+    if url:
+        page.request.post(B + url, data={"do": "read"})
 
 
 # recorded with the test login (replicating, the skill mapping and the course revision): its programme
@@ -1291,7 +1325,7 @@ MANUAL = [
      "steps": ["Open Department Information from the menu.",
                "Check the department's details at the top. To correct them, write to the Office.",
                "Faculty and students: the number of faculty, the students in the 1st year and the students in the "
-               "final semester.",
+               "higher semester.",
                "Programmes offered: open the list and tick each programme you run this year. Search by name or by "
                "short form (BBA, MCA …). The × beside a chosen programme takes it off.",
                "A programme missing from the list? Type its name (for example “MA English”) under “Not in the "
@@ -1348,19 +1382,25 @@ MANUAL = [
                "Curriculum is filled. Choose one and press “Replicate the Curriculum”.",
                "If the Curriculum already has courses, choose “Carry on” (keep what you filled, add only the courses "
                "not here) or “Start over” (replace it with the copy).",
-               "The Curriculum is copied and the portal goes through it box by box. It ends with “The Curriculum "
-               "has been filled” and the time you have saved.",
-               "Press “Check the Curriculum” to check it and change what differs, or “Go to the Syllabus →”.",
+               "The Curriculum is copied, and Bo, as a pen, writes it into the form section by section, so you see "
+               "what came in. “Finish now” on the bar at the foot fills in the rest at once.",
+               "A card says “Your Curriculum is ready!” with the time you have saved. Preview and Download show the "
+               "copy; close the card (×) to check the Curriculum and change what differs, or press “Continue to "
+               "the Syllabus →”.",
                "In the Syllabus, the courses also taught in other programmes are listed: “Replicate” one, or "
                "“Replicate all”. Each course's information stays this programme's own; its skill mapping and revision "
                "are done here, course by course. Its CO-PO-PSO Mapping comes along when the two programmes have "
                "the same POs and PSOs (as after replicating the Curriculum); otherwise it is filled here.",
+               "The pen writes each course into its sheet in turn: “Skip this course” goes on to the next one, "
+               "“Finish all now” fills the rest at once. The card “Your Syllabus is ready!” then opens the first "
+               "course.",
                "Then check each course in turn (Sections 7 and 8)."],
      "tips": ["Only what is copied changes: a course you have already written stays, unless you choose to replace it.",
               "The test login has a test programme (TDEMOBCA) with every part filled, to replicate from. “Fill it "
               "again” fills it afresh; “Delete all data” in the menu clears everything the test login has filled."],
-     "shots": [("replicate_ask", "Replicate the Curriculum?"), ("replicate_done", "The Curriculum has been filled"),
-               ("replicate_syllabus", "Courses to replicate in the Syllabus")]},
+     "shots": [("replicate_ask", "Replicate the Curriculum?"), ("replicate_done", "Your Curriculum is ready"),
+               ("replicate_syllabus", "Courses to replicate in the Syllabus"),
+               ("replicate_pen", "The pen writes each course into its sheet")]},
     {"key": "syllabus", "intro": "The Syllabus has one sheet per course, laid out as the University's sample syllabus. "
      "Each course has three steps, shown at its top: its content, its skill mapping and its revision.",
      "steps": ["Choose a semester, a course category and a course (or search by code or title).",
@@ -1390,8 +1430,10 @@ MANUAL = [
                "Skill Development → No skill, and is saved as you go.",
                "Tick “I have checked this course's skill mapping” and press “Acknowledge ✓ & go to the course "
                "revision →”. (“Extract again” maps the course afresh; “Download PDF” prints it.)",
-               "The question: “Is there any change in your course — less than 30% or greater than 30%?” A course "
-               "with no previous version in an earlier batch can be marked “New course” — nothing to revise.",
+               "The question: “Is there any change in your course — less than 30% or greater than 30%?” Where no "
+               "previous version is found in an earlier batch, choose one all the same and type the previous version "
+               "by hand. A new course that is not revised is set to “Revision: No” in the programme structure, and "
+               "is not asked.",
                "Greater than 30%: the Course Revision table opens — the previous version beside the revised one, "
                "every module filled in. The previous Year, Course Code and Course Title come from the earlier "
                "batch; where none is found, type them. Type each module's % of change and press Done.",
@@ -1483,7 +1525,7 @@ def manual(chapters):
           {pics}
         </section>""")
     logo = (ROOT / "app" / "static" / "img" / "jain-logo.png").as_uri()
-    bo = (ROOT / "app" / "static" / "img" / "bo.svg").as_uri()
+    bo = (ROOT / "app" / "static" / "img" / "bo" / "bo-still.webp").as_uri()     # Bo, on its navy tile
     doc = f"""<!doctype html><html><head><meta charset="utf-8"><title>BoS Academic Portal — User manual</title>
 <style>
   @page {{ size: A4; margin: 18mm 16mm 18mm 16mm; }}
@@ -1496,7 +1538,8 @@ def manual(chapters):
   .cover p {{ font-size: 13pt; opacity: .9; max-width: 140mm; }}
   .cover .bar {{ width: 70px; height: 5px; background: #f59e0b; border-radius: 3px; margin: 22px 0; }}
   .cover .bo {{ display: flex; align-items: flex-end; gap: 14px; margin-top: 34px; }}
-  .cover .bo img {{ width: 120px; background: none; padding: 0; border-radius: 0; }}
+  .cover .bo img {{ width: 150px; background: #091f43; padding: 0; border-radius: 24px;
+    box-shadow: 0 0 0 2px #fbb50b, 0 10px 24px rgba(0,0,0,.3); }}
   .cover .bo span {{ background: #fff; color: #0e2a5c; font-weight: 700; padding: 10px 14px; border-radius: 14px 14px 14px 2px;
     font-size: 11.5pt; max-width: 110mm; margin-bottom: 60px; }}
   .toc {{ page-break-after: always; }}

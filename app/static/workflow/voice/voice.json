@@ -1,170 +1,170 @@
 {
  "idle": {
   "file": "idle.mp3",
-  "v": "a6db141e75",
+  "v": "c410db8187",
   "say": "Hi! I'm Bo. Press Play, and I'll run you through it.",
-  "ms": 4560,
+  "ms": 3840,
   "lead": 250
  },
  "hi": {
   "file": "hi.mp3",
-  "v": "8a77013069",
+  "v": "ac07ae0dd6",
   "say": "Hi! I'm Bo. Let me run you through the BoS portal, step by step.",
-  "ms": 7032,
+  "ms": 5856,
   "lead": 250
  },
  "s1": {
   "file": "s1.mp3",
-  "v": "38d4859abc",
+  "v": "d14da0e716",
   "say": "First, the department's SPOC signs in.",
-  "ms": 3504,
+  "ms": 3480,
   "lead": 250
  },
  "s2": {
   "file": "s2.mp3",
-  "v": "8d3d0a0a71",
+  "v": "9bd31c7056",
   "say": "Tick the programmes you run, and add your numbers.",
-  "ms": 3576,
+  "ms": 3192,
   "lead": 250
  },
  "s3": {
   "file": "s3.mp3",
-  "v": "9fc9ced044",
+  "v": "2bcca19974",
   "say": "DIAC, DPAC and the minutes — every file is checked ✓",
-  "ms": 5952,
+  "ms": 5592,
   "lead": 250
  },
  "s4": {
   "file": "s4.mp3",
-  "v": "73287679a9",
+  "v": "8f5ae8e8ec",
   "say": "All 8 BoS documents are in.",
-  "ms": 2832,
+  "ms": 2784,
   "lead": 250
  },
  "cur1": {
   "file": "cur1.mp3",
-  "v": "e6af7ca0cc",
+  "v": "2527d2855b",
   "say": "Curriculum! Two ways: replicate it, or fill it yourself.",
-  "ms": 5448,
+  "ms": 4800,
   "lead": 250
  },
  "cur2": {
   "file": "cur2.mp3",
-  "v": "1b7e87acde",
+  "v": "ac85633165",
   "say": "Replicate: pick a programme you filled, and the boxes fill themselves.",
-  "ms": 5136,
+  "ms": 4704,
   "lead": 250
  },
  "cur3": {
   "file": "cur3.mp3",
-  "v": "977ee09fb5",
+  "v": "b0a10ac34f",
   "say": "Yay! You saved 27 minutes.",
-  "ms": 3816,
+  "ms": 3120,
   "lead": 250
  },
  "cur4": {
   "file": "cur4.mp3",
-  "v": "b549d7081d",
+  "v": "d386c26d6f",
   "say": "Or fill it yourself — the credit tables add up, and UGC is checked ✓",
-  "ms": 6960,
+  "ms": 5952,
   "lead": 250
  },
  "syl1": {
   "file": "syl1.mp3",
-  "v": "6c82de98af",
+  "v": "db869b33a6",
   "say": "Syllabus! Courses shared with other programmes are listed here.",
-  "ms": 5208,
+  "ms": 4584,
   "lead": 250
  },
  "syl2": {
   "file": "syl2.mp3",
-  "v": "cb28fabe13",
+  "v": "6ba3ca4e78",
   "say": "Replicate all 39, and they tick off one by one.",
-  "ms": 4128,
+  "ms": 3768,
   "lead": 250
  },
  "syl3": {
   "file": "syl3.mp3",
-  "v": "b588a10f7f",
+  "v": "9b9a60dbda",
   "say": "New courses you type in: outcomes, the CO-PO-PSO mapping, modules and books.",
-  "ms": 8544,
+  "ms": 7584,
   "lead": 250
  },
  "skl1": {
   "file": "skl1.mp3",
-  "v": "e184d8024f",
+  "v": "c00da0ba67",
   "say": "Then each course's skill mapping: extract it, and every skill lights up.",
-  "ms": 5400,
+  "ms": 4824,
   "lead": 250
  },
  "skl2": {
   "file": "skl2.mp3",
-  "v": "202597c01a",
+  "v": "592a4c697d",
   "say": "Check it, tick, and acknowledge ✓",
-  "ms": 3312,
+  "ms": 3096,
   "lead": 250
  },
  "skl3": {
   "file": "skl3.mp3",
-  "v": "283f67f79c",
+  "v": "387a56886e",
   "say": "Now the revision: less or greater than 30%?",
-  "ms": 4848,
+  "ms": 4296,
   "lead": 250
  },
  "skl4": {
   "file": "skl4.mp3",
-  "v": "bb6fd9e8cb",
+  "v": "6f5193789d",
   "say": "Greater: the earlier and the revised course, and each module's % of change.",
-  "ms": 6888,
+  "ms": 5904,
   "lead": 250
  },
  "skl5": {
   "file": "skl5.mp3",
-  "v": "1728e7635a",
+  "v": "f65d6c2eb2",
   "say": "Done! On to the next course →",
-  "ms": 3168,
+  "ms": 2544,
   "lead": 250
  },
  "s8": {
   "file": "s8.mp3",
-  "v": "213d9b8b72",
+  "v": "fad355178a",
   "say": "HoD ✓  Dean ✓  Office ✓ — sealed!",
-  "ms": 4032,
+  "ms": 3960,
   "lead": 250
  },
  "bye": {
   "file": "bye.mp3",
-  "v": "6d6b8b14d9",
+  "v": "d644566751",
   "say": "That's it — your programme is sealed. Bye for now!",
-  "ms": 5136,
+  "ms": 4080,
   "lead": 250
  },
  "back1": {
   "file": "back1.mp3",
-  "v": "6c935efe45",
+  "v": "2f5e9aa385",
   "say": "Oh! The Office sent the Curriculum back.",
-  "ms": 3792,
+  "ms": 3168,
   "lead": 250
  },
  "back2": {
   "file": "back2.mp3",
-  "v": "72743aa928",
+  "v": "a9615689c9",
   "say": "Fixing it…",
-  "ms": 1320,
+  "ms": 1512,
   "lead": 250
  },
  "back3": {
   "file": "back3.mp3",
-  "v": "f3c31d2a7a",
+  "v": "42a408acd6",
   "say": "Fixed it, and submitted again!",
-  "ms": 2592,
+  "ms": 2520,
   "lead": 250
  },
  "back4": {
   "file": "back4.mp3",
-  "v": "9699e03819",
+  "v": "652f5ae4cd",
   "say": "Resubmitted ✓",
-  "ms": 1320,
+  "ms": 1416,
   "lead": 250
  }
 }

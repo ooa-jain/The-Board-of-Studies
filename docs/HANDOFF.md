@@ -191,8 +191,14 @@ Status values: open, draft, submitted, returned, locked, approved.
     - a floating bar, plus Ctrl/Cmd+Z and Ctrl+Y / Ctrl+Shift+Z outside text boxes;
     - snapshots after 600 ms of quiet, keeping 50;
     - an undo is saved like any edit.
-  - The Help video and manual still show the old Bo (`img/bo.svg` is kept for them) until
-    they are made again.
+  - The Help video and manual were made again with the new Bo and Sonia's voice; the old
+    folder Bo (`img/bo.svg`) is deleted.
+- **Department Information:** "Students in the higher semester" (was "…final semester"; the
+  field's key `students_final_semester` stays, so saved data is unchanged).
+- **Course revision:** only "Less than 30%" or "Greater than 30%". "New course" is gone: a
+  course with no previous version types it by hand; a new course that is not revised is set to
+  "Revision: No" in the Programme structure (`not_revised_codes`), and is not asked. A course
+  saved as "new" before is asked again (stage.js clears it on load).
 - **What's new** (`app/news.py`, `templates/_news.html`, `static/js/news.js`):
   "Replicate from another programme" told to every department login, 11–25 Dec
   2026 (Indian dates). A pop-up with Bo (Skip for now / See how it works →, a
@@ -237,7 +243,9 @@ Sections 1–5 and 9–12 use the demo department (`/admin/demo-department`,
 course revision) use the test login: BCACOM replicated from its test
 programme TDEMOBCA. `--only 8` records one section to try a change; `--redo 12` records it again and
 remakes the video and manual with the other sections of the last full run (same `HELP_WORK` folder).
-Needs Playwright + Chromium and ffmpeg (a developer machine, not the server).
+Needs Playwright + Chromium and ffmpeg (a developer machine, not the server). Each recording login
+has the "What's new" pop-up marked read first (`news_read()`), so it never covers the video; the
+recorder's overlay hides the Undo pill and lifts the Replicate pen's bar and card above the captions.
 
 The voice uses edge-tts (`pip install edge-tts`; it reaches
 `speech.platform.bing.com`). Without that host: on the **server**
@@ -246,10 +254,11 @@ The voice uses edge-tts (`pip install edge-tts`; it reaches
 `python3 tools/help_media.py --use-clips voice-clips.zip` → commit the media.
 "BoS" is spoken as the letters "B O S" (`_speech()`), captions keep "BoS".
 
-**Bo, the guide.** The orange folder mascot as a "she" with a bow (`app/static/js/bo.js`, drawing
-also `app/static/img/bo.svg` — `tests/test_bo.py` keeps the two the same): `Bo.make`, `Bo.talk`
-(mouth), `Bo.wave`, `Bo.hop`, `Bo.say` (words type in). Her voice is edge-tts `en-US-AnaNeural`
-(`VOICE` in help_media.py), a stock voice, used in two places only:
+**Bo, the guide.** The BOS mascot, a navy-and-gold speech bubble (`app/static/js/bo.js`, pictures
+in `app/static/img/bo/*.webp`); the old orange folder Bo with a bow is gone everywhere: `Bo.make`,
+`Bo.talk` (mouth), `Bo.wave`, `Bo.hop`, `Bo.say` (words type in). The voice is edge-tts
+`en-GB-SoniaNeural` (`VOICE` in help_media.py), a calm, professional British woman's voice, like a
+professor, used in two places only:
 - the Help video: she says hi on the first card ("Hi! I'm Bo…", `start.hi`), sits beside each
   caption with her mouth moving, and says bye on the last card (`end.bye`);
 - the workflow page (`/workflow`): her lines are in `app/static/workflow/lines.js`, her clips in

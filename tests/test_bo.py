@@ -2,8 +2,9 @@
 
 Her pictures (img/bo/*.webp, made by tools/make_bo_assets.py from the jumping
 GIF) and bo.js; she guides without a voice inside the portal, and with her
-voice (edge-tts, en-US-AnaNeural) on the workflow page and in the Help
-walkthrough video (still recorded with the folder Bo, img/bo.svg)."""
+voice — a calm, professional voice, like a professor (edge-tts,
+en-GB-SoniaNeural) — on the workflow page and in the Help walkthrough video
+and manual. The old orange folder Bo (img/bo.svg) is gone everywhere."""
 
 import inspect
 import json
@@ -31,8 +32,10 @@ def test_bo_is_her_pictures_and_keeps_her_ways():
     css = (STATIC / "css" / "bos.css").read_text()
     for cls in (":where(.bo)", ".bo .bo-frame", ".bo.is-talking .bo-dots i", ".bo.is-hopping .bo-jump", ".bo.no-pic"):
         assert cls in css, cls
-    # the folder Bo stays only for the Help video and manual, until they are recorded again
-    assert (STATIC / "img" / "bo.svg").exists()
+    # the old folder Bo (eyelashes, blush, a bow) is gone, from the Help video and manual too
+    assert not (STATIC / "img" / "bo.svg").exists()
+    media = (ROOT / "tools" / "help_media.py").read_text()
+    assert "bo.svg" not in media and '"bo" / "bo-still.webp"' in media     # the manual's cover: the new Bo
 
 
 def test_bo_guides_inside_the_portal():
@@ -114,7 +117,7 @@ def test_her_clips_are_loud_enough_and_start_with_a_moment_of_quiet():
 def test_the_help_video_is_in_bos_voice_and_she_says_hi_first():
     sys.path.insert(0, str(ROOT / "tools"))
     import help_media
-    assert help_media.VOICE == "en-US-AnaNeural"
+    assert help_media.VOICE == "en-GB-SoniaNeural"           # a professor's voice, no longer a cartoon one
     assert next(iter(help_media.SAY)) == "start.hi" and help_media.spoken()[0].startswith("Hi! I'm Bo")
     assert "bye for now" in help_media.SAY["end.bye"]
     assert "window.Bo" in help_media.BO_JS and "hx-bo" in help_media.OVERLAY_JS
