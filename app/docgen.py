@@ -1418,7 +1418,7 @@ def batch_curriculum_docx(db, dept_code, year, programme_code, part):
     data = category_groups(data, deg, "batch_courses")
     rows = [r for r in in_semesters(data.get("batch_courses"), sems) if _num(r.get("semester")) is not None]
     name, spec, _ = _title_line(prog, cur)
-    # a BCA programme's tracks for this batch (an earlier batch has no minors of its own)
+    # a BCA programme's tracks for this batch
     own = data.get("details") if isinstance(data.get("details"), dict) else {}
     doc = _letterhead(_version_line(name, STAGE_BY_KEY[part].get("batch", "")))
     sec = doc.sections[0]
@@ -1449,6 +1449,15 @@ def batch_curriculum_docx(db, dept_code, year, programme_code, part):
             # a BCA programme: this batch's Tracks and Sub-tracks
             _page_break(doc)
             _dse_basket_table(doc, basket, width, own.get("dse_tracks") or (), title=basket_title(_dept, prog))
+    # a batch of Sem 3–4: its Minors' (a PG programme's Specialisation Electives') courses — Annexure I
+    from .schema import slot_rows
+    ids = {sid for sid, _l, _r in slot_rows(data.get("batch_courses") or [], "pg" if is_pg(deg) else "ugc")}
+    minors = [m for m in (data.get("minors") or []) if isinstance(m, dict) and m.get("slot_id") in ids
+              and (m.get("course_code") or m.get("course_title"))]
+    if rows and minors:
+        _page_break(doc)
+        word = "Specialisation Electives" if is_pg(deg) else "Minor"
+        _minors_table(doc, minors, width, word=word, plain=is_pg(deg))
     doc.core_properties.title = _title(f"{name} — Curriculum, {batch}")
     return _save(doc)
 

@@ -515,6 +515,8 @@
      listed in the annexure (STAGE.slots.section), each carrying the row's
      slot_id, its label, semester and (Minors) credits. */
   const SLOTS = STAGE.slots || null;
+  // the list the slot rows are in: the programme structure, or an earlier batch's course list
+  const SLOT_FROM = (SLOTS && SLOTS.from) || "semester_structure";
   const SLOT_NAME = /^(Minor|Track Specialisation|DSE|Specialisation Elective)[\s-]*\d+$/i;
   const isSlot = r => !!(SLOTS && r && r.nep_category === SLOTS.category);
   // a slot row shows its label, not a course of its own — unless it already had one
@@ -522,7 +524,7 @@
     (!String(r.course_title || "").trim() || SLOT_NAME.test(String(r.course_title).trim()));
   function slotList() {
     const seen = new Set();
-    return rows("semester_structure").filter(r => {
+    return rows(SLOT_FROM).filter(r => {
       if (!isSlot(r)) return false;
       if (!r.slot_id) r.slot_id = "s" + Math.random().toString(36).slice(2, 10);
       if (seen.has(r.slot_id)) return false;      // Honours and Honours with Research list one row twice
@@ -540,7 +542,7 @@
     const list = slotList();
     list.forEach((r, k) => {
       const label = `${SLOTS.label} ${k + 1}`;
-      rows("semester_structure").filter(x => x.slot_id === r.slot_id).forEach(x => {
+      rows(SLOT_FROM).filter(x => x.slot_id === r.slot_id).forEach(x => {
         if (slotFresh(x)) { set(x, "course_title", label); set(x, "course_code", ""); }
       });
       slotCourses(r).forEach(c => {
@@ -3249,7 +3251,7 @@
       if (!CTX.readonly && settle(row)) settled = true;
       const lang = LANG_OK && isLang(row) ? langEditor(row, () => { touch(); showTotals(); }) : null;
       // a slot row (Minor 1, Track Specialisation 1 …): its label and its courses' pop-up
-      const slot = section.key === "semester_structure" && isSlot(row) ? (syncSlots() && touch(), row) : null;
+      const slot = section.key === SLOT_FROM && isSlot(row) ? (syncSlots() && touch(), row) : null;
       const tr = el("tr");
       tr.dataset.row = i;
       tr._row = row;

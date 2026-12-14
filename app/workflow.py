@@ -89,10 +89,13 @@ def batches(s=None, dept=None) -> dict:
     # which semesters each earlier batch's syllabus covers, as Settings says
     # (none chosen: the whole syllabus); a faculty's own batch, as it says
     sems = {**{str(y): v for y, v in extra.items()}, **(s.get("batch_semesters") or {})}
-    return {"current": batch_label(cur) if cur else "",
-            "existing": [{"key": batch_key(y), "label": batch_label(y), "start": y,
-                          "semesters": sorted(int(n) for n in (sems.get(str(y)) or []))}
-                         for y in years]}
+    existing = [{"key": batch_key(y), "label": batch_label(y), "start": y,
+                 "semesters": sorted(int(n) for n in (sems.get(str(y)) or []))}
+                for y in years]
+    # in semester order: the batch of Sem 3–4 before the batch of Sem 5–6
+    # (one with no semesters chosen first, then by year)
+    existing.sort(key=lambda b: (b["semesters"][0] if b["semesters"] else 0, b["start"]))
+    return {"current": batch_label(cur) if cur else "", "existing": existing}
 
 
 def semester_words(sems) -> str:
@@ -1293,7 +1296,7 @@ def revision_fill_source(submission, programme_code):
         cur = list(base.values())
     # the earlier batches, latest first
     older = []
-    for b in reversed(batches()["existing"]):
+    for b in sorted(batches()["existing"], key=lambda b: b["start"], reverse=True):
         bd = (progs.get(b["key"]) or {}).get("data") or {}
         rows = bd.get("courses") or bd.get("batch_courses") or []
         older.append((b["label"][:4], [c for c in rows if isinstance(c, dict)]))
@@ -1357,7 +1360,7 @@ def previous_courses(submission, programme_code) -> dict:
 
     def older_of(p):
         out = []
-        for b in reversed(batches()["existing"]):
+        for b in sorted(batches()["existing"], key=lambda b: b["start"], reverse=True):
             bd = (p.get(b["key"]) or {}).get("data") or {}
             rows = bd.get("courses") or bd.get("batch_courses") or []
             out.append((b["label"][:4], [c for c in rows if isinstance(c, dict)]))

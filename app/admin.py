@@ -1170,6 +1170,7 @@ def department_page(dept_code):
     # every programme, UG and PG, with each part (an FET department's 2023–2024 batch too)
     from .workflow import use_department
     use_department(dept)
+    parts = parts_for(STAGE_BY_KEY["curriculum"])      # the department's (a programme: its own, below)
     levels = {"UG": [], "PG": []}
     for p in programmes_of(sub, dept):
         code = p["programme_code"]

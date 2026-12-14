@@ -780,6 +780,12 @@ def stage(stage_key, programme_code=None):
             if not isinstance(data.get("details"), dict):
                 data["details"] = {}
             data["details"]["dse_tracks"] = track_tree(data["details"].get("dse_tracks"))
+    if stage_def.get("existing_batch") and not tracked:
+        # an earlier batch of Sem 3–4 (not of Sem 5–6): the Minor buckets, as the current batch
+        from .schema import batch_has_slots, is_pg, with_batch_slots
+        b = next((x for x in programme_batches(programme) if x["key"] == stage_key), None)
+        if b and batch_has_slots(b["semesters"]):
+            page_stage = with_batch_slots(page_stage, "pg" if is_pg(deg) else "ugc")
     if stage_key == "prog_curriculum" and page_stage.get("level") != "PG":
         page_stage = with_slots(page_stage, mode)
         # Admin › Rules & UGC: no Honours — the 3-year degree only

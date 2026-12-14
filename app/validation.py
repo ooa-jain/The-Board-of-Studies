@@ -902,7 +902,8 @@ def r_slot_courses(data, ctx, sk):
     mode = ctx.get("slot_mode") or ctx.get("track_mode")     # a PG programme's: "pg"
     if not mode:
         return []
-    slots = slot_rows(_rows(data, "semester_structure"), mode)
+    structure = ctx.get("slot_from") or "semester_structure"         # an earlier batch's: batch_courses
+    slots = slot_rows(_rows(data, structure), mode)
     by_id = {sid: (label, row) for sid, label, row in slots}
     rows = _rows(data, sk)
     out = []
@@ -926,7 +927,7 @@ def r_slot_courses(data, ctx, sk):
         if sid not in have and not str(slot.get("course_code") or "").strip():
             out.append(warn(f"{label} (semester {slot.get('semester') or '?'}) has no courses yet — "
                             f"open it from the programme structure (→ Courses) and add them.",
-                            section="semester_structure", row=None))
+                            section=structure, row=None))
     return out
 
 
@@ -971,9 +972,18 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
     if stage_key == "prog_curriculum" and ctx.get("no_honours"):
         from .schema import without_honours
         stage = without_honours(stage)
+    if stage.get("existing_batch") and not ctx.get("tracks"):
+        # an earlier batch of Sem 3–4: the Minor buckets (a PG programme's Specialisation Electives)
+        from .schema import batch_has_slots, is_pg, with_batch_slots
+        from .workflow import programme_batches
+        b = next((x for x in programme_batches({"degree_level": deg} if deg else None)
+                  if x["key"] == stage_key), None)
+        if b and batch_has_slots(b["semesters"]):
+            stage = with_batch_slots(stage, "pg" if is_pg(deg) else "ugc")
     if stage.get("slots"):
         # whose slot rows these are: the department's mode, or a PG programme's own
         ctx["slot_mode"] = stage["slots"].get("mode")
+        ctx["slot_from"] = stage["slots"].get("from") or "semester_structure"
     # an upload box the Office has made not mandatory
     from .keyword_match import relax
     stage = relax(stage)

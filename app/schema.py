@@ -1577,7 +1577,8 @@ def slot_kind(mode) -> dict:
 
 
 def slot_rows(structure, mode):
-    """[(slot_id, "Minor 1", row)] — the structure's slot rows, numbered in order."""
+    """[(slot_id, "Minor 1", row)] — the structure's (or an earlier batch's
+    course list's) slot rows, numbered in order."""
     kind = slot_kind(mode)
     out = []
     for r in structure or []:
@@ -1739,6 +1740,47 @@ def _dse_list(s: dict) -> None:
             f.update({"label": "DSE streams", "item": "DSE stream", "placeholder": "For example: Data Science",
                       "help": "Each DSE stream the programme offers. Each DSE row in the programme structure "
                               "(DSE 1, DSE 2 …) lists a course for each stream in DSE — Annexure I."})
+
+
+def batch_has_slots(semesters) -> bool:
+    """An earlier batch with the bucket rows: one asked for semesters up to
+    the 4th (Sem 3–4), or for its whole syllabus — not one of Sem 5–6 only."""
+    sems = [int(n) for n in semesters or []]
+    return not sems or min(sems) <= 4
+
+
+def with_batch_slots(stage: dict, mode: str) -> dict:
+    """An earlier batch's course list with the bucket rows of the current
+    batch: a Minor Stream row (mode "ugc"; a PG programme's Specialisation
+    Elective, mode "pg") becomes Minor 1, 2 … with its courses in a pop-up,
+    listed in the batch's own Annexure I."""
+    import copy
+    if not stage or not stage.get("existing_batch") or stage.get("slots"):
+        return stage
+    kind = slot_kind(mode)
+    label = stage.get("batch") or ""
+    s = copy.deepcopy(stage)
+    s["slots"] = {**kind, "mode": mode, "from": "batch_courses"}
+    annex = copy.deepcopy(next(x for x in PROGRAMME_CURRICULUM["sections"] if x["key"] == "minors"))
+    word = "Specialisation Electives" if mode == "pg" else "Minor / Honours"
+    annex.update({
+        "title": f"{word} — Annexure I · Batch of {label}",
+        "help": (f"Filled from the course list above: choose “{kind['category']}” as a row's course category, "
+                 f"and that row becomes {kind['label']} 1, {kind['label']} 2 …; enter its courses in the pop-up "
+                 "(→ Courses). Semester, L-T-P-E and credits are the row's."),
+        "rules": ["slot_courses"]})
+    annex.pop("buckets_from", None)
+    for c in annex["columns"]:
+        if c["name"] == "minor_title" and mode == "pg":
+            c["label"], c["help"] = "Stream", "The stream this course is offered in, typed in its pop-up."
+        if c["name"] == "semester" and mode == "pg":
+            c["max"], c["choices"] = 4, [1, 2, 3, 4]
+    at = next((i for i, c in enumerate(annex["columns"]) if c["name"] == "semester"), 0)
+    annex["columns"].insert(at, {"name": "slot", "label": "Slot", "type": "readonly", "width": "150px",
+                                 "help": "The course list's row these courses are offered in."})
+    keys = [x["key"] for x in s["sections"]]
+    s["sections"].insert(keys.index("batch_courses") + 1 if "batch_courses" in keys else 0, annex)
+    return s
 
 
 def _pg_elective_list(s: dict) -> None:

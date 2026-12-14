@@ -142,6 +142,19 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Earlier batches in semester order; the Sem 3–4 batch has the Minor buckets** (Dec 2026).
+  - **Order:** `workflow.batches()["existing"]` is sorted by the first chosen semester (a
+    batch with none first), then year: 2025–2026 Sem 3–4 before 2024–2025 Sem 5–6 in the
+    tabs, side menu and ZIP. The Course Revision's "latest first" sorts by year itself.
+  - **Buckets:** `schema.with_batch_slots(stage, mode)` gives an earlier batch whose
+    semesters start at or below 4 (`batch_has_slots`) the current batch's slot rows:
+    - UG (mode "ugc"): a "Minor Stream" row becomes Minor 1, 2 … with its → Courses pop-up;
+      a PG programme (mode "pg"): its Specialisation Elective rows.
+    - The courses go in a `minors` section after `batch_courses`, "… — Annexure I · Batch of …".
+    - `slots["from"] = "batch_courses"`; stage.js (`SLOT_FROM`) and `r_slot_courses`
+      (`ctx["slot_from"]`) read the slot rows from it.
+    - Not for a BCA programme (it has Tracks and Sub-tracks) or the Sem 5–6 batch.
+  - **Word:** the batch's Curriculum adds the Annexure I table when it has slot courses.
 - **A PG programme's earlier batches fit its semesters** (Dec 2026).
   - **The rule:** `workflow.programme_batches(programme)` is the batches of Admin › Settings,
     per programme:

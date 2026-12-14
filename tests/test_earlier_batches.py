@@ -85,8 +85,9 @@ def test_a_programme_downloads_every_batch_in_one_zip(app, client):
     assert r.status_code == 200 and r.mimetype == "application/zip"
     names = zipfile.ZipFile(io.BytesIO(r.data)).namelist()
     folders = sorted({n.split("/")[1] for n in names})
-    assert folders == ["1 Current batch 2026-2027", "2 Earlier batch 2024-2025 (Sem 5-6)",
-                       "3 Earlier batch 2025-2026 (Sem 3-4)"]
+    # the earlier batches in semester order: Sem 3–4, then Sem 5–6
+    assert folders == ["1 Current batch 2026-2027", "2 Earlier batch 2025-2026 (Sem 3-4)",
+                       "3 Earlier batch 2024-2025 (Sem 5-6)"]
     for f in folders:
         for doc in ("Curriculum", "Syllabus", "Course Revision"):
             assert any(n.endswith(f"/{f}/{doc}.docx") for n in names), (f, doc)
@@ -95,9 +96,9 @@ def test_a_programme_downloads_every_batch_in_one_zip(app, client):
     z = zipfile.ZipFile(io.BytesIO(r.data))
     text = lambda n: "\n".join(p.text for p in Document(io.BytesIO(z.read(n))).paragraphs) + " ".join(
         c.text for t in Document(io.BytesIO(z.read(n))).tables for row in t.rows for c in row.cells)
-    cur = next(n for n in names if "2 Earlier batch" in n and n.endswith("Curriculum.docx"))
+    cur = next(n for n in names if "3 Earlier batch" in n and n.endswith("Curriculum.docx"))
     assert "Curriculum — Batch of 2024–2025 · Semesters 5 and 6" in text(cur) and "24" in text(cur)
-    rev = next(n for n in names if "2 Earlier batch" in n and n.endswith("Course Revision.docx"))
+    rev = next(n for n in names if "3 Earlier batch" in n and n.endswith("Course Revision.docx"))
     assert "Batch of 2024–2025" in text(rev)
 
     # the Office's page offers the download, and the department's ZIP holds every programme's
@@ -117,7 +118,8 @@ def test_a_pg_programme_has_only_the_earlier_batches_within_its_four_semesters(a
         ug = programme_batches({"level": "UG", "degree_level": "UG - 3 Year"})
         pg = programme_batches({"level": "PG", "degree_level": "PG - 2 Year"})
         one = programme_batches({"level": "PG", "degree_level": "PG - 1 Year"})
-    assert [(b["label"], b["semesters"]) for b in ug] == [("2024–2025", [5, 6]), ("2025–2026", [3, 4])]
+    # in semester order: the batch of Sem 3–4 first
+    assert [(b["label"], b["semesters"]) for b in ug] == [("2025–2026", [3, 4]), ("2024–2025", [5, 6])]
     assert [(b["label"], b["semesters"]) for b in pg] == [("2025–2026", [3, 4])]
     assert one == []                                   # a 1-year PG: semesters 1 and 2 only
 
@@ -135,3 +137,41 @@ def test_a_pg_programme_s_pages_leave_out_a_batch_of_semesters_5_and_6(app, clie
     # a UG programme keeps both
     ug = client.get("/department/stage/prog_curriculum/BCMREG").get_data(as_text=True)
     assert "prog_syllabus_b2024/BCMREG" in ug and "prog_syllabus_b2025/BCMREG" in ug
+
+
+def test_the_earlier_batch_of_semesters_3_and_4_has_the_minor_buckets(app, client):
+    _semesters(app, {"2024": [5, 6], "2025": [3, 4]})
+    code = _demo(app, client)
+    b25 = client.get(f"/department/stage/prog_syllabus_b2025/{code}").get_data(as_text=True)
+    b24 = client.get(f"/department/stage/prog_syllabus_b2024/{code}").get_data(as_text=True)
+    # Sem 3–4: a Minor Stream row is Minor 1, 2 … with its courses in Annexure I
+    assert '"from": "batch_courses"' in b25 and '"key": "minors"' in b25
+    assert "Minor / Honours \\u2014 Annexure I \\u00b7 Batch of 2025\\u20132026" in b25
+    # Sem 5–6: as it was
+    assert '"from": "batch_courses"' not in b24 and '"key": "minors"' not in b24
+    # the tabs: Sem 3–4 before Sem 5–6
+    assert b25.index("prog_syllabus_b2025/" + code) < b25.index("prog_syllabus_b2024/" + code)
+
+    from app.db import get_db
+    with app.app_context():
+        data = get_db().submissions.find_one({"dept_code": "DEMO"})["programmes"][code]["prog_syllabus_b2025"]["data"]
+    slot = {"semester": 3, "nep_category": "Minor Stream", "course_title": "Minor 1", "slot_id": "m1",
+            "l": 3, "t": 1, "p": 0, "e": 0, "credits": 4, "cia": 40, "ese": 60, "total_marks": 100}
+    bare = dict(data, batch_courses=list(data["batch_courses"]) + [slot], minors=[])
+    j = client.post(f"/department/api/prog_syllabus_b2025/{code}/validate", json=bare).get_json()
+    assert any("Minor 1" in i["message"] for i in j["issues"]), j["issues"]    # no courses in it yet
+    full = dict(bare, minors=[{"slot_id": "m1", "slot": "Minor 1", "minor_title": "Analytics", "semester": 3,
+                               "course_code": "25MN301", "course_title": "Data Analytics", "credits": 4}])
+    j = client.post(f"/department/api/prog_syllabus_b2025/{code}/validate", json=full).get_json()
+    assert not [i for i in j["issues"] if "Minor 1" in i["message"]], j["issues"]
+    assert not [i for i in j["issues"] if i["level"] == "error"], j["issues"]
+
+    # its Curriculum (Word) carries the Annexure
+    client.post(f"/department/api/prog_syllabus_b2025/{code}/save", json=full)
+    from app.docgen import batch_curriculum_docx
+    from docx import Document
+    with app.app_context():
+        raw = batch_curriculum_docx(get_db(), "DEMO", app.config["ACADEMIC_YEAR"], code, "prog_syllabus_b2025")
+    doc = Document(raw)
+    text = " ".join(c.text for t in doc.tables for row in t.rows for c in row.cells)
+    assert "Annexure – I – Minor" in text and "Data Analytics" in text
