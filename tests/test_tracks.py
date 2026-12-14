@@ -291,8 +291,9 @@ def test_a_bca_programme_has_its_tracks_in_every_earlier_batch_and_no_other_prog
             assert data["details"]["dse_tracks"] == {"Professional": [], "Entrepreneurship": [], "Research": []}
             # a B.Com of the same department: no Tracks and Sub-tracks in its earlier batch
             other, _ = _batch_stage(client, "BCMREG", key)
+            # (a batch of the whole syllabus has semesters 3 and 4: its Minor buckets)
             assert not other.get("tracks") and [s["key"] for s in other["sections"]] == [
-                "batch_courses", "courses", "revision_courses"]
+                "batch_courses", "minors", "courses", "revision_courses"]
         # the batch's tracks are checked and kept, and its Word document lists them
         body = {"batch_courses": [_row(5, "Major (Core)", "C501")], "details": {"dse_tracks": TREE},
                 "dse_basket": BASKET}
