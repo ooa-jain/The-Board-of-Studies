@@ -2,6 +2,7 @@ import re
 """End-to-end: login, the sequential lock, submitting Pre-BoS, exports."""
 
 import json
+from pathlib import Path
 
 
 def approve_both(client, hod="Dr. Head Of Department", dean="Dr. Dean Of School"):
@@ -409,6 +410,36 @@ def test_curriculum_lists_the_programmes_kept_under_ug_and_pg(app, client):
 def _stage_data(body):
     return json.loads(body.split('id="stage-data" type="application/json">')[1]
                       .split("</script>")[0])
+
+
+def test_a_pg_programme_chooses_from_the_pg_course_matrix_s_seven_categories(app, client):
+    """PG: the Course category list is the PG Course Matrix's seven and only
+    these; a course saved earlier as Major reads as Generic Core; the summary
+    table has the template's columns. UG keeps its own list."""
+    _through_bos_documents(app, client)
+    client.post("/department/api/prog_curriculum/MCMNEW/save", json={
+        "details": {"degree_level": "PG - 2 Year", "batch": "2026-28"},
+        "semester_structure": [{"semester": 1, "nep_category": "Major (Core)", "course_code": "26MCM1C01",
+                                "course_title": "Corporate Finance", "l": 4, "t": 0, "p": 0, "e": 0,
+                                "credits": 4, "cia": 60, "ese": 40, "total_marks": 100}]})
+    body = client.get("/department/stage/prog_curriculum/MCMNEW").get_data(as_text=True)
+    stage = json.loads(body.split('id="stage-def" type="application/json">')[1].split("</script>")[0])
+    struct = next(s for s in stage["sections"] if s["key"] == "semester_structure")
+    cat = next(c for c in struct["columns"] if c["name"] == "nep_category")
+    assert stage["level"] == "PG" and cat["options"] == [
+        "Generic Core", "Generic Elective", "Specialisation Core", "Specialisation Elective", "Open Elective",
+        "Research / Thesis / Project / Patent", "Mandatory Non-Credit"]
+    assert _stage_data(body)["semester_structure"][0]["nep_category"] == "Generic Core"
+    # the page's summary: the template's columns, Mandatory Non-Credit before TOTAL CREDITS
+    js = (Path(app.root_path) / "static" / "js" / "stage.js").read_text()
+    assert '["Research / Thesis / Project / Patent", "RESEARCH / THESIS / PROJECT / PATENT"]' in js
+    assert '"Mandatory Non-Credit", "TOTAL CREDITS"' in js
+    # a UG programme still chooses from the UG list
+    ug = client.get("/department/stage/prog_curriculum/BCMREG").get_data(as_text=True)
+    ust = json.loads(ug.split('id="stage-def" type="application/json">')[1].split("</script>")[0])
+    ucat = next(c for c in next(s for s in ust["sections"] if s["key"] == "semester_structure")["columns"]
+                if c["name"] == "nep_category")
+    assert ucat["options"][0] == "Major (Core)" and "Generic Core" not in ucat["options"]
 
 
 def test_programme_parts_are_prefilled(app, client):

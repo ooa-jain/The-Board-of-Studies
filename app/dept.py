@@ -661,6 +661,9 @@ def stage(stage_key, programme_code=None):
         # each course's semester and course group: an earlier batch's own
         # course list first, then the programme structure
         cur = programme_stage_state(sub, programme["programme_code"], "prog_curriculum").get("data") or {}
+        # a PG programme's courses are in the PG Course Matrix's categories
+        from .schema import is_pg
+        pg = is_pg((cur.get("details") or {}).get("degree_level") or programme.get("degree_level"))
         own = (data.get("batch_courses") or []) if stage_def.get("existing_batch") and isinstance(data, dict) else []
         # the programme structure's own courses, code → title, to match an
         # earlier batch's course to the current one of the same name
@@ -672,7 +675,8 @@ def stage(stage_key, programme_code=None):
             for code, title in course_options(r.get("course_code"), r.get("course_title")):
                 if code.upper() not in course_map:
                     course_map[code.upper()] = {"semester": r.get("semester"),
-                                                "group": course_category(r.get("nep_category")),
+                                                "group": course_category(r.get("nep_category"), r.get("credits"),
+                                                                         pg=pg),
                                                 "title": title}
         # the DSE basket's courses (the test department): grouped by track
         from .workflow import basket_courses

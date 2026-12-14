@@ -142,6 +142,31 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **PG programmes follow the PG Course Matrix** (Dec 2026). This reverses `1640078`, for PG only.
+  - **Categories:** a PG course's category is one of the template's seven and nothing else
+    (`schema.PG_CATEGORIES`, labels in `PG_CATEGORY_LABELS`): Generic Core, Generic Elective,
+    Specialisation Core, Specialisation Elective, Open Elective,
+    Research / Thesis / Project / Patent, Mandatory Non-Credit.
+  - **Where the list applies:** `for_level` sets it on the Curriculum's structure and on an
+    earlier batch's course list.
+  - **Older saved rows:** `course_category(..., pg=True)`, used through `category_groups` for
+    PG, reads a row saved under a UG word as the nearest PG one:
+    - Major / AEC / SEC / VAC → Generic Core
+    - DSE / Minor → Generic Elective
+    - Multidisciplinary → Open Elective
+    - Research Project / Internship → Research …
+    - 0 credits → Mandatory Non-Credit
+  - **UG and No-UGC** are unchanged.
+  - **On the page:** the summary table has the template's columns: the six credit
+    categories, then Mandatory Non-Credit (a count of courses), then TOTAL CREDITS. A
+    Mandatory Non-Credit course's worked-out credits are 0, and validation requires 0.
+  - **Word document** (`_pg_curriculum_docx`), in the template's order:
+    1. heading, profile 1–13 and the credits-by-category table;
+    2. heading, then a table per semester, headed "Term End Examination Marks", with a bold
+       "SEMESTER I" row;
+    3. heading, "SUMMARY", then the credits-by-assessment table.
+
+    The tables are plain with bold heads, as in the template.
 - **The BOS mascot, one loader, and the Replicate animation** (Dec 2026):
   - **New Bo.** The navy-and-gold chat-bubble mascot replaces the orange folder in the portal
     and keeps the name Bo. `bo.js` keeps its API (`make`, `talk`, `quiet`, `wave`, `hop`,

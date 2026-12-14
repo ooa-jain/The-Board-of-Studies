@@ -130,15 +130,15 @@ def _pg_courses(prefix):
             title = PG_TOPICS[n % len(PG_TOPICS)]
             n += 1
             rows.append({"semester": sem,
-                         "nep_category": "Major (Core)",
+                         "nep_category": "Generic Core" if i < 4 else "Generic Elective",
                          "course_code": f"26{prefix}{sem}{'C' if i < 4 else 'E'}{i + 1:02d}",
                          "course_title": title, "l": 4, "t": 0, "p": 0, "e": 0, "credits": 4,
                          "cia": 60, "ese": 40, "total_marks": 100})
         if sem < 4:
-            rows.append({"semester": sem, "nep_category": "Multidisciplinary" if sem == 3 else "Major (Core)",
+            rows.append({"semester": sem, "nep_category": "Open Elective" if sem == 3 else "Generic Core",
                          "course_code": f"26{prefix}{sem}S01", "course_title": f"Skill Lab {sem}",
                          "l": 3, "t": 0, "p": 0, "e": 0, "credits": 3, "cia": 100, "ese": 0, "total_marks": 100})
-    rows.append({"semester": 4, "nep_category": "Research Project / Dissertation",
+    rows.append({"semester": 4, "nep_category": "Research / Thesis / Project / Patent",
                  "course_code": f"26{prefix}4P01", "course_title": "Project / Internship",
                  "l": 2, "t": 0, "p": 4, "e": 12, "credits": 8, "cia": 60, "ese": 40, "total_marks": 100})
     return rows
@@ -218,7 +218,7 @@ def _major_from_syllabus(courses, pg=False):
         credits = int(float(c.get("credits") or 3))
         lab = "lab" in str(c.get("course_title") or "").lower()
         rows.append({"semester": int(c.get("semester") or 1), "track": "All semesters",
-                     "nep_category": "Major (Core)", "course_code": c["course_code"],
+                     "nep_category": "Generic Core" if pg else "Major (Core)", "course_code": c["course_code"],
                      "course_title": c.get("course_title") or "", "l": 0 if lab else credits, "t": 0,
                      "p": credits * 2 if lab else 0, "e": 0, "credits": credits,
                      "cia": 100 if lab else (60 if pg else 50), "ese": 0 if lab else (40 if pg else 50),
@@ -241,7 +241,7 @@ def _curriculum(dept, programme, sub, year, stored, syllabus_courses=()):
         if syllabus_courses:
             # the syllabus is the Drive's: its courses are the major, the rest fills the scheme
             rows = _major_from_syllabus(syllabus_courses, pg=not ug) + [
-                r for r in rows if r["nep_category"] != "Major (Core)"]
+                r for r in rows if r["nep_category"] != ("Major (Core)" if ug else "Generic Core")]
         data["semester_structure"] = rows
     if not ug:
         # a PG programme's groups as the course categories, whatever the pack called them
@@ -331,7 +331,7 @@ def _minors(structure, ug):
     """Annexure I: the minor streams a student can take, from the structure's
     minor courses where it has them."""
     picked = [r for r in structure if r.get("nep_category") == ("Minor Stream" if ug
-                                                                else "Discipline Specific Elective (DSE)")]
+                                                                else "Specialisation Elective")]
     if picked:
         stream = "Minor stream" if ug else "Discipline electives (Honours basket)"
         return [{"minor_title": stream, "semester": r.get("semester"), "course_code": r.get("course_code"),

@@ -455,7 +455,7 @@ def r_ugc_research_or_lieu(data, ctx, sk):
     return out
 
 
-LONG_COURSES = ("Research Project / Dissertation", "Summer Internship")
+LONG_COURSES = ("Research Project / Dissertation", "Summer Internship", "Research / Thesis / Project / Patent")
 
 
 def r_ltpe_credit_arithmetic(data, ctx, sk):

@@ -227,6 +227,7 @@ _OLDER_GROUPS = {
     "Discipline Specific Elective (DSE)": "Major (Core)",
     "Mandatory Non-Credit Course": "Major (Core)",
     "Mandatory Non-Credit Audit Course": "Major (Core)",
+    "Mandatory Non-Credit": "Major (Core)",
     "Generic Core": "Major (Core)",
     "Specialisation Core": "Major (Core)",
     "Generic Elective": "Major (Core)",
@@ -236,11 +237,88 @@ _OLDER_GROUPS = {
 }
 
 
-def course_category(value, credits=None, title="", flow=False):
+# a PG programme's course categories: the PG Course Matrix's own, and only these
+PG_CATEGORIES = [
+    "Generic Core",
+    "Generic Elective",
+    "Specialisation Core",
+    "Specialisation Elective",
+    "Open Elective",
+    "Research / Thesis / Project / Patent",
+    "Mandatory Non-Credit",
+]
+# as the PG Course Matrix heads its columns
+PG_CATEGORY_LABELS = {
+    "Generic Core": "Generic Core",
+    "Generic Elective": "Generic Elective",
+    "Specialisation Core": "Specialisation Core",
+    "Specialisation Elective": "Specialisation Elective",
+    "Open Elective": "Open Elective",
+    "Research / Thesis / Project / Patent": "RESEARCH / THESIS / PROJECT / PATENT",
+    "Mandatory Non-Credit": "Mandatory Non-Credit",
+}
+PG_NON_CREDIT = "Mandatory Non-Credit"
+PG_RESEARCH = "Research / Thesis / Project / Patent"
+
+# what a PG course saved under a UG (or older) category is read as
+_PG_FROM = {
+    "Major (Core)": "Generic Core",
+    "Ability Enhancement Courses (AEC)": "Generic Core",
+    "Ability Enhancement Courses (AEC) - Language": "Generic Core",
+    "Skill Enhancement Courses (SEC)": "Generic Core",
+    "Value Added Courses (VAC)": "Generic Core",
+    "Programme Core Course (PCC)": "Generic Core",
+    "Discipline Specific Elective (DSE)": "Generic Elective",
+    "Minor Stream": "Generic Elective",
+    "Generic Elective Course (GEC)": "Generic Elective",
+    "Programme Elective Course (PEC)": "Generic Elective",
+    "Multidisciplinary": "Open Elective",
+    "Open Elective Course (OEC)": "Open Elective",
+    "Research Project / Dissertation": PG_RESEARCH,
+    "Summer Internship": PG_RESEARCH,
+    "Project (PROJ)": PG_RESEARCH,
+    "Mandatory Non-Credit Course": PG_NON_CREDIT,
+    "Mandatory Non-Credit Audit Course": PG_NON_CREDIT,
+}
+
+
+def _pg_category(value, credits=None, title=""):
+    """A PG course's category as one of the PG Course Matrix's seven."""
+    v = str(value or "").strip()
+    if v in PG_CATEGORIES:
+        return v
+    try:
+        zero = credits not in (None, "") and float(credits) == 0
+    except (TypeError, ValueError):
+        zero = False
+    if zero and v:
+        return PG_NON_CREDIT          # no credits: a non-credit course
+    if v in _PG_FROM:
+        return _PG_FROM[v]
+    low = (v or str(title or "")).lower()
+    if "non-credit" in low or "non credit" in low:
+        return PG_NON_CREDIT
+    if any(w in low for w in ("research", "thesis", "dissertation", "project", "patent", "internship")):
+        return PG_RESEARCH
+    if not v:
+        return ""
+    if "special" in low:
+        return "Specialisation Elective" if "elective" in low else "Specialisation Core"
+    if "open" in low or "multi" in low:
+        return "Open Elective"
+    if "elective" in low or "minor" in low:
+        return "Generic Elective"
+    return "Generic Core"
+
+
+def course_category(value, credits=None, title="", flow=False, pg=False):
     """A course group as one of the course categories: a group already one of
     them stays; any other word (an older draft's, a pack's own) becomes the
     category it stands for. A course with no credits is counted as non-credit
-    by its zero, whichever category it sits in."""
+    by its zero, whichever category it sits in. A PG programme's course is
+    one of the PG Course Matrix's seven categories (PG_CATEGORIES)."""
+    if pg:
+        return _pg_category(value, credits, title)
     v = str(value or "").strip()
     if v in NEP_CATEGORIES:
         return v
@@ -270,7 +348,7 @@ def course_category(value, credits=None, title="", flow=False):
 
 
 # course groups that carry no credits; counted in their own columns
-NON_CREDIT_GROUPS = ["Mandatory Non-Credit Course", "Mandatory Non-Credit Audit Course"]
+NON_CREDIT_GROUPS = ["Mandatory Non-Credit Course", "Mandatory Non-Credit Audit Course", "Mandatory Non-Credit"]
 
 COURSE_TYPES = ["Theory", "Practical", "Theory + Practical", "Project", "Internship", "Seminar"]
 
@@ -1124,9 +1202,9 @@ def ug_degree(rows):
 
 def for_level(stage: dict, degree_level) -> dict:
     """The Curriculum form as a programme of this level fills it. A PG
-    programme has no Honours tracks or minors, states its fee, and opens
-    with the PG wording; a UG programme is as it was. Both choose a course's
-    category from the same list."""
+    programme has no Honours tracks or minors, states its fee, opens with the
+    PG wording, and chooses a course's category from the PG Course Matrix's
+    seven (PG_CATEGORIES); a UG programme is as it was."""
     import copy
     if stage and stage.get("existing_batch"):
         # an earlier batch's course list follows the programme's level too
@@ -1137,10 +1215,13 @@ def for_level(stage: dict, degree_level) -> dict:
         for sec in s["sections"]:
             if sec["key"] != "batch_courses":
                 continue
+            sec["columns"] = [dict(c) for c in sec["columns"]]
             for c in sec["columns"]:
                 if c["name"] == "semester":
                     n = 4 if is_pg(degree_level) else 8
                     c["max"], c["choices"] = n, list(range(1, n + 1))
+                if c["name"] == "nep_category" and is_pg(degree_level):
+                    c["options"], c["option_labels"] = list(PG_CATEGORIES), dict(PG_CATEGORY_LABELS)
         return s
     if not stage or stage.get("key") != "prog_curriculum":
         return stage
@@ -1157,10 +1238,13 @@ def for_level(stage: dict, degree_level) -> dict:
             # a PG programme chooses its degree; a UG one's comes from its structure
             sec["fields"] = [dict(f, required=True) if f["name"] == "degree_level" else f for f in sec["fields"]]
         if sec["key"] == "semester_structure":
-            sec["columns"] = list(sec["columns"])
+            sec["columns"] = [dict(c) for c in sec["columns"]]
             for c in sec["columns"]:
                 if c["name"] == "semester":
                     c["max"], c["choices"] = 4, [1, 2, 3, 4]
+                if c["name"] == "nep_category":
+                    # the PG Course Matrix's seven categories, and only these
+                    c["options"], c["option_labels"] = list(PG_CATEGORIES), dict(PG_CATEGORY_LABELS)
             sec["help"] = ("One row per course, with its course category. Electives vary by programme: "
                            "list each elective a student may choose as its own row, in its semester and "
                            "category, so the choice is clear to the students.")
@@ -1199,8 +1283,9 @@ def for_level(stage: dict, degree_level) -> dict:
 def category_groups(data: dict, degree_level, key="semester_structure", flow=False) -> dict:
     """A programme's structure (or an earlier batch's course list, with
     key="batch_courses") with every course group one of the course categories
-    (an older draft's Discipline Specific Elective, Generic Core and the like
-    are read as the category they stand for). A PG programme has no tracks."""
+    (an older draft's Discipline Specific Elective and the like are read as the
+    category they stand for). A PG programme's are the PG Course Matrix's seven
+    (a course saved as Major reads as Generic Core …), and it has no tracks."""
     if not isinstance(data, dict):
         return data
     rows = data.get(key)
@@ -1212,7 +1297,7 @@ def category_groups(data: dict, degree_level, key="semester_structure", flow=Fal
         if isinstance(r, dict):
             r = dict(r)
             r["nep_category"] = course_category(r.get("nep_category"), r.get("credits"), r.get("course_title"),
-                                                flow=flow)
+                                                flow=flow and not pg, pg=pg)
             if pg:
                 r.pop("track", None)
         out.append(r)

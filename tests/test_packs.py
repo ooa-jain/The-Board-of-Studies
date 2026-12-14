@@ -379,22 +379,28 @@ def test_the_curriculum_is_the_template_with_logo_and_every_course(app, client):
     page = app.test_client().get(urlparse(url).path)               # no sign-in: shown on the page
     body = page.get_data(as_text=True)
     assert page.status_code == 200 and "Download Word" in body
-    # an MCA is PG: the PG Course Matrix's layout
-    assert "SUMMARY" in body and "Major (Core)" in body and "25MCAC101" in body
+    # an MCA is PG: the PG Course Matrix's layout and its own course categories
+    assert "SUMMARY" in body and "Generic Core" in body and "25MCAC101" in body
     r = app.test_client().get(urlparse(url).path + "/file")        # and the Word document
     assert r.status_code == 200 and r.headers["Content-Disposition"].startswith("attachment")
     doc = Document(io.BytesIO(r.data))
     text = "\n".join(p.text for p in doc.paragraphs)
     assert "Jain (Deemed-to-be University), Bangalore" in text and "Programme Structure" in text
     cells = " ".join(c.text for t in doc.tables for row in t.rows for c in row.cells)
-    # the summary has the UG classification's columns, and no others
-    for words in ("SUMMARY", "Major", "Minor", "Multi-Disciplinary / OE", "Ability Enhancement / AEC",
-                  "Skill Enhancement / SEC", "Common Value Added / VAC", "Summer Internship / INTERNSHIP",
-                  "Research Project / Dissertation / PROJECT", "Mandatory Non-Credit",
-                  "SEMESTER I", "Category", "25MCAC101", "Objective", "Fee",
+    # the template's credits by category: its seven, in its order, and no others
+    heads = [c.text for c in next(t for t in doc.tables if t.rows[0].cells[0].text == "Semester"
+                                  and len(t.columns) == 9).rows[0].cells]
+    assert heads == ["Semester", "Generic Core", "Generic Elective", "Specialisation Core",
+                     "Specialisation Elective", "Open Elective", "RESEARCH / THESIS / PROJECT / PATENT",
+                     "Mandatory Non-Credit", "TOTAL CREDITS"]
+    for words in ("SEMESTER I", "Category", "Term End Examination Marks", "25MCAC101", "Objective", "Fee",
                   "100% Continuous Assessment Credits"):
         assert words in cells, words
-    assert "Classification of Credits" not in cells and "Generic Core" not in cells
+    for words in ("Classification of Credits", "Major", "Minor", "Ability Enhancement", "Skill Enhancement",
+                  "Multi-Disciplinary", "End Semester Examination Marks"):
+        assert words not in cells, words
+    # the template's order: profile and credits by category; the semesters; then SUMMARY
+    assert text.count("Jain (Deemed-to-be University), Bangalore") == 3 and "SUMMARY" in text
     sec = doc.sections[0]
     assert sec.page_width > sec.page_height                         # landscape, as the template
     assert "Master of Computer Applications" in sec.header.paragraphs[0].text

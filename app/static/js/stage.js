@@ -134,7 +134,8 @@
   // run after every change: counts that follow a table, and the like
   const refreshers = [];
   // course groups that carry no credits
-  const NON_CREDIT = ["Mandatory Non-Credit Course", "Mandatory Non-Credit Audit Course"];   // an older draft's
+  const NON_CREDIT = ["Mandatory Non-Credit Course", "Mandatory Non-Credit Audit Course",   // an older draft's
+                      "Mandatory Non-Credit"];                                             // a PG programme's
   let state = JSON.parse(document.getElementById("stage-data").textContent || "{}");
 
   const root = document.getElementById("sections");
@@ -3873,7 +3874,16 @@
   const freshRow = section => (IS_PG && section && section.key === "semester_structure")
     ? { cia: 60, ese: 40, total_marks: 100 } : {};
   // the columns of the template's "Classification of Credits" table
-  const DIST_GROUPS = FLOW ? [
+  const DIST_GROUPS = IS_PG ? [
+    // the PG Course Matrix's own categories (its Mandatory Non-Credit
+    // column counts courses, after these)
+    ["Generic Core", "Generic Core"],
+    ["Generic Elective", "Generic Elective"],
+    ["Specialisation Core", "Specialisation Core"],
+    ["Specialisation Elective", "Specialisation Elective"],
+    ["Open Elective", "Open Elective"],
+    ["Research / Thesis / Project / Patent", "RESEARCH / THESIS / PROJECT / PATENT"],
+  ] : FLOW ? [
     // a No UGC department: its own categories (CC, PCC, BSC … as the
     // schools' course matrices use them); the language course counts in AEC
     ["Major (Core)", "CC"],
@@ -3908,6 +3918,7 @@
     (cat === "Ability Enhancement Courses (AEC)" && r.nep_category === AEC_LANGUAGE);
   const NC_COURSE = "Mandatory Non-Credit Course";
   const NC_AUDIT = "Mandatory Non-Credit Audit Course";
+  const PG_NC = "Mandatory Non-Credit";
 
   /* UG credit totals by programme type: semesters 1–6 are the 3-year
      degree; 4-year Honours adds its own semesters 7–8, and Honours with
@@ -3952,16 +3963,19 @@
       // a No UGC programme: a column for each category it uses, not all sixteen
       const COLS = FLOW ? (DIST_GROUPS.filter(([cat]) => all.some(r => inGroup(r, cat))).length
         ? DIST_GROUPS.filter(([cat]) => all.some(r => inGroup(r, cat))) : DIST_GROUPS.slice(0, 1)) : DIST_GROUPS;
-      const nc = rows => rows.filter(r => r.nep_category === NC_COURSE ||
+      const nc = rows => rows.filter(r => r.nep_category === NC_COURSE || r.nep_category === PG_NC ||
         (num(r.credits) === 0 && r.nep_category !== NC_AUDIT)).length || "";
       const audit = rows => rows.filter(r => r.nep_category === NC_AUDIT).length || "";
+      // the PG Course Matrix: Mandatory Non-Credit (a count) before TOTAL CREDITS,
+      // and no separate non-credit and audit columns
 
       // --- classification of credits (a PG programme's too: the same columns, its own semesters)
       if (wants("classification")) {
       const t1 = el("table", "cd-table");
       const h = el("tr");
-      ["Semester", ...COLS.map(g => g[1]), "Total Credits",
-       "No. of Mandatory Non-Credit Course/s", "No. of Mandatory Non-Credit Audit Course"]
+      (IS_PG ? ["Semester", ...COLS.map(g => g[1]), "Mandatory Non-Credit", "TOTAL CREDITS"]
+        : ["Semester", ...COLS.map(g => g[1]), "Total Credits",
+           "No. of Mandatory Non-Credit Course/s", "No. of Mandatory Non-Credit Audit Course"])
         .forEach(x => h.appendChild(el("th", x === "Semester" ? null : "num", x)));
       const thead = el("thead");
       thead.appendChild(h);
@@ -3973,9 +3987,12 @@
         tr.appendChild(el("td", null, String(sem)));
         COLS.forEach(([cat]) => tr.appendChild(el("td", "num",
           fmt(sumBy(rows.filter(r => inGroup(r, cat)), r => num(r.credits))))));
+        if (IS_PG) tr.appendChild(el("td", "num", String(nc(rows))));
         tr.appendChild(el("td", "num cd-strong", fmt(sumBy(rows, r => num(r.credits)))));
-        tr.appendChild(el("td", "num", String(nc(rows))));
-        tr.appendChild(el("td", "num", String(audit(rows))));
+        if (!IS_PG) {
+          tr.appendChild(el("td", "num", String(nc(rows))));
+          tr.appendChild(el("td", "num", String(audit(rows))));
+        }
         b1.appendChild(tr);
       };
       // a total checked against UGC Table 2 as the Office set it: red when it
@@ -4022,9 +4039,12 @@
         const all = sumBy(counted, r => num(r.credits));
         const totTd = el("td", "num", fmt(all));
         ugcMark(totTd, all, deg, "total");
+        if (IS_PG) tot.appendChild(el("td", "num", String(nc(counted))));
         tot.appendChild(totTd);
-        tot.appendChild(el("td", "num", String(nc(counted))));
-        tot.appendChild(el("td", "num", String(audit(counted))));
+        if (!IS_PG) {
+          tot.appendChild(el("td", "num", String(nc(counted))));
+          tot.appendChild(el("td", "num", String(audit(counted))));
+        }
         b1.appendChild(tot);
       };
       const band = (label, cols) => {
@@ -4035,7 +4055,7 @@
         return tr;
       };
       const T = typeTotals(all);
-      const COLS1 = COLS.length + 4;
+      const COLS1 = COLS.length + (IS_PG ? 3 : 4);
       sems(T.upto6).forEach(sem => semRow(sem, T.upto6));
       totRow(ONE_LIST ? "TOTAL" : "3-Year UG", T.upto6, ONE_LIST ? null : "UG - 3 Year");
       if (T.fourYear) {

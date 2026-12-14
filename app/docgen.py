@@ -73,7 +73,19 @@ GROUP_HEADS = [
     ("Project (PROJ)", "PROJECT (PROJ)"),
     ("Mandatory Non-Credit Course", "MANDATORY NON-CREDIT COURSES"),
     ("Mandatory Non-Credit Audit Course", "MANDATORY NON-CREDIT AUDIT COURSES"),
+    # a PG programme's: the PG Course Matrix's seven, in its order
+    ("Generic Core", "GENERIC CORE"),
+    ("Generic Elective", "GENERIC ELECTIVE"),
+    ("Specialisation Core", "SPECIALISATION CORE"),
+    ("Specialisation Elective", "SPECIALISATION ELECTIVE"),
+    ("Open Elective", "OPEN ELECTIVE"),
+    ("Research / Thesis / Project / Patent", "RESEARCH / THESIS / PROJECT / PATENT"),
+    ("Mandatory Non-Credit", "MANDATORY NON-CREDIT"),
 ]
+# the PG Course Matrix's order: Generic Core first … Mandatory Non-Credit last
+PG_ORDER = {c: n for n, c in enumerate(("Generic Core", "Generic Elective", "Specialisation Core",
+                                        "Specialisation Elective", "Open Elective",
+                                        "Research / Thesis / Project / Patent", "Mandatory Non-Credit"))}
 
 # Classification of Credits columns, as the template heads them
 DIST_GROUPS = [
@@ -549,11 +561,14 @@ def _structure_table(doc, rows, width, flow=False):
 
 
 def _summary_table(doc, rows, width, title="SUMMARY"):
+    """Credits by assessment. title=None: no band over it (the PG Course
+    Matrix puts "SUMMARY" above the table instead)."""
     base, blocks = _blocks(rows)
     t = doc.add_table(rows=0, cols=5)
     _borders(t)
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
-    _band(t, title, GREEN, size=10)
+    if title:
+        _band(t, title, GREEN, size=10)
     heads = ["Semester", "100% Continuous Assessment Credits",
              "Term End (University) Examination Credits", "Total Credits", "Total Marks"]
     hr = t.add_row().cells
@@ -698,12 +713,13 @@ def _dse_basket_table(doc, rows, width, order=(), annexure="I", title="DSE Track
 
 def _pg_semester_tables(doc, rows, width):
     """One table a semester: Course Code, Course Title, Category, Credits and
-    the marks — as the PG Course Matrix lays them out."""
+    the marks, then a SEMESTER I row — as the PG Course Matrix lays them out
+    (plain, with bold heads)."""
+    from .schema import PG_CATEGORY_LABELS
     roman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
-    order = {c: n for n, (c, _) in enumerate(GROUP_HEADS)}
     for s in _sems(rows):
         rs = sorted([r for r in rows if _num(r.get("semester")) == s],
-                    key=lambda r: (order.get(r.get("nep_category"), 99), str(r.get("course_code") or "")))
+                    key=lambda r: (PG_ORDER.get(r.get("nep_category"), 99), str(r.get("course_code") or "")))
         t = doc.add_table(rows=0, cols=7)
         _borders(t)
         t.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -712,13 +728,13 @@ def _pg_semester_tables(doc, rows, width):
         head._tr.get_or_add_trPr().append(OxmlElement("w:tblHeader"))
         hr = head.cells
         for i, h in enumerate(("Course Code", "Course Title", "Category", "Credits",
-                               "Continuous Assessment Marks", "End Semester Examination Marks", "Total Marks")):
-            _write(hr[i], h, bold=True, size=8.5, align=WD_ALIGN_PARAGRAPH.CENTER)
-            _shade(hr[i], GREEN)
-        _band(t, f"SEMESTER {roman[int(s) - 1] if 0 < int(s) <= 8 else s}", NAVY, color="FFFFFF")
+                               "Continuous Assessment Marks", "Term End Examination Marks", "Total Marks")):
+            _write(hr[i], h, bold=True, size=9, align=WD_ALIGN_PARAGRAPH.CENTER)
+        _band(t, f"SEMESTER {roman[int(s) - 1] if 0 < int(s) <= 8 else s}", "FFFFFF")
         for r in rs:
             cells = t.add_row().cells
-            vals = [r.get("course_code") or "", r.get("course_title") or "", r.get("nep_category") or "",
+            cat = r.get("nep_category") or ""
+            vals = [r.get("course_code") or "", r.get("course_title") or "", PG_CATEGORY_LABELS.get(cat, cat),
                     _fmt(r.get("credits")), _fmt(r.get("cia")), _fmt(r.get("ese")),
                     _fmt(r.get("total_marks") or ((_num(r.get("cia")) or 0) + (_num(r.get("ese")) or 0)) or "")]
             for i, v in enumerate(vals):
@@ -728,8 +744,38 @@ def _pg_semester_tables(doc, rows, width):
         _write(tot[3], _fmt(_credits(rs)), bold=True, size=9, align=WD_ALIGN_PARAGRAPH.CENTER)
         _write(tot[6], _fmt(sum(_num(r.get("total_marks")) or 0 for r in rs)), bold=True,
                size=9, align=WD_ALIGN_PARAGRAPH.CENTER)
-        _widths(t, [width * x for x in (0.12, 0.36, 0.16, 0.07, 0.10, 0.10, 0.09)])
+        _widths(t, [width * x for x in (0.12, 0.34, 0.18, 0.07, 0.10, 0.10, 0.09)])
         doc.add_paragraph()
+
+
+def _pg_category_table(doc, rows, width):
+    """The PG Course Matrix's credits by category: a semester a row, the six
+    credit categories, Mandatory Non-Credit (the number of such courses: they
+    carry no credits) and TOTAL CREDITS, then a TOTAL row."""
+    from .schema import PG_CATEGORIES, PG_CATEGORY_LABELS, PG_NON_CREDIT
+    cats = [c for c in PG_CATEGORIES if c != PG_NON_CREDIT]
+    heads = ["Semester"] + [PG_CATEGORY_LABELS[c] for c in cats] + ["Mandatory Non-Credit", "TOTAL CREDITS"]
+    t = doc.add_table(rows=0, cols=len(heads))
+    _borders(t)
+    t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    hr = t.add_row().cells
+    for i, h in enumerate(heads):
+        _write(hr[i], h, bold=True, size=9, align=WD_ALIGN_PARAGRAPH.CENTER)
+    nc = lambda rs: len([r for r in rs if r.get("nep_category") == PG_NON_CREDIT
+                         or _num(r.get("credits")) == 0])
+
+    def line(label, rs, bold=False):
+        cells = t.add_row().cells
+        vals = ([label] + [_fmt(_credits([r for r in rs if r.get("nep_category") == c])) for c in cats]
+                + [str(nc(rs) or ""), _fmt(_credits(rs))])
+        for i, v in enumerate(vals):
+            _write(cells[i], v, bold=bold, size=9.5, align=WD_ALIGN_PARAGRAPH.CENTER)
+
+    for s in _sems(rows):
+        line(str(s), [r for r in rows if _num(r.get("semester")) == s])
+    line("TOTAL", rows, bold=True)
+    w = width / len(heads)
+    _widths(t, [w] * len(heads))
 
 
 @with_signoff
@@ -799,36 +845,34 @@ def curriculum_docx(db, dept_code, year, programme_code):
 
 def _pg_curriculum_docx(prog, cur, deg):
     """A PG programme's curriculum in the PG Course Matrix's layout: the
-    profile (1–13), the SUMMARY by classification, a table a semester, and
-    the credits by assessment."""
+    profile (1–13) with the credits by category under it; a table a semester;
+    then the SUMMARY of credits by assessment — each part under the heading."""
     name, spec, batch = _title_line(prog, cur)
     doc = _letterhead(_version_line(name, batch))
     sec = doc.sections[0]
     width = int(sec.page_width - sec.left_margin - sec.right_margin)
-    _para(doc, "Jain (Deemed-to-be University), Bangalore", bold=True, size=15)
-    _para(doc, name, bold=True, size=14)
-    if spec:
-        _para(doc, spec, size=14)
-    if _minor_line(cur):
-        # the minors on offer, under the title: Analytics / Digital Marketing / …
-        _para(doc, _minor_line(cur), size=12)
-    _para(doc, f"Programme Structure {batch}".strip(), bold=True, size=14, after=6)
-    _profile_table(doc, cur, width, deg, programme_name=prog.get("programme_name"))
 
+    def heading(first=False):
+        _para(doc, "Jain (Deemed-to-be University), Bangalore", bold=True, size=15 if first else 13)
+        _para(doc, name, bold=True, size=14 if first else 12)
+        if spec:
+            _para(doc, spec, size=13 if first else 12)
+        _para(doc, f"Programme Structure {batch}".strip(), bold=True, size=14 if first else 12, after=6)
+
+    heading(first=True)
+    _profile_table(doc, cur, width, deg, programme_name=prog.get("programme_name"))
     rows = [r for r in (cur.get("semester_structure") or [])
             if isinstance(r, dict) and _num(r.get("semester")) is not None]
-    _page_break(doc)
-    _para(doc, "Jain (Deemed-to-be University), Bangalore", bold=True, size=13)
-    _para(doc, name, bold=True, size=12)
-    _para(doc, f"Programme Structure {batch}".strip(), bold=True, size=12, after=6)
     if rows:
-        _classification_table(doc, rows, width, title="SUMMARY")
-        _para(doc, "A discipline specific elective is counted with the major courses. Electives vary by "
-                   "programme; each elective a student may choose is listed in its semester.",
-              size=8.5, align=WD_ALIGN_PARAGRAPH.LEFT)
+        doc.add_paragraph()
+        _pg_category_table(doc, rows, width)
         _page_break(doc)
+        heading()
         _pg_semester_tables(doc, rows, width)
-        _summary_table(doc, rows, width, title="CREDITS BY ASSESSMENT")
+        _page_break(doc)
+        heading()
+        _para(doc, "SUMMARY", bold=True, size=12, after=4)
+        _summary_table(doc, rows, width, title=None)
     else:
         _para(doc, "No courses entered yet.", size=10, align=WD_ALIGN_PARAGRAPH.LEFT)
     doc.core_properties.title = _title(f"{name} — Programme Structure {batch}".strip())
