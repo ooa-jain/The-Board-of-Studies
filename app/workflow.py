@@ -1081,6 +1081,41 @@ def course_fill_source(submission, programme_code):
             if year:
                 row["year_latest"] = year
             out.append(row)
+    # each bucket's courses (Minor 1, Specialisation Elective 1 …), typed in its pop-up:
+    # semester, L-T-P-E, hours and marks from the bucket's row in the structure
+    for c, slot, label in slot_courses(structure, data.get("minors")):
+        src = {**{f: v for f, v in slot.items() if f not in ("course_code", "course_title")},
+               "credits": c.get("credits") if c.get("credits") not in (None, "") else slot.get("credits")}
+        for code, title in course_options(c.get("course_code"), c.get("course_title")):
+            if code.upper() in seen:
+                continue
+            seen.add(code.upper())
+            row = {"course_code": code, "course_title": title, "track": label, **course_info(src)}
+            if year:
+                row["year_latest"] = year
+            out.append(row)
+    return out
+
+
+def slot_courses(rows, minors):
+    """[(course, its bucket's row, "Minor 1 · Data Science")]: each coded course
+    of the bucket pop-ups (minors) whose bucket row is still in the course list
+    — the programme structure, or an earlier batch's course list."""
+    slots, n = {}, 0
+    for r in rows or []:
+        if isinstance(r, dict) and r.get("slot_id") and not str(r.get("course_code") or "").strip() \
+                and str(r["slot_id"]) not in slots:
+            slots[str(r["slot_id"])] = r
+    out = []
+    for c in minors or []:
+        if not isinstance(c, dict) or not str(c.get("course_code") or "").strip():
+            continue
+        slot = slots.get(str(c.get("slot_id") or ""))
+        if slot is None:
+            continue
+        name = str(c.get("slot") or slot.get("course_title") or "").strip()
+        stream = str(c.get("minor_title") or "").strip()
+        out.append((c, slot, " · ".join(x for x in (name, stream) if x)))
     return out
 
 

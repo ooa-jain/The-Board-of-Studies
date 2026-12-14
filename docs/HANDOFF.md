@@ -142,6 +142,14 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **A bucket's courses reach the Syllabus and Course Revision** (Dec 2026).
+  - `workflow.slot_courses(rows, minors)`: each coded pop-up course whose bucket row (by
+    `slot_id`) is still in the list, labelled "Minor 1 · Data Science".
+  - `course_fill_source` adds them, with the bucket row's semester, L-T-P-E, hours and marks.
+    The Syllabus "fill in all", `revision_fill_source` and `previous_courses` follow from it.
+  - `dept.py` `course_map` files them under the bucket row's semester and group.
+  - An earlier batch (Sem 3–4): stage.js `batchCourses()` / `liveMap()` add them
+    (`batchSlotCourses`).
 - **Earlier batches in semester order; the Sem 3–4 batch has the Minor buckets** (Dec 2026).
   - **Order:** `workflow.batches()["existing"]` is sorted by the first chosen semester (a
     batch with none first), then year: 2025–2026 Sem 3–4 before 2024–2025 Sem 5–6 in the

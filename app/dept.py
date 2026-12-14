@@ -688,6 +688,17 @@ def stage(stage_key, programme_code=None):
                     course_map[code.upper()] = {"semester": r.get("semester"),
                                                 "group": "DSE basket · " + label.split(" › ")[0],
                                                 "title": title, "track": label}
+        # each bucket's courses (Minor 1 …): its row's semester and group; an earlier batch's own first
+        from .workflow import slot_courses
+        for rows_, minors_ in ((own, (data or {}).get("minors") if stage_def.get("existing_batch") else None),
+                               (cur.get("semester_structure"), cur.get("minors"))):
+            for c, slot, label in slot_courses(rows_, minors_):
+                for code, title in course_options(c.get("course_code"), c.get("course_title")):
+                    if code.upper() not in course_map:
+                        course_map[code.upper()] = {"semester": slot.get("semester"),
+                                                    "group": course_category(slot.get("nep_category"),
+                                                                             slot.get("credits"), pg=pg),
+                                                    "title": title, "track": label}
         # back to where the course link was clicked: the programme structure,
         # or an earlier batch's curriculum (its course list)
         came = request.args.get("from") or ""

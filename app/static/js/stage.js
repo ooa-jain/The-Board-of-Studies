@@ -2767,7 +2767,25 @@
         out.push(p);
       });
     });
+    // each bucket's courses (Minor 1 …), typed in its pop-up: the bucket row's semester and L-T-P-E
+    batchSlotCourses().forEach(([c, slot, label]) => {
+      const p = Object.assign({ course_code: String(c.course_code).trim(), course_title: String(c.course_title || "").trim() },
+        courseInfo(Object.assign({}, slot, num(c.credits) !== null ? { credits: c.credits } : {})), { track: label });
+      if (/^\d{4}$/.test(year)) p.year_latest = year;
+      out.push(p);
+    });
     return out;
+  }
+  // [course, its bucket row, "Minor 1 · Data Science"] — an earlier batch's bucket courses
+  function batchSlotCourses() {
+    const slots = {};
+    (Array.isArray(state.batch_courses) ? state.batch_courses : []).forEach(r => {
+      if (r && r.slot_id && !String(r.course_code || "").trim() && !slots[r.slot_id]) slots[r.slot_id] = r;
+    });
+    return (Array.isArray(state.minors) ? state.minors : [])
+      .filter(c => c && String(c.course_code || "").trim() && slots[c.slot_id])
+      .map(c => [c, slots[c.slot_id], [c.slot || slots[c.slot_id].course_title, c.minor_title]
+        .map(x => String(x || "").trim()).filter(Boolean).join(" · ")]);
   }
 
   /* The current batch's semester 1 and 2 courses always have a syllabus and
@@ -6884,6 +6902,10 @@
       if (IS_BATCH) (state.batch_courses || []).forEach(r => {
         String((r && r.course_code) || "").split("/").map(x => x.trim().toUpperCase()).filter(Boolean)
           .forEach(code => { if (!m[code]) m[code] = { semester: r.semester, group: r.nep_category || "" }; });
+      });
+      if (IS_BATCH) batchSlotCourses().forEach(([c, slot]) => {
+        const code = String(c.course_code).trim().toUpperCase();
+        if (!m[code]) m[code] = { semester: slot.semester, group: slot.nep_category || "" };
       });
       return m;
     };

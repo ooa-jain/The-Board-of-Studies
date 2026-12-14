@@ -175,3 +175,38 @@ def test_the_earlier_batch_of_semesters_3_and_4_has_the_minor_buckets(app, clien
     doc = Document(raw)
     text = " ".join(c.text for t in doc.tables for row in t.rows for c in row.cells)
     assert "Annexure – I – Minor" in text and "Data Analytics" in text
+
+
+def test_a_bucket_s_courses_reach_the_syllabus_and_course_revision(app):
+    from app.workflow import course_fill_source, revision_fill_source
+    slot = {"semester": 3, "nep_category": "Minor Stream", "course_title": "Minor 1", "slot_id": "m1",
+            "l": 3, "t": 1, "p": 0, "e": 0, "credits": 4, "cia": 40, "ese": 60, "total_marks": 100}
+    core = {"semester": 3, "nep_category": "Major (Core)", "course_code": "26BC301", "course_title": "Costing",
+            "l": 3, "t": 0, "p": 0, "e": 0, "credits": 3, "cia": 40, "ese": 60, "total_marks": 100}
+    minors = [{"slot_id": "m1", "slot": "Minor 1", "minor_title": "Data Science", "semester": 3,
+               "course_code": "26MN301", "course_title": "Data Analytics", "credits": 4},
+              {"slot_id": "m1", "slot": "Minor 1", "minor_title": "Finance", "semester": 3,
+               "course_code": "26MN302", "course_title": "Markets", "credits": 4},
+              # its bucket row is gone: not a course any more
+              {"slot_id": "gone", "slot": "Minor 2", "minor_title": "Finance", "semester": 4,
+               "course_code": "26MN401", "course_title": "Old one", "credits": 4}]
+    sub = {"programmes": {"BCMX": {"prog_curriculum": {"data": {
+        "semester_structure": [core, slot], "minors": minors}}}}}
+    with app.app_context():
+        fill = {r["course_code"]: r for r in course_fill_source(sub, "BCMX")}
+        rev = {r["course_code"]: r for r in revision_fill_source(sub, "BCMX")}
+    assert set(fill) == {"26BC301", "26MN301", "26MN302"}
+    m = fill["26MN301"]
+    assert m["course_title"] == "Data Analytics" and m["track"] == "Minor 1 · Data Science"
+    assert str(m["semester"]) == "3" and m["credits"] == 4
+    assert {"26MN301", "26MN302"} <= set(rev) and rev["26MN302"]["track"] == "Minor 1 · Finance"
+
+    # a PG programme's Specialisation Elective: the same
+    pg = dict(slot, nep_category="Specialisation Elective", course_title="Specialisation Elective 1")
+    sub["programmes"]["BCMX"]["prog_curriculum"]["data"]["semester_structure"] = [pg]
+    for c in minors:
+        c["slot"] = "Specialisation Elective 1"
+    with app.app_context():
+        fill = {r["course_code"]: r for r in course_fill_source(sub, "BCMX")}
+    assert set(fill) == {"26MN301", "26MN302"}
+    assert fill["26MN301"]["track"] == "Specialisation Elective 1 · Data Science"
