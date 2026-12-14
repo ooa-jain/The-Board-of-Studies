@@ -151,8 +151,8 @@ Status values: open, draft, submitted, returned, locked, approved.
   - **Specialisation Elective is a bucket, as a DSE row is:** `slot_kind("pg")`, applied by
     `for_level` through `with_slots(s, "pg")` and `_pg_elective_list`. Choosing it makes the row
     "Specialisation Elective 1, 2 …" with a → Courses pop-up (a course for each stream).
-    - The streams are named under Programme details › "Specialisation Elective streams"
-      (`details.minor_streams`).
+    - Each course's stream is typed in the pop-up. `details.minor_streams` keeps them but is
+      hidden: Programme details does not ask for them.
     - The courses are kept in `minors`, each with its `slot_id`, and listed in
       "Specialisation Electives — Annexure I".
     - Validation (`r_slot_courses`) uses the stage's own slot mode (`ctx["slot_mode"]`).

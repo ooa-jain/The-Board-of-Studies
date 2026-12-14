@@ -480,7 +480,9 @@ def test_a_pg_specialisation_elective_is_a_bucket_as_a_dse_row_is(app, client):
     assert annex["title"] == "Specialisation Electives — Annexure I" and "slot_courses" in annex["rules"]
     details = next(s for s in stage["sections"] if s["key"] == "details")
     names = {f["name"]: f["label"] for f in details["fields"]}
-    assert names["specialisation"] == "Specialisation" and names["minor_streams"] == "Specialisation Elective streams"
+    assert names["specialisation"] == "Specialisation"
+    # the streams are not asked under Programme details: they are typed in each pop-up
+    assert next(f for f in details["fields"] if f["name"] == "minor_streams").get("hidden") is True
     assert [m["course_code"] for m in _stage_data(body)["minors"]] == ["26MCM3F01", "26MCM3M01"]
     # the checks: the empty slot is pointed out; the one with a course of its own is not
     issues = client.post("/department/api/prog_curriculum/MCMNEW/validate", json=data).get_json()["issues"]

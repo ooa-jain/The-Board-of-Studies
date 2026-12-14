@@ -1757,7 +1757,7 @@ def _pg_elective_list(s: dict) -> None:
             sec["title"] = "Specialisation Electives — Annexure I"
             for c in sec["columns"]:
                 if c["name"] == "minor_title":
-                    c["label"], c["help"] = "Stream", "One of the Specialisation Elective streams under Programme details."
+                    c["label"], c["help"] = "Stream", "The stream this course is offered in, typed in its Specialisation Elective's pop-up."
                 elif c["name"] == "semester":
                     c["max"], c["choices"] = 4, [1, 2, 3, 4]
         elif sec["key"] == "details":
@@ -1767,7 +1767,10 @@ def _pg_elective_list(s: dict) -> None:
                 f = copy.deepcopy(next(x for x in next(y for y in base["sections"] if y["key"] == "details")["fields"]
                                        if x["name"] == "minor_streams"))
                 fs.insert(next((i for i, x in enumerate(fs) if x["name"] == "batch"), len(fs)), f)
+            # not asked under Programme details: each course's stream is typed in its
+            # Specialisation Elective's pop-up, and kept here (hidden) from there
             f.update({"label": "Specialisation Elective streams", "item": "stream", "placeholder": "For example: Finance",
+                      "hidden": True,
                       "help": "Each stream the programme's Specialisation Electives are offered in. Each "
                               "Specialisation Elective row in the programme structure (Specialisation Elective 1, "
                               "2 …) lists a course for each stream in Specialisation Electives — Annexure I."})
