@@ -827,18 +827,19 @@ def curriculum_docx(db, dept_code, year, programme_code):
 
     from .schema import basket_title, track_mode
     # Minors in UGC (no track); the track annexure in the two track modes
-    mode = track_mode(_dept)
+    mode = track_mode(_dept, prog)          # Tracks and Sub-tracks: a BCA programme's only
     minors = [m for m in (cur.get("minors") or []) if isinstance(m, dict)] \
         if mode in ("ugc", "flow_plain") else []
     if minors:
         _page_break(doc)
         _minors_table(doc, minors, width, (cur.get("details") or {}).get("minor_streams") or (),
                       word="DSE" if mode == "flow_plain" else "Minor")
-    basket = [m for m in (cur.get("dse_basket") or []) if isinstance(m, dict)]
+    basket = [m for m in (cur.get("dse_basket") or []) if isinstance(m, dict)] \
+        if mode in ("ugc_tracks", "flow") else []
     if basket:
         _page_break(doc)
         _dse_basket_table(doc, basket, width, (cur.get("details") or {}).get("dse_tracks") or (),
-                          annexure="II" if minors else "I", title=basket_title(_dept))
+                          annexure="II" if minors else "I", title=basket_title(_dept, prog))
     doc.core_properties.title = _title(f"{name} — Curriculum {batch}".strip())
     return _save(doc)
 
@@ -1417,7 +1418,8 @@ def batch_curriculum_docx(db, dept_code, year, programme_code, part):
     if not rows:
         _para(doc, "No courses entered for this batch yet.", size=10, align=WD_ALIGN_PARAGRAPH.LEFT)
     elif is_pg(deg):
-        _classification_table(doc, rows, width, title="SUMMARY")
+        # the PG Course Matrix's credits by category, then a table a semester
+        _pg_category_table(doc, rows, width)
         _page_break(doc)
         _pg_semester_tables(doc, rows, width)
     else:
@@ -1427,10 +1429,18 @@ def batch_curriculum_docx(db, dept_code, year, programme_code, part):
         _structure_table(doc, rows, width)
         doc.add_paragraph()
         _summary_table(doc, rows, width)
-        minors = [m for m in (data.get("minors") or []) if isinstance(m, dict)] if not flow else []
-        if minors:
-            _page_break(doc)
-            _minors_table(doc, minors, width, own.get("minor_streams") or ())
+        from .schema import basket_title, has_tracks
+        if has_tracks(_dept, prog):
+            # a BCA programme: this batch's Tracks and Sub-tracks, in place of the minors
+            basket = [m for m in (data.get("dse_basket") or []) if isinstance(m, dict)]
+            if basket:
+                _page_break(doc)
+                _dse_basket_table(doc, basket, width, own.get("dse_tracks") or (), title=basket_title(_dept, prog))
+        else:
+            minors = [m for m in (data.get("minors") or []) if isinstance(m, dict)] if not flow else []
+            if minors:
+                _page_break(doc)
+                _minors_table(doc, minors, width, own.get("minor_streams") or ())
     doc.core_properties.title = _title(f"{name} — Curriculum, {batch}")
     return _save(doc)
 

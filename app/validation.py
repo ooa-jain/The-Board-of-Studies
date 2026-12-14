@@ -962,6 +962,10 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
         # Tracks and Sub-tracks (Admin › Track based rules)
         from .schema import with_dse_basket
         stage = with_dse_basket(stage, ctx.get("track_mode") or "flow")
+    elif ctx.get("tracks") and stage.get("existing_batch"):
+        # a BCA programme's earlier batch: its tracks too
+        from .schema import with_batch_tracks
+        stage = with_batch_tracks(stage, ctx.get("track_mode") or "flow")
     if stage_key == "prog_curriculum" and ctx.get("track_mode"):
         from .schema import with_slots
         stage = with_slots(stage, ctx["track_mode"])
@@ -1044,8 +1048,9 @@ def build_context(submission: dict, programme: dict | None = None, rules_doc: di
                 if submission.get("dept_code") else None
             ctx["flow"] = is_flow(dept) and not is_pg(deg)
             from .schema import has_tracks, track_mode
-            ctx["tracks"] = has_tracks(dept) and not is_pg(deg)
-            ctx["track_mode"] = track_mode(dept) if not is_pg(deg) else None
+            # Tracks and Sub-tracks: a BCA programme's only
+            ctx["tracks"] = has_tracks(dept, programme) and not is_pg(deg)
+            ctx["track_mode"] = track_mode(dept, programme) if not is_pg(deg) else None
             from .schema import honours_on
             ctx["no_honours"] = not honours_on(dept) and not is_pg(deg)
         except Exception:

@@ -241,7 +241,7 @@ def build(db, dept_code, year, links=None):
 
 def programme_context(db, dept, year, programme_code, links):
     """Everything the programme report page shows; None if there is no such programme."""
-    from .schema import basket_title, track_mode
+    from .schema import basket_title, has_tracks, track_mode
     from .workflow import use_department
     use_department(dept)
     sub = db.submissions.find_one({"dept_code": dept["dept_code"], "academic_year": year}) or {}
@@ -291,9 +291,12 @@ def programme_context(db, dept, year, programme_code, links):
             "profile": profile,
             "semesters": sorted(semesters.items(), key=lambda kv: str(kv[0])),
             "minors": cur.get("minors") or [],
-            "dse_basket": [m for m in (cur.get("dse_basket") or []) if isinstance(m, dict)],
-            "basket_title": basket_title(dept),
-            "minors_title": "DSE — Annexure I" if track_mode(dept) == "flow_plain" else "Minor / Honours — Annexure I",
+            # Tracks and Sub-tracks: a BCA programme's only
+            "dse_basket": [m for m in (cur.get("dse_basket") or []) if isinstance(m, dict)]
+            if has_tracks(dept, programme) else [],
+            "basket_title": basket_title(dept, programme),
+            "minors_title": "DSE — Annexure I" if track_mode(dept, programme) == "flow_plain"
+            else "Minor / Honours — Annexure I",
             "syllabus": ((stored.get("prog_syllabus") or {}).get("data") or {}).get("courses") or [],
             "revision": ((stored.get("prog_revision") or {}).get("data") or {}).get("courses") or []}
 

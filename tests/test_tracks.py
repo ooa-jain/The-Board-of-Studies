@@ -1,6 +1,6 @@
-"""The test department (No UGC, AICTE-style): no Minors anywhere in the
-Curriculum: a DSE basket of Tracks and Sub-tracks (Annexure I) in their place. Other No UGC
-departments are unchanged for now."""
+"""The test department (No UGC, AICTE-style): no Minors anywhere in a BCA
+programme's Curriculum: a DSE basket of Tracks and Sub-tracks (Annexure I) in their place.
+Tracks and Sub-tracks are for BCA programmes only."""
 
 import json
 
@@ -12,11 +12,16 @@ def _row(sem, cat, code, **extra):
             "l": 3, "t": 0, "p": 0, "e": 0, "credits": 3, "cia": 50, "ese": 50, "total_marks": 100, **extra}
 
 
-def _stage(client, code="BCMREG"):
+def _stage(client, code="BCACOM"):
     page = client.get(f"/department/stage/prog_curriculum/{code}").get_data(as_text=True)
     stage = json.loads(page.split('id="stage-def" type="application/json">')[1].split("</script>")[0])
     data = json.loads(page.split('id="stage-data" type="application/json">')[1].split("</script>")[0])
     return stage, data
+
+
+# Tracks and Sub-tracks are a BCA programme's only: the department offers a BCA and a B.Com
+MASTER = [{"programme_code": "BCACOM", "programme_name": "Bachelor of Computer Applications", "degree": "UG"},
+          {"programme_code": "BCMREG", "programme_name": "Bachelor of Commerce", "degree": "UG"}]
 
 
 def _test_dept(app, mode="flow"):
@@ -24,7 +29,7 @@ def _test_dept(app, mode="flow"):
     u, p = make_department(app, "TEST", "Department of Commerce", "Office of Academic Affairs")
     with app.app_context():
         get_db().departments.update_one({"dept_code": "TEST"}, {"$set": {
-            "test_mode": mode, "credit_rules": "flow" if mode == "flow" else "ugc"}})
+            "test_mode": mode, "credit_rules": "flow" if mode == "flow" else "ugc", "programmes_master": MASTER}})
     return u, p
 
 
@@ -46,7 +51,7 @@ def test_no_ugc_test_department_has_a_dse_basket_in_place_of_minors(app, client)
     login(client, *_test_dept(app, "flow"))
     body = {"details": {"dse_tracks": TREE}, "semester_structure": [_row(1, "Major (Core)", "C1")] + SLOTS,
             "dse_basket": BASKET}
-    client.post("/department/api/prog_curriculum/BCMREG/save", json=body)
+    client.post("/department/api/prog_curriculum/BCACOM/save", json=body)
     stage, data = _stage(client)
     assert stage.get("tracks") is True
     keys = [s["key"] for s in stage["sections"]]
@@ -70,7 +75,7 @@ def test_no_ugc_test_department_has_a_dse_basket_in_place_of_minors(app, client)
     # the tree round-trips, with all three tracks
     assert data["details"]["dse_tracks"] == {**TREE, "Entrepreneurship": []}
     assert [r["course_title"] for r in data["dse_basket"]] == [r["course_title"] for r in BASKET]
-    issues = client.post("/department/api/prog_curriculum/BCMREG/validate", json=body).get_json().get("issues", [])
+    issues = client.post("/department/api/prog_curriculum/BCACOM/validate", json=body).get_json().get("issues", [])
     assert not [i for i in issues if i.get("section") == "dse_basket"], issues
 
 
@@ -100,7 +105,7 @@ def test_a_basket_course_must_match_the_structure_slot(app, client):
     odd = dict(BASKET[0], credits=4)
     lost = dict(BASKET[2], semester=3)
     body = {"details": {"dse_tracks": TREE}, "semester_structure": SLOTS, "dse_basket": [odd, BASKET[1], lost]}
-    issues = client.post("/department/api/prog_curriculum/BCMREG/validate", json=body).get_json().get("issues", [])
+    issues = client.post("/department/api/prog_curriculum/BCACOM/validate", json=body).get_json().get("issues", [])
     mine = [i for i in issues if i.get("section") == "dse_basket"]
     assert mine and all(i.get("level", "warning") != "error" for i in mine), mine
     text = " ".join(i.get("message", "") for i in mine)
@@ -126,13 +131,13 @@ def test_basket_courses_are_in_syllabus_and_revision(app, client):
     from app.db import get_db
     from app.workflow import course_fill_source, revision_fill_source
     login(client, *_test_dept(app, "flow"))
-    client.post("/department/api/prog_curriculum/BCMREG/save", json={
+    client.post("/department/api/prog_curriculum/BCACOM/save", json={
         "details": {"dse_tracks": {"Professional": ["Full-Stack Developer"]}},
         "semester_structure": [_row(1, "Major (Core)", "C1")] + SLOTS, "dse_basket": BASKET})
     with app.app_context():
         sub = get_db().submissions.find_one({"dept_code": "TEST"})
-        fill = {r["course_code"]: r for r in course_fill_source(sub, "BCMREG")}
-        rev = {r["course_code"]: r for r in revision_fill_source(sub, "BCMREG")}
+        fill = {r["course_code"]: r for r in course_fill_source(sub, "BCACOM")}
+        rev = {r["course_code"]: r for r in revision_fill_source(sub, "BCACOM")}
     assert fill["TC501"]["track"] == "Professional › Full-Stack Developer"
     # L-T-P-E from the Track course it stands for (TB1, 2-0-2-0); TE501, the second, from TB2
     assert fill["TC501"]["ltpe"] == "2-0-2-0" and fill["TC501"]["credits"] == 3
@@ -140,7 +145,7 @@ def test_basket_courses_are_in_syllabus_and_revision(app, client):
     assert "TR501" not in fill            # Research is switched off
     assert "C1" in fill and not fill["C1"].get("track")
     assert rev["TE501"]["track"] == "Professional › Full-Stack Developer"
-    page = client.get("/department/stage/prog_syllabus/BCMREG").get_data(as_text=True)
+    page = client.get("/department/stage/prog_syllabus/BCACOM").get_data(as_text=True)
     assert "DSE basket \\u00b7 Professional" in page or "DSE basket · Professional" in page
 
 
@@ -149,7 +154,7 @@ def test_the_dse_basket_is_in_the_curriculum_document(app, client):
     from docx import Document
     from app.db import get_db
     login(client, *_test_dept(app, "flow"))
-    client.post("/department/api/prog_curriculum/BCMREG/save", json={
+    client.post("/department/api/prog_curriculum/BCACOM/save", json={
         "details": {"dse_tracks": {"Professional": ["Data Engineering"]}},
         "semester_structure": [_row(1, "Major (Core)", "C1")],
         "dse_basket": [{"elective_track": "Professional", "elective_subtrack": "Data Engineering",
@@ -157,7 +162,7 @@ def test_the_dse_basket_is_in_the_curriculum_document(app, client):
                         "course_title": "Big Data Analytics & Distributed Systems", "credits": 3}]})
     from app.docgen import curriculum_docx
     with app.app_context():
-        out = curriculum_docx(get_db(), "TEST", app.config["ACADEMIC_YEAR"], "BCMREG")
+        out = curriculum_docx(get_db(), "TEST", app.config["ACADEMIC_YEAR"], "BCACOM")
     text = "\n".join(c.text for t in Document(io.BytesIO(out.getvalue())).tables
                      for row in t.rows for c in row.cells)
     assert "DSE Tracks" in text and "Big Data Analytics & Distributed Systems" in text
@@ -190,8 +195,11 @@ def test_admin_chooses_what_the_test_login_copies(app, client):
     assert "test-settings" in page
 
 
-def test_other_no_ugc_departments_have_dse_tracks_too(app, client):
+def test_other_no_ugc_departments_have_dse_tracks_for_bca_only(app, client):
+    from app.db import get_db
     u, p = make_department(app, "COM", "Department of Commerce", "School of Law")
+    with app.app_context():
+        get_db().departments.update_one({"dept_code": "COM"}, {"$set": {"programmes_master": MASTER}})
     login(client, u, p)
     stage, _ = _stage(client)
     spec = [f for s in stage["sections"] if s["key"] == "details" for f in s["fields"] if f["name"] == "specialisation"]
@@ -201,6 +209,11 @@ def test_other_no_ugc_departments_have_dse_tracks_too(app, client):
     assert stage["slots"]["label"] == "Track Specialisation"
     struct = next(s for s in stage["sections"] if s["key"] == "semester_structure")
     assert "elective_track" not in [c["name"] for c in struct["columns"]]
+    # its B.Com: no Tracks and Sub-tracks — DSE slots and the DSE annexure (Non-UGC — no track)
+    bcom, _ = _stage(client, "BCMREG")
+    keys = [s["key"] for s in bcom["sections"]]
+    assert bcom.get("flow") is True and not bcom.get("tracks") and "dse_basket" not in keys
+    assert bcom["slots"]["label"] == "DSE" and "minors" in keys
 
 
 def test_test_login_puts_the_test_department_on_no_ugc_with_btech(app, client):
@@ -231,3 +244,61 @@ def test_an_existing_test_department_is_brought_up_to_date(app):
         codes = [r["programme_code"] for r in d["programmes_master"]]
         assert d["credit_rules"] == "flow" and "BCA" in codes and any(c.startswith("BTCS") for c in codes)
         assert len(codes) == len(set(codes))
+
+
+def test_tracks_are_for_bca_programmes_only():
+    from app.schema import has_tracks, is_bca, track_mode
+    assert is_bca({"programme_code": "BCACOM"}) and is_bca({"programme_name": "BCA - General"})
+    assert is_bca({"programme_code": "TDEMOBCA", "programme_name": "Demo Programme — Bachelor of Computer Applications"})
+    assert not is_bca({"programme_code": "BTCSES", "programme_name": "B.Tech Computer Science"})
+    assert not is_bca({"programme_code": "MCACOM", "programme_name": "Master of Computer Applications"})
+    flow, ugc = {"credit_rules": "flow", "track_mode": "flow"}, {"credit_rules": "ugc", "track_mode": "ugc_tracks"}
+    assert track_mode(flow, {"programme_code": "BCACOM"}) == "flow" and has_tracks(flow, {"programme_code": "BCACOM"})
+    assert track_mode(flow, {"programme_code": "BTCSES"}) == "flow_plain" and not has_tracks(flow, {"programme_code": "BTCSES"})
+    assert track_mode(ugc, {"programme_code": "BCMREG"}) == "ugc" and track_mode(ugc, {"programme_code": "BCAREG"}) == "ugc_tracks"
+    assert track_mode(flow) == "flow"            # the department's own choice, as Admin › Track based rules shows it
+
+
+def _batch_stage(client, code, key="prog_syllabus_b2025"):
+    page = client.get(f"/department/stage/{key}/{code}").get_data(as_text=True)
+    stage = json.loads(page.split('id="stage-def" type="application/json">')[1].split("</script>")[0])
+    data = json.loads(page.split('id="stage-data" type="application/json">')[1].split("</script>")[0])
+    return stage, data
+
+
+def test_a_bca_programme_has_its_tracks_in_every_earlier_batch_and_no_other_programme_does(app, client):
+    import io
+    from docx import Document
+    from app.db import get_db
+    from app.docgen import batch_curriculum_docx
+    for mode, word in (("flow", "DSE Tracks"), ("ugc_tracks", "Minor Tracks")):
+        client.get("/logout")
+        with app.app_context():
+            get_db().departments.delete_many({"dept_code": "TEST"})
+            get_db().users.delete_many({"username": "test"})
+            get_db().submissions.delete_many({"dept_code": "TEST"})
+        login(client, *_test_dept(app, mode))
+        for key in ("prog_syllabus_b2024", "prog_syllabus_b2025"):
+            stage, data = _batch_stage(client, "BCACOM", key)
+            keys = [s["key"] for s in stage["sections"]]
+            assert stage.get("tracks") is True and "dse_basket" in keys and "minors" not in keys, (mode, key)
+            basket = next(s for s in stage["sections"] if s["key"] == "dse_basket")
+            assert basket["title"].startswith(word) and "Annexure I · Batch of" in basket["title"]
+            names = [f["name"] for s in stage["sections"] if s["key"] == "details" for f in s["fields"]]
+            assert "dse_tracks" in names and "minor_streams" not in names
+            assert data["details"]["dse_tracks"] == {"Professional": [], "Entrepreneurship": [], "Research": []}
+            # a B.Com of the same department: no Tracks and Sub-tracks in its earlier batch
+            other, _ = _batch_stage(client, "BCMREG", key)
+            assert not other.get("tracks") and "dse_basket" not in [s["key"] for s in other["sections"]]
+        # the batch's tracks are checked and kept, and its Word document lists them
+        body = {"batch_courses": [_row(5, "Major (Core)", "C501")], "details": {"dse_tracks": TREE},
+                "dse_basket": BASKET}
+        client.post("/department/api/prog_syllabus_b2025/BCACOM/save", json=body)
+        issues = client.post("/department/api/prog_syllabus_b2025/BCACOM/validate", json=body).get_json()["issues"]
+        assert not [i for i in issues if i.get("section") == "dse_basket" and i.get("level") == "error"], issues
+        _, data = _batch_stage(client, "BCACOM")
+        assert [r["course_code"] for r in data["dse_basket"]] == ["TC501", "TE501", "TR501"]
+        with app.app_context():
+            out = batch_curriculum_docx(get_db(), "TEST", app.config["ACADEMIC_YEAR"], "BCACOM", "prog_syllabus_b2025")
+        text = " ".join(c.text for t in Document(io.BytesIO(out.getvalue())).tables for row in t.rows for c in row.cells)
+        assert "FULL-STACK DEVELOPER" in text.upper() and "TC501" in text, mode

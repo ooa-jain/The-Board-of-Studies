@@ -10,6 +10,9 @@
       <p>For each department, choose how its UG curriculum is filed. In the programme structure, the
         department chooses the course category and the row becomes a numbered slot; its courses go in a
         pop-up and fill the annexure.</p>
+      <p class="small"><strong>Tracks and Sub-tracks are for BCA programmes only</strong>, in the current batch
+        and in every earlier batch. In a department “with track”, every other programme is filed the same way
+        with no track: Minor 1, 2 … (UGC) or DSE 1, 2 … (Non-UGC).</p>
     </div>
     <div class="spacer head-aside">
       <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.rules_ugc') }}">Rules &amp; UGC</a>
@@ -28,7 +31,7 @@
   <div class="card tr-mode"><h3>{{ labels.ugc_tracks }}</h3>
     <p class="small">UGC credits. <strong>Minor</strong> becomes <strong>Minor 1, Minor 2 …</strong>; its pop-up has
       Professional, Entrepreneurship and Research, their sub-tracks, and each sub-track's courses (code, title,
-      credits). Fills the <strong>Minor Tracks annexure</strong>.</p></div>
+      credits). Fills the <strong>Minor Tracks annexure</strong>. BCA programmes only.</p></div>
   <div class="card tr-mode"><h3>{{ labels.flow_plain }}</h3>
     <p class="small">No UGC credit rule, semesters 1 to 8. <strong>DSE</strong> becomes
       <strong>DSE 1, DSE 2 …</strong>; its pop-up lists each DSE stream's course for that slot (stream, code,
@@ -36,7 +39,7 @@
   <div class="card tr-mode"><h3>{{ labels.flow }}</h3>
     <p class="small">No UGC credit rule, semesters 1 to 8. <strong>DSE</strong> becomes
       <strong>Track Specialisation 1, 2 …</strong>, with the same pop-up of tracks and sub-tracks. Fills the
-      <strong>DSE Tracks annexure</strong>.</p></div>
+      <strong>DSE Tracks annexure</strong>. BCA programmes only.</p></div>
 </div>
 <p class="small muted ru-count">{{ total }} departments ·
   {% for key, label in labels.items() %}{{ counts[key] }} {{ label }}{{ ' · ' if not loop.last }}{% endfor %}</p>

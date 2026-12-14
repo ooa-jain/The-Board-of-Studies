@@ -680,7 +680,7 @@ def stage(stage_key, programme_code=None):
                                                 "title": title}
         # the DSE basket's courses (the test department): grouped by track
         from .workflow import basket_courses
-        for r, label in basket_courses(cur):
+        for r, label in basket_courses(cur, programme):
             for code, title in course_options(r.get("course_code"), r.get("course_title")):
                 if code.upper() not in course_map:
                     course_map[code.upper()] = {"semester": r.get("semester"),
@@ -770,13 +770,18 @@ def stage(stage_key, programme_code=None):
         from .schema import is_pg, without_minors
         if not is_pg(deg):
             page_stage = without_minors(page_stage)
-    # Tracks and Sub-tracks, and the structure's slot rows, as Admin › Track based rules sets the department
+    # Tracks and Sub-tracks, and the structure's slot rows, as Admin › Track based rules sets the
+    # department — Tracks and Sub-tracks for a BCA programme only, in every batch
     from .schema import track_mode, with_slots
-    mode = track_mode(dept)
-    if stage_key == "prog_curriculum" and has_tracks(dept) and page_stage.get("level") != "PG":
-        from .schema import track_tree, with_dse_basket
-        page_stage = with_dse_basket(page_stage, mode)
-        if isinstance(data, dict) and isinstance(data.get("details"), dict):
+    mode = track_mode(dept, programme or {})
+    tracked = has_tracks(dept, programme or {}) and page_stage.get("level") != "PG"
+    if tracked and (stage_key == "prog_curriculum" or stage_def.get("existing_batch")):
+        from .schema import track_tree, with_batch_tracks, with_dse_basket
+        page_stage = with_dse_basket(page_stage, mode) if stage_key == "prog_curriculum" \
+            else with_batch_tracks(page_stage, mode)
+        if isinstance(data, dict):
+            if not isinstance(data.get("details"), dict):
+                data["details"] = {}
             data["details"]["dse_tracks"] = track_tree(data["details"].get("dse_tracks"))
     if stage_key == "prog_curriculum" and page_stage.get("level") != "PG":
         page_stage = with_slots(page_stage, mode)

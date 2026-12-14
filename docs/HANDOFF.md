@@ -142,6 +142,25 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Tracks and Sub-tracks are for BCA programmes only** (Dec 2026).
+  - **The rule:** `schema.is_bca(programme)` decides, by a code starting with BCA or a name
+    "Bachelor of Computer Applications" / "BCA …". `track_mode(dept, programme)` and
+    `has_tracks(dept, programme)` take the programme. In a department "with track", any
+    other programme files as the same rule with no track (`NO_TRACK_MODE`):
+    - UGC with track → Minor 1, 2 … with the Minors annexure
+    - Non-UGC with track → DSE 1, 2 … with the DSE annexure
+
+    Called without a programme, it is still the department's own mode, as Admin › Track
+    based rules shows it; that page now says the tracks are for BCA only.
+  - **Earlier batches:** a BCA programme has its tracks in every earlier batch too
+    (`with_batch_tracks`): the tree in "Programme details — Batch of …", and the annexure
+    "DSE Tracks / Minor Tracks — Tracks and Sub-tracks · Annexure I · Batch of …" in place
+    of the Minors. The annexure is checked by the page, by validation and in the batch's
+    Word document (`batch_curriculum_docx`).
+  - **Saved baskets of other programmes:** a basket another programme saved before is no
+    longer shown, and its courses no longer count (`workflow.basket_courses(curriculum,
+    programme)`).
+  - **Also fixed:** a PG earlier batch's Word document uses the PG Course Matrix summary.
 - **PG programmes follow the PG Course Matrix** (Dec 2026). This reverses `1640078`, for PG only.
   - **Categories:** a PG course's category is one of the template's seven and nothing else
     (`schema.PG_CATEGORIES`, labels in `PG_CATEGORY_LABELS`): Generic Core, Generic Elective,

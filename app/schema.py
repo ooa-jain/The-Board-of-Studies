@@ -1505,15 +1505,40 @@ DSE_BASKET = {
 SKILL_TAGS_FOR = ("TEST",)
 
 
-def basket_title(department) -> str:
+def basket_title(department, programme=None) -> str:
     """The track annexure's name in the department's mode."""
-    return ("Minor Tracks" if track_mode(department) == "ugc_tracks" else "DSE Tracks") + " — Tracks and Sub-tracks"
+    return ("Minor Tracks" if track_mode(department, programme) == "ugc_tracks" else "DSE Tracks") \
+        + " — Tracks and Sub-tracks"
 
 
-def track_mode(department) -> str:
+def is_bca(programme) -> bool:
+    """A BCA programme (Bachelor of Computer Applications): the only kind
+    that has Tracks and Sub-tracks. `programme` is the programme record, or
+    a Curriculum's details (its programme_name)."""
+    p = programme if isinstance(programme, dict) else {}
+    code = str(p.get("programme_code") or "").strip().upper()
+    names = " ".join(str(p.get(k) or "") for k in ("programme_name", "display_name", "name"))
+    return code.startswith("BCA") or bool(re.search(r"\bbachelor\s+of\s+computer\s+applications?\b", names, re.I)) \
+        or bool(re.match(r"\s*BCA\b", names))
+
+
+# a mode with Tracks and Sub-tracks, as a programme that has none files it
+NO_TRACK_MODE = {"ugc_tracks": "ugc", "flow": "flow_plain"}
+
+
+def track_mode(department, programme=None) -> str:
     """"ugc", "ugc_tracks" or "flow": the Office's choice for the department
     (Track based rules; the test login's Mode), kept in step with its UGC /
-    No UGC rule — or else that rule's own mode."""
+    No UGC rule — or else that rule's own mode. Given a programme: Tracks and
+    Sub-tracks are for BCA programmes only, so any other programme of a
+    department "with track" files as the same rule "no track"."""
+    mode = _department_track_mode(department)
+    if programme is not None and mode in NO_TRACK_MODE and not is_bca(programme):
+        return NO_TRACK_MODE[mode]
+    return mode
+
+
+def _department_track_mode(department) -> str:
     d = department or {}
     rule = credit_mode(d)
     v = d.get("track_mode") or d.get("test_mode")
@@ -1554,9 +1579,10 @@ def without_honours(stage: dict) -> dict:
     return s
 
 
-def has_tracks(department) -> bool:
-    """Tracks and Sub-tracks: UGC with track, or Non-UGC with track."""
-    return track_mode(department) in TRACK_MODES
+def has_tracks(department, programme=None) -> bool:
+    """Tracks and Sub-tracks: UGC with track, or Non-UGC with track — and,
+    given a programme, only a BCA programme."""
+    return track_mode(department, programme) in TRACK_MODES
 
 
 def slot_kind(mode) -> dict:
@@ -1651,6 +1677,45 @@ def with_dse_basket(stage: dict, mode: str = "flow") -> dict:
     basket = copy.deepcopy(DSE_BASKET)
     basket["title"] = ("Minor Tracks" if keep_minors else "DSE Tracks") + " — Tracks and Sub-tracks · Annexure I"
     s["sections"].insert(at, basket)
+    return s
+
+
+def with_batch_tracks(stage: dict, mode: str = "flow") -> dict:
+    """An earlier batch of a programme with Tracks and Sub-tracks (BCA): as
+    its current batch, the tracks in Programme details and their courses as
+    the annexure in place of the Minors — for the batch's own courses."""
+    import copy
+    if not stage or not stage.get("existing_batch") or stage.get("level") == "PG":
+        return stage
+    keep_minors = mode == "ugc_tracks"
+    label = stage.get("batch") or ""
+    s = copy.deepcopy(stage)
+    s["tracks"] = True
+    s["sections"] = [sec for sec in s["sections"] if sec["key"] != "minors"]
+    for sec in s["sections"]:
+        if sec["key"] != "details":
+            continue
+        fs = [f for f in sec["fields"] if f["name"] != "dse_tracks"]
+        tf = copy.deepcopy(DSE_TRACKS_FIELD)
+        if keep_minors:
+            tf["label"] = "Minor tracks — Tracks and Sub-tracks"
+        tf["help"] = (f"Under each track the Batch of {label} was offered, name its sub-tracks. "
+                      "Each sub-track gets its own list of courses in the annexure below.")
+        at = next((i for i, f in enumerate(fs) if f["name"] == "minor_streams"), None)
+        if at is None:
+            fs.append(tf)
+        else:
+            fs[at:at + 1] = [tf]
+        sec["fields"] = fs
+        sec["help"] = "The specialisation (major) and the tracks this batch was offered."
+    keys = [sec["key"] for sec in s["sections"]]
+    basket = copy.deepcopy(DSE_BASKET)
+    basket["title"] = (("Minor Tracks" if keep_minors else "DSE Tracks")
+                       + f" — Tracks and Sub-tracks · Annexure I · Batch of {label}")
+    basket["help"] = ("Under each track, each sub-track's courses this batch was offered, semester by "
+                      "semester, with their credits.")
+    basket["rules"] = []                       # no programme structure to match: the batch's own list
+    s["sections"].insert(keys.index("details") + 1 if "details" in keys else 1, basket)
     return s
 
 

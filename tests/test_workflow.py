@@ -442,6 +442,24 @@ def test_a_pg_programme_chooses_from_the_pg_course_matrix_s_seven_categories(app
     assert ucat["options"][0] == "Major (Core)" and "Generic Core" not in ucat["options"]
 
 
+def test_a_pg_earlier_batch_document_has_the_pg_course_matrix_summary(app, client):
+    import io
+    from docx import Document
+    from app.db import get_db
+    from app.docgen import batch_curriculum_docx
+    _through_bos_documents(app, client)
+    client.post("/department/api/prog_curriculum/MCMNEW/save", json={"details": {"degree_level": "PG - 2 Year"}})
+    client.post("/department/api/prog_syllabus_b2025/MCMNEW/save", json={"batch_courses": [
+        {"semester": 1, "nep_category": "Major (Core)", "course_code": "25MCM1C01", "course_title": "Corporate Finance",
+         "l": 4, "t": 0, "p": 0, "e": 0, "credits": 4, "cia": 60, "ese": 40, "total_marks": 100}]})
+    with app.app_context():
+        out = batch_curriculum_docx(get_db(), "COM", app.config["ACADEMIC_YEAR"], "MCMNEW", "prog_syllabus_b2025")
+    doc = Document(io.BytesIO(out.getvalue()))
+    heads = [c.text for c in doc.tables[0].rows[0].cells]
+    assert heads[1] == "Generic Core" and heads[-1] == "TOTAL CREDITS"
+    assert doc.tables[0].rows[1].cells[1].text == "4"        # the course saved as Major counts as Generic Core
+
+
 def test_programme_parts_are_prefilled(app, client):
     _through_bos_documents(app, client)
     data = _stage_data(client.get("/department/stage/prog_curriculum/MCMNEW")
