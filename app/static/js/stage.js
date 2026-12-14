@@ -515,7 +515,7 @@
      listed in the annexure (STAGE.slots.section), each carrying the row's
      slot_id, its label, semester and (Minors) credits. */
   const SLOTS = STAGE.slots || null;
-  const SLOT_NAME = /^(Minor|Track Specialisation|DSE)[\s-]*\d+$/i;
+  const SLOT_NAME = /^(Minor|Track Specialisation|DSE|Specialisation Elective)[\s-]*\d+$/i;
   const isSlot = r => !!(SLOTS && r && r.nep_category === SLOTS.category);
   // a slot row shows its label, not a course of its own — unless it already had one
   const slotFresh = r => !String(r.course_code || "").trim() &&
@@ -3880,7 +3880,6 @@
     // the PG Course Matrix's own categories (its Mandatory Non-Credit
     // column counts courses, after these)
     ["Generic Core", "Generic Core"],
-    ["Generic Elective", "Generic Elective"],
     ["Specialisation Core", "Specialisation Core"],
     ["Specialisation Elective", "Specialisation Elective"],
     ["Open Elective", "Open Elective"],

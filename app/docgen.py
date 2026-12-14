@@ -73,9 +73,8 @@ GROUP_HEADS = [
     ("Project (PROJ)", "PROJECT (PROJ)"),
     ("Mandatory Non-Credit Course", "MANDATORY NON-CREDIT COURSES"),
     ("Mandatory Non-Credit Audit Course", "MANDATORY NON-CREDIT AUDIT COURSES"),
-    # a PG programme's: the PG Course Matrix's seven, in its order
+    # a PG programme's: the PG Course Matrix's six, in its order
     ("Generic Core", "GENERIC CORE"),
-    ("Generic Elective", "GENERIC ELECTIVE"),
     ("Specialisation Core", "SPECIALISATION CORE"),
     ("Specialisation Elective", "SPECIALISATION ELECTIVE"),
     ("Open Elective", "OPEN ELECTIVE"),
@@ -83,7 +82,7 @@ GROUP_HEADS = [
     ("Mandatory Non-Credit", "MANDATORY NON-CREDIT"),
 ]
 # the PG Course Matrix's order: Generic Core first … Mandatory Non-Credit last
-PG_ORDER = {c: n for n, c in enumerate(("Generic Core", "Generic Elective", "Specialisation Core",
+PG_ORDER = {c: n for n, c in enumerate(("Generic Core", "Specialisation Core",
                                         "Specialisation Elective", "Open Elective",
                                         "Research / Thesis / Project / Patent", "Mandatory Non-Credit"))}
 
@@ -203,7 +202,8 @@ def _band(table, text, fill, color="000000", bold=True, size=9):
     row = table.add_row()
     cell = row.cells[0].merge(row.cells[-1])
     _write(cell, text, bold=bold, size=size, align=WD_ALIGN_PARAGRAPH.CENTER, color=color)
-    _shade(cell, fill)
+    if fill:
+        _shade(cell, fill)
     return row
 
 
@@ -453,8 +453,9 @@ def _profile_table(doc, cur, width, degree_level=None, programme_name=None):
         if f["name"] == "course_specialisation" and not value:
             minors = [str(x).strip() for x in (details.get("minor_streams") or []) if str(x or "").strip()] \
                 if isinstance(details.get("minor_streams"), list) else []
+            word = "Specialisation Elective streams" if is_pg(degree_level) else "Minors"
             value = " — ".join(x for x in (details.get("programme_name"), details.get("specialisation"),
-                                          ("Minors: " + " / ".join(minors)) if minors else "") if x)
+                                          (f"{word}: " + " / ".join(minors)) if minors else "") if x)
         if value in (None, "") and f["name"] in defaults:
             value = defaults[f["name"]]
             if f["name"] == "award":
@@ -593,10 +594,17 @@ def _summary_table(doc, rows, width, title="SUMMARY"):
     _widths(t, [width * 0.13, width * 0.17, width * 0.18, width * 0.11, width * 0.11])
 
 
-def _minors_table(doc, minors, width, order=(), word="Minor"):
+def _minors_table(doc, minors, width, order=(), word="Minor", plain=False):
     """Annexure I as the Course Matrix lays it out: a semester a row, and for
     each minor (Analytics, Digital Marketing …) its Course Code and Course
-    Title side by side; two courses of one minor in a semester take two rows."""
+    Title side by side; two courses of one minor in a semester take two rows.
+    Shaded green; a PG programme's (plain) has no fill, as its template."""
+    fill = None if plain else GREEN
+
+    def paint(cell):
+        if fill:
+            _shade(cell, fill)
+
     names = [str(x).strip() for x in order if str(x or "").strip()]
     for m in minors:
         n = str(m.get("minor_title") or "").strip() or "Minor"
@@ -608,24 +616,24 @@ def _minors_table(doc, minors, width, order=(), word="Minor"):
     t = doc.add_table(rows=0, cols=1 + sl + 2 * k)
     _borders(t)
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
-    _band(t, f"Annexure – I – {word}", GREEN, size=10)
+    _band(t, f"Annexure – I – {word}", fill, size=10)
     top = t.add_row().cells
     for j in range(1 + sl):
-        _shade(top[j], GREEN)
+        paint(top[j])
     for i, n in enumerate(names):
         cell = top[1 + sl + 2 * i].merge(top[2 + sl + 2 * i])
         _write(cell, n.upper(), bold=True, size=9, align=WD_ALIGN_PARAGRAPH.CENTER)
-        _shade(cell, GREEN)
+        paint(cell)
     hr = t.add_row().cells
     _write(hr[0], "Semester", bold=True, size=9, align=WD_ALIGN_PARAGRAPH.CENTER)
-    _shade(hr[0], GREEN)
+    paint(hr[0])
     if sl:
         _write(hr[1], "Slot", bold=True, size=9, align=WD_ALIGN_PARAGRAPH.CENTER)
-        _shade(hr[1], GREEN)
+        paint(hr[1])
     for i in range(k):
         for j, h in enumerate(("Course Code", "COURSE TITLE")):
             _write(hr[1 + sl + 2 * i + j], h, bold=True, size=8.5, align=WD_ALIGN_PARAGRAPH.CENTER)
-            _shade(hr[1 + sl + 2 * i + j], GREEN)
+            paint(hr[1 + sl + 2 * i + j])
     by = {n: [m for m in minors if (str(m.get("minor_title") or "").strip() or "Minor") == n] for n in names}
     for s in _sems(minors):
         in_sem = [m for m in minors if _num(m.get("semester")) == s]
@@ -749,7 +757,7 @@ def _pg_semester_tables(doc, rows, width):
 
 
 def _pg_category_table(doc, rows, width):
-    """The PG Course Matrix's credits by category: a semester a row, the six
+    """The PG Course Matrix's credits by category: a semester a row, the five
     credit categories, Mandatory Non-Credit (the number of such courses: they
     carry no credits) and TOTAL CREDITS, then a TOTAL row."""
     from .schema import PG_CATEGORIES, PG_CATEGORY_LABELS, PG_NON_CREDIT
@@ -846,8 +854,9 @@ def curriculum_docx(db, dept_code, year, programme_code):
 
 def _pg_curriculum_docx(prog, cur, deg):
     """A PG programme's curriculum in the PG Course Matrix's layout: the
-    profile (1–13) with the credits by category under it; a table a semester;
-    then the SUMMARY of credits by assessment — each part under the heading."""
+    profile (1–12) with the credits by category under it; a table a semester;
+    then the SUMMARY of credits by assessment; then the Specialisation
+    Electives' annexure, when it has any — each part under the heading."""
     name, spec, batch = _title_line(prog, cur)
     doc = _letterhead(_version_line(name, batch))
     sec = doc.sections[0]
@@ -874,6 +883,15 @@ def _pg_curriculum_docx(prog, cur, deg):
         heading()
         _para(doc, "SUMMARY", bold=True, size=12, after=4)
         _summary_table(doc, rows, width, title=None)
+        # the Specialisation Electives' courses, each in its slot (as a DSE annexure)
+        from .schema import slot_rows
+        slots = {sid for sid, _, _ in slot_rows(rows, "pg")}
+        electives = [m for m in (cur.get("minors") or []) if isinstance(m, dict) and m.get("slot_id") in slots]
+        if electives:
+            _page_break(doc)
+            heading()
+            _minors_table(doc, electives, width, (cur.get("details") or {}).get("minor_streams") or (),
+                          word="Specialisation Electives", plain=True)
     else:
         _para(doc, "No courses entered yet.", size=10, align=WD_ALIGN_PARAGRAPH.LEFT)
     doc.core_properties.title = _title(f"{name} — Programme Structure {batch}".strip())

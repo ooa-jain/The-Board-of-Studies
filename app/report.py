@@ -269,8 +269,8 @@ def programme_context(db, dept, year, programme_code, links):
                       "errors": (st.get("summary") or {}).get("errors", 0),
                       "documents": _documents(k, st.get("data") or {}, links)})
     cur = (stored.get("prog_curriculum") or {}).get("data") or {}
-    # a PG programme in the PG Course Matrix's terms: its course groups and items 1 to 13
-    from .schema import for_level, category_groups
+    # a PG programme in the PG Course Matrix's terms: its course groups and items 1 to 12
+    from .schema import for_level, category_groups, is_pg
     deg = (cur.get("details") or {}).get("degree_level") or programme.get("degree_level")
     cur = category_groups(cur, deg)
     # in the template's own order, items 1 to 12
@@ -295,8 +295,12 @@ def programme_context(db, dept, year, programme_code, links):
             "dse_basket": [m for m in (cur.get("dse_basket") or []) if isinstance(m, dict)]
             if has_tracks(dept, programme) else [],
             "basket_title": basket_title(dept, programme),
-            "minors_title": "DSE — Annexure I" if track_mode(dept, programme) == "flow_plain"
+            "minors_title": "Specialisation Electives — Annexure I" if is_pg(deg)
+            else "DSE — Annexure I" if track_mode(dept, programme) == "flow_plain"
             else "Minor / Honours — Annexure I",
+            # a PG programme's annexure: its Specialisation Electives' courses, by stream
+            "minors_word": "Stream" if is_pg(deg) else "Minor stream",
+            "minors_empty": "No Specialisation Elective courses entered." if is_pg(deg) else "No minors entered.",
             "syllabus": ((stored.get("prog_syllabus") or {}).get("data") or {}).get("courses") or [],
             "revision": ((stored.get("prog_revision") or {}).get("data") or {}).get("courses") or []}
 

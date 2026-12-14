@@ -63,10 +63,10 @@
 
 {% if minors %}
 <section class="card mb-2">
-  <div class="card-head"><h3>Minor / Honours — Annexure I</h3><span class="spacer small muted">{{ minors|length }} courses</span></div>
+  <div class="card-head"><h3>{{ minors_title or "Minor / Honours — Annexure I" }}</h3><span class="spacer small muted">{{ minors|length }} courses</span></div>
   <div class="card-body tight">
     <table class="data rep-table">
-      <thead><tr><th>Minor</th><th class="num">Sem</th><th>Code</th><th>Title</th><th class="num">Credits</th></tr></thead>
+      <thead><tr><th>{{ "Stream" if minors_word == "Stream" else "Minor" }}</th><th class="num">Sem</th><th>Code</th><th>Title</th><th class="num">Credits</th></tr></thead>
       <tbody>{% for m in minors %}<tr><td class="small">{{ m.minor_title }}</td><td class="num">{{ m.semester }}</td><td class="mono small">{{ m.course_code }}</td><td>{{ m.course_title }}</td><td class="num">{{ m.credits }}</td></tr>{% endfor %}</tbody>
     </table>
   </div>

@@ -784,9 +784,6 @@ def stage(stage_key, programme_code=None):
         from .schema import honours_on, without_honours
         if not honours_on(dept):
             page_stage = without_honours(page_stage)
-    if stage_key == "prog_curriculum" and dept.get("dept_code") in SKILL_TAGS_FOR:
-        from .schema import plain_specialisation
-        page_stage = plain_specialisation(page_stage)
     if stage_key == "prog_curriculum":
         data = category_groups(data, deg, flow=flow)
         if flow:

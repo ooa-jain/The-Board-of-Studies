@@ -387,13 +387,13 @@ def test_the_curriculum_is_the_template_with_logo_and_every_course(app, client):
     text = "\n".join(p.text for p in doc.paragraphs)
     assert "Jain (Deemed-to-be University), Bangalore" in text and "Programme Structure" in text
     cells = " ".join(c.text for t in doc.tables for row in t.rows for c in row.cells)
-    # the template's credits by category: its seven, in its order, and no others
+    # the template's credits by category: its six (no Generic Elective), in its order, and no others
     heads = [c.text for c in next(t for t in doc.tables if t.rows[0].cells[0].text == "Semester"
-                                  and len(t.columns) == 9).rows[0].cells]
-    assert heads == ["Semester", "Generic Core", "Generic Elective", "Specialisation Core",
+                                  and len(t.columns) == 8).rows[0].cells]
+    assert heads == ["Semester", "Generic Core", "Specialisation Core",
                      "Specialisation Elective", "Open Elective", "RESEARCH / THESIS / PROJECT / PATENT",
                      "Mandatory Non-Credit", "TOTAL CREDITS"]
-    for words in ("SEMESTER I", "Category", "Term End Examination Marks", "25MCAC101", "Objective", "Fee",
+    for words in ("SEMESTER I", "Category", "Term End Examination Marks", "25MCAC101", "Objective",
                   "100% Continuous Assessment Credits"):
         assert words in cells, words
     for words in ("Classification of Credits", "Major", "Minor", "Ability Enhancement", "Skill Enhancement",

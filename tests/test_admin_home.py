@@ -89,24 +89,28 @@ def test_short_forms_expand_to_full_words():
 
 
 def test_a_pg_curriculum_is_the_pg_course_matrix_and_ug_stays_as_it_was():
-    """PG: the PG Course Matrix's seven course categories and only these, no
-    Honours tracks or minors, a Fee item, 60 / 40; UG unchanged."""
+    """PG: the PG Course Matrix's six course categories and only these, no
+    Honours tracks or minors, no Fee item, 60 / 40; UG unchanged."""
     from app.schema import (NEP_CATEGORIES, PG_CATEGORIES, PG_CATEGORY_LABELS, STAGE_BY_KEY, course_category,
                             for_level, category_groups)
     base = STAGE_BY_KEY["prog_curriculum"]
     assert for_level(base, "UG - 4 Year (Honours with Research)") is base
     pg = for_level(base, "PG - 2 Year")
     keys = [s["key"] for s in pg["sections"]]
-    assert "minors" not in keys and pg["level"] == "PG"
+    # no minors: its Specialisation Electives' annexure in their place (a DSE-style bucket)
+    assert pg["level"] == "PG" and pg["slots"]["category"] == "Specialisation Elective"
+    assert next(s for s in pg["sections"] if s["key"] == "minors")["title"] == "Specialisation Electives — Annexure I"
     struct = next(s for s in pg["sections"] if s["key"] == "semester_structure")
     cols = {c["name"]: c for c in struct["columns"]}
     assert "track" not in cols and cols["nep_category"]["options"] == PG_CATEGORIES == [
-        "Generic Core", "Generic Elective", "Specialisation Core", "Specialisation Elective", "Open Elective",
+        "Generic Core", "Specialisation Core", "Specialisation Elective", "Open Elective",
         "Research / Thesis / Project / Patent", "Mandatory Non-Credit"]
     assert cols["nep_category"]["option_labels"] == PG_CATEGORY_LABELS
     assert PG_CATEGORY_LABELS["Research / Thesis / Project / Patent"] == "RESEARCH / THESIS / PROJECT / PATENT"
     prof = next(s for s in pg["sections"] if s["key"] == "profile")
-    assert "fee" in [f["name"] for f in prof["fields"]]
+    assert "fee" not in [f["name"] for f in prof["fields"]]
+    labels = [f["label"] for f in prof["fields"] if f["name"] in ("assessment", "passing", "award")]
+    assert [x.split(".")[0] for x in labels] == ["10", "11", "12"]
     assert "60% Continuous Assessment" in next(f for f in prof["fields"] if f["name"] == "assessment")["prefill_text"]
     # a category stays as it is; an older draft's words read as the category they stand for
     assert course_category("Major (Core)") == "Major (Core)"
@@ -119,13 +123,14 @@ def test_a_pg_curriculum_is_the_pg_course_matrix_and_ug_stays_as_it_was():
     assert course_category("Major (Core)", 4, "Project Management") == "Major (Core)"
     assert course_category("", 4, "Summer Internship in industry") == "Summer Internship"
     assert course_category("Anything else", 0) == "Major (Core)"
-    # a PG course: one of the seven; what it was saved as before reads as the nearest of them
+    # a PG course: one of the six; what it was saved as before reads as the nearest of them
     for saved, credits, want in (("Generic Core", 4, "Generic Core"),
                                  ("Specialisation Elective", 4, "Specialisation Elective"),
                                  ("Major (Core)", 4, "Generic Core"),
                                  ("Skill Enhancement Courses (SEC)", 3, "Generic Core"),
-                                 ("Discipline Specific Elective (DSE)", 4, "Generic Elective"),
-                                 ("Minor Stream", 4, "Generic Elective"),
+                                 ("Discipline Specific Elective (DSE)", 4, "Specialisation Elective"),
+                                 ("Minor Stream", 4, "Specialisation Elective"),
+                                 ("Generic Elective", 4, "Specialisation Elective"),
                                  ("Multidisciplinary", 3, "Open Elective"),
                                  ("Research Project / Dissertation", 8, "Research / Thesis / Project / Patent"),
                                  ("Summer Internship", 4, "Research / Thesis / Project / Patent"),
@@ -137,7 +142,7 @@ def test_a_pg_curriculum_is_the_pg_course_matrix_and_ug_stays_as_it_was():
                                                    {"nep_category": "Major (Core)", "credits": 4}]}, "PG - 2 Year")
     assert data["semester_structure"] == [{"nep_category": "Generic Core"},
                                           {"nep_category": "Generic Core", "credits": 4}]
-    # an earlier batch's PG list offers the same seven
+    # an earlier batch's PG list offers the same six
     batch = for_level(STAGE_BY_KEY["prog_syllabus_b2025"], "PG - 2 Year")
     bcols = {c["name"]: c for c in next(s for s in batch["sections"] if s["key"] == "batch_courses")["columns"]}
     assert bcols["nep_category"]["options"] == PG_CATEGORIES

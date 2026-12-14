@@ -123,15 +123,22 @@ def _ug_courses(prefix):
 
 def _pg_courses(prefix):
     rows = []
-    n = 0
+    n = k = 0
     for sem in range(1, 5):
         count = 5 if sem < 4 else 3
         for i in range(count):
+            if i == 4:
+                # the semester's elective: a Specialisation Elective bucket, its
+                # courses (one for each stream) in the annexure (_minors)
+                k += 1
+                rows.append({"semester": sem, "nep_category": "Specialisation Elective", "slot_id": f"pgse{k}",
+                             "course_code": "", "course_title": f"Specialisation Elective {k}",
+                             "l": 4, "t": 0, "p": 0, "e": 0, "credits": 4, "cia": 60, "ese": 40, "total_marks": 100})
+                continue
             title = PG_TOPICS[n % len(PG_TOPICS)]
             n += 1
-            rows.append({"semester": sem,
-                         "nep_category": "Generic Core" if i < 4 else "Generic Elective",
-                         "course_code": f"26{prefix}{sem}{'C' if i < 4 else 'E'}{i + 1:02d}",
+            rows.append({"semester": sem, "nep_category": "Generic Core",
+                         "course_code": f"26{prefix}{sem}C{i + 1:02d}",
                          "course_title": title, "l": 4, "t": 0, "p": 0, "e": 0, "credits": 4,
                          "cia": 60, "ese": 40, "total_marks": 100})
         if sem < 4:
@@ -277,7 +284,10 @@ def _curriculum(dept, programme, sub, year, stored, syllabus_courses=()):
         if v in (None, ""):
             del profile[k]
     if not real_rows(data.get("minors")):
-        data["minors"] = _minors(data["semester_structure"], ug)
+        data["minors"] = _minors(data["semester_structure"], ug, prefix)
+    if not ug and not [x for x in details.get("minor_streams") or [] if str(x).strip()]:
+        # the streams its Specialisation Electives are offered in, from the annexure
+        details["minor_streams"] = minor_names(data.get("minors"))
     if ug:
         # the specialisation (major) and the minors offered, from the programme and Annexure I
         if not str(details.get("specialisation") or "").strip():
@@ -309,14 +319,23 @@ MINOR_STREAMS = [("Data Analytics", ["Introduction to Data Analytics", "Statisti
                                      "Ethical Hacking", "Digital Forensics"])]
 
 
-def _minors(structure, ug):
+def _minors(structure, ug, prefix="CS"):
     """Annexure I: the minor streams a student can take, from the structure's
-    minor courses where it has them."""
-    picked = [r for r in structure if r.get("nep_category") == ("Minor Stream" if ug
-                                                                else "Specialisation Elective")]
+    minor courses where it has them. A PG programme's: a course for each
+    stream in each Specialisation Elective bucket of its structure."""
+    if not ug:
+        from .schema import slot_rows
+        out = []
+        for k, (sid, label, r) in enumerate(slot_rows(structure, "pg"), 1):
+            for n, (stream, titles) in enumerate(MINOR_STREAMS, 1):
+                out.append({"minor_title": stream, "semester": r.get("semester"),
+                            "course_code": f"26{prefix}{r.get('semester')}E{k}{n}",
+                            "course_title": titles[(k - 1) % len(titles)], "credits": r.get("credits"),
+                            "slot_id": sid, "slot": label})
+        return out
+    picked = [r for r in structure if r.get("nep_category") == "Minor Stream"]
     if picked:
-        stream = "Minor stream" if ug else "Discipline electives (Honours basket)"
-        return [{"minor_title": stream, "semester": r.get("semester"), "course_code": r.get("course_code"),
+        return [{"minor_title": "Minor stream", "semester": r.get("semester"), "course_code": r.get("course_code"),
                  "course_title": r.get("course_title"), "credits": r.get("credits")} for r in picked]
     out = []
     for n, (stream, titles) in enumerate(MINOR_STREAMS, 1):

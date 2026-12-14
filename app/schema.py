@@ -240,7 +240,6 @@ _OLDER_GROUPS = {
 # a PG programme's course categories: the PG Course Matrix's own, and only these
 PG_CATEGORIES = [
     "Generic Core",
-    "Generic Elective",
     "Specialisation Core",
     "Specialisation Elective",
     "Open Elective",
@@ -250,7 +249,6 @@ PG_CATEGORIES = [
 # as the PG Course Matrix heads its columns
 PG_CATEGORY_LABELS = {
     "Generic Core": "Generic Core",
-    "Generic Elective": "Generic Elective",
     "Specialisation Core": "Specialisation Core",
     "Specialisation Elective": "Specialisation Elective",
     "Open Elective": "Open Elective",
@@ -259,6 +257,7 @@ PG_CATEGORY_LABELS = {
 }
 PG_NON_CREDIT = "Mandatory Non-Credit"
 PG_RESEARCH = "Research / Thesis / Project / Patent"
+PG_ELECTIVE = "Specialisation Elective"
 
 # what a PG course saved under a UG (or older) category is read as
 _PG_FROM = {
@@ -268,10 +267,12 @@ _PG_FROM = {
     "Skill Enhancement Courses (SEC)": "Generic Core",
     "Value Added Courses (VAC)": "Generic Core",
     "Programme Core Course (PCC)": "Generic Core",
-    "Discipline Specific Elective (DSE)": "Generic Elective",
-    "Minor Stream": "Generic Elective",
-    "Generic Elective Course (GEC)": "Generic Elective",
-    "Programme Elective Course (PEC)": "Generic Elective",
+    # no Generic Elective (taken off the list): an elective is a Specialisation Elective
+    "Generic Elective": PG_ELECTIVE,
+    "Discipline Specific Elective (DSE)": PG_ELECTIVE,
+    "Minor Stream": PG_ELECTIVE,
+    "Generic Elective Course (GEC)": PG_ELECTIVE,
+    "Programme Elective Course (PEC)": PG_ELECTIVE,
     "Multidisciplinary": "Open Elective",
     "Open Elective Course (OEC)": "Open Elective",
     "Research Project / Dissertation": PG_RESEARCH,
@@ -283,7 +284,7 @@ _PG_FROM = {
 
 
 def _pg_category(value, credits=None, title=""):
-    """A PG course's category as one of the PG Course Matrix's seven."""
+    """A PG course's category as one of the PG Course Matrix's six."""
     v = str(value or "").strip()
     if v in PG_CATEGORIES:
         return v
@@ -307,7 +308,7 @@ def _pg_category(value, credits=None, title=""):
     if "open" in low or "multi" in low:
         return "Open Elective"
     if "elective" in low or "minor" in low:
-        return "Generic Elective"
+        return PG_ELECTIVE
     return "Generic Core"
 
 
@@ -316,7 +317,7 @@ def course_category(value, credits=None, title="", flow=False, pg=False):
     them stays; any other word (an older draft's, a pack's own) becomes the
     category it stands for. A course with no credits is counted as non-credit
     by its zero, whichever category it sits in. A PG programme's course is
-    one of the PG Course Matrix's seven categories (PG_CATEGORIES)."""
+    one of the PG Course Matrix's six categories (PG_CATEGORIES)."""
     if pg:
         return _pg_category(value, credits, title)
     v = str(value or "").strip()
@@ -526,9 +527,6 @@ PG_REGULATIONS = {
     "award": "The Master's degree will be awarded at the end of the final semester examination, "
              "taking into consideration the performance in all semester examinations, after "
              "obtaining a minimum of 4.00 CGPA out of 10 CGPA.",
-    "fee": "As notified by the University for the academic year — Academic fee p.a., Institute "
-           "deposit and Total, for Indian students (in INR), and for NRI / PIO / OCI and foreign "
-           "nationals (in US$).",
 }
 
 
@@ -664,9 +662,9 @@ PROGRAMME_CURRICULUM = {
                 {"name": "degree_level", "label": "Degree / Duration", "type": "select",
                  "required": False, "options": DEGREE_LEVELS, "prefill": "degree_level",
                  "reload_on_change": True},
-                # the major (Corporate Finance), then the minors on offer —
+                # the specialisation (Corporate Finance), then the minors on offer —
                 # each minor is a bucket of courses in Annexure I below
-                {"name": "specialisation", "label": "Specialisation (Major)", "type": "text",
+                {"name": "specialisation", "label": "Specialisation", "type": "text",
                  "placeholder": "For example: Corporate Finance"},
                 {"name": "minor_streams", "label": "Minors", "type": "name_list", "wide": True,
                  "item": "minor", "max_items": 12,
@@ -1183,9 +1181,9 @@ def ug_degree(rows):
 
 def for_level(stage: dict, degree_level) -> dict:
     """The Curriculum form as a programme of this level fills it. A PG
-    programme has no Honours tracks or minors, states its fee, opens with the
+    programme has no Honours tracks or minors, opens with the
     PG wording, and chooses a course's category from the PG Course Matrix's
-    seven (PG_CATEGORIES); a UG programme is as it was."""
+    six (PG_CATEGORIES); a UG programme is as it was."""
     import copy
     if stage and stage.get("existing_batch"):
         # an earlier batch's course list follows the programme's level too
@@ -1224,11 +1222,11 @@ def for_level(stage: dict, degree_level) -> dict:
                 if c["name"] == "semester":
                     c["max"], c["choices"] = 4, [1, 2, 3, 4]
                 if c["name"] == "nep_category":
-                    # the PG Course Matrix's seven categories, and only these
+                    # the PG Course Matrix's six categories, and only these
                     c["options"], c["option_labels"] = list(PG_CATEGORIES), dict(PG_CATEGORY_LABELS)
-            sec["help"] = ("One row per course, with its course category. Electives vary by programme: "
-                           "list each elective a student may choose as its own row, in its semester and "
-                           "category, so the choice is clear to the students.")
+            sec["help"] = ("One row per course, with its course category. A Specialisation Elective row is "
+                           "a bucket of electives, as a DSE row is: it becomes Specialisation Elective 1, 2 …, "
+                           "and the courses a student may choose in it are entered in its pop-up (→ Courses).")
         elif sec["key"] == "credit_classification":
             sec["title"] = "Summary — credits by classification"
             sec["help"] = "The Credit table will be automatically populated based on the courses added to the programme structure below."
@@ -1244,28 +1242,18 @@ def for_level(stage: dict, degree_level) -> dict:
                 if f["name"] == "eligibility":
                     f["placeholder"] = ("For example: A bachelor's degree in the discipline or an allied "
                                         "one, with a minimum of 50% marks, from a recognised university.")
-                if f["name"] == "assessment":
-                    f["label"] = "11. Assessment"
-                elif f["name"] == "passing":
-                    f["label"] = "12. Standard of passing"
-                elif f["name"] == "award":
-                    f["label"] = "13. Award of degree / diploma / certificate"
+                # no Fee item: the profile's 12, numbered as a UG programme's
                 fields.append(f)
-                if f["name"] == "course_specialisation":
-                    fields.append({"name": "fee", "label": "10. Fee", "type": "textarea", "rows": 3,
-                                   "wide": True, "prefill_text": PG_REGULATIONS["fee"],
-                                   "help": "Academic fee p.a., Institute deposit and Total — for Indian "
-                                           "students, NRI / PIO / OCI and foreign nationals."})
             sec["fields"] = fields
-            sec["help"] = "Please provide the relevant details for all 13 sections as requested."
-    return s
+    # a Specialisation Elective row is a bucket, as a DSE row is (with_slots)
+    return with_slots(s, "pg")
 
 
 def category_groups(data: dict, degree_level, key="semester_structure", flow=False) -> dict:
     """A programme's structure (or an earlier batch's course list, with
     key="batch_courses") with every course group one of the course categories
     (an older draft's Discipline Specific Elective and the like are read as the
-    category they stand for). A PG programme's are the PG Course Matrix's seven
+    category they stand for). A PG programme's are the PG Course Matrix's six
     (a course saved as Major reads as Generic Core …), and it has no tracks."""
     if not isinstance(data, dict):
         return data
@@ -1282,7 +1270,12 @@ def category_groups(data: dict, degree_level, key="semester_structure", flow=Fal
             if pg:
                 r.pop("track", None)
         out.append(r)
-    return {**data, key: out}
+    data = {**data, key: out}
+    if pg and key == "semester_structure" and isinstance(data.get("minors"), list):
+        # its Specialisation Electives' courses, each in its slot; a list filled
+        # before a PG programme had this annexure is not one of them
+        data["minors"] = [m for m in data["minors"] if isinstance(m, dict) and m.get("slot_id")]
+    return data
 
 
 def programme_level(degree_level: str) -> str:
@@ -1569,7 +1562,11 @@ def has_tracks(department, programme=None) -> bool:
 def slot_kind(mode) -> dict:
     """The programme structure's slot rows in a mode: the category that makes
     one, its label ("Minor 1"), the annexure its courses go to, and whether
-    they sit under Tracks and Sub-tracks."""
+    they sit under Tracks and Sub-tracks. "pg" is a PG programme's: its
+    Specialisation Elective rows are buckets, as DSE rows are."""
+    if mode == "pg":
+        return {"category": PG_ELECTIVE, "label": "Specialisation Elective", "section": "minors", "tracks": False,
+                "word": "Stream"}
     if mode == "flow":
         return {"category": DSE, "label": "Track Specialisation", "section": "dse_basket", "tracks": True,
                 "word": "Track"}
@@ -1598,20 +1595,6 @@ def track_tree(value) -> dict:
         subs = v.get(t) if isinstance(v.get(t), list) else []
         out[t] = [str(x).strip() for x in subs if str(x or "").strip()]
     return out
-
-
-def plain_specialisation(stage: dict) -> dict:
-    """The test department: Programme details asks for the "Specialisation",
-    without "(Major)"."""
-    import copy
-    if not stage or stage.get("key") != "prog_curriculum":
-        return stage
-    s = copy.deepcopy(stage)
-    for sec in s["sections"]:
-        for f in sec.get("fields") or []:
-            if f.get("name") == "specialisation":
-                f["label"] = "Specialisation"
-    return s
 
 
 def with_dse_basket(stage: dict, mode: str = "flow") -> dict:
@@ -1699,16 +1682,19 @@ def with_batch_tracks(stage: dict, mode: str = "flow") -> dict:
 
 
 def with_slots(stage: dict, mode: str) -> dict:
-    """A UG Curriculum's slot rows (Minor 1, Track Specialisation 1 …): the
-    page is told which category makes one and where its courses go, and the
-    annexure shows each course's slot."""
+    """A Curriculum's slot rows (Minor 1, Track Specialisation 1, DSE 1 …, and
+    a PG programme's Specialisation Elective 1 … with mode "pg"): the page is
+    told which category makes one and where its courses go, and the annexure
+    shows each course's slot."""
     import copy
-    if not stage or stage.get("key") != "prog_curriculum" or stage.get("level") == "PG":
+    if not stage or stage.get("key") != "prog_curriculum" or (stage.get("level") == "PG") != (mode == "pg"):
         return stage
     kind = slot_kind(mode)
     s = copy.deepcopy(stage)
     if mode == "flow_plain":
         _dse_list(s)
+    elif mode == "pg":
+        _pg_elective_list(s)
     if kind["section"] not in [sec["key"] for sec in s["sections"]]:
         return s
     s["slots"] = {**kind, "mode": mode}
@@ -1753,6 +1739,38 @@ def _dse_list(s: dict) -> None:
             f.update({"label": "DSE streams", "item": "DSE stream", "placeholder": "For example: Data Science",
                       "help": "Each DSE stream the programme offers. Each DSE row in the programme structure "
                               "(DSE 1, DSE 2 …) lists a course for each stream in DSE — Annexure I."})
+
+
+def _pg_elective_list(s: dict) -> None:
+    """A PG programme's Specialisation Electives, as the DSE list: their
+    streams under Programme details, a column each in "Specialisation
+    Electives — Annexure I", semesters 1 to 4."""
+    import copy
+    base = STAGE_BY_KEY["prog_curriculum"]
+    keys = [sec["key"] for sec in s["sections"]]
+    if "minors" not in keys:
+        sec = copy.deepcopy(next(x for x in base["sections"] if x["key"] == "minors"))
+        at = keys.index("curriculum_file") if "curriculum_file" in keys else len(keys)
+        s["sections"].insert(at, sec)
+    for sec in s["sections"]:
+        if sec["key"] == "minors":
+            sec["title"] = "Specialisation Electives — Annexure I"
+            for c in sec["columns"]:
+                if c["name"] == "minor_title":
+                    c["label"], c["help"] = "Stream", "One of the Specialisation Elective streams under Programme details."
+                elif c["name"] == "semester":
+                    c["max"], c["choices"] = 4, [1, 2, 3, 4]
+        elif sec["key"] == "details":
+            fs = sec["fields"]
+            f = next((x for x in fs if x["name"] == "minor_streams"), None)
+            if f is None:
+                f = copy.deepcopy(next(x for x in next(y for y in base["sections"] if y["key"] == "details")["fields"]
+                                       if x["name"] == "minor_streams"))
+                fs.insert(next((i for i, x in enumerate(fs) if x["name"] == "batch"), len(fs)), f)
+            f.update({"label": "Specialisation Elective streams", "item": "stream", "placeholder": "For example: Finance",
+                      "help": "Each stream the programme's Specialisation Electives are offered in. Each "
+                              "Specialisation Elective row in the programme structure (Specialisation Elective 1, "
+                              "2 …) lists a course for each stream in Specialisation Electives — Annexure I."})
 
 
 def _num_or_none(v):

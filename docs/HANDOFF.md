@@ -142,6 +142,32 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **PG: six categories, Specialisation Elective buckets, no Fee** (Dec 2026).
+  - **Categories:** Generic Elective is gone; a PG course is one of six (`PG_CATEGORIES`):
+    Generic Core, Specialisation Core, Specialisation Elective, Open Elective,
+    Research / Thesis / Project / Patent, Mandatory Non-Credit. A row saved as Generic
+    Elective (or DSE, Minor, GEC, PEC, or any other "elective") reads as Specialisation
+    Elective (`PG_ELECTIVE`). The Word file's category table has the five credit columns.
+  - **Specialisation Elective is a bucket, as a DSE row is:** `slot_kind("pg")`, applied by
+    `for_level` through `with_slots(s, "pg")` and `_pg_elective_list`. Choosing it makes the row
+    "Specialisation Elective 1, 2 …" with a → Courses pop-up (a course for each stream).
+    - The streams are named under Programme details › "Specialisation Elective streams"
+      (`details.minor_streams`).
+    - The courses are kept in `minors`, each with its `slot_id`, and listed in
+      "Specialisation Electives — Annexure I".
+    - Validation (`r_slot_courses`) uses the stage's own slot mode (`ctx["slot_mode"]`).
+    - The Word file (`_pg_curriculum_docx`) adds a plain annexure page after the SUMMARY.
+    - The report and the export title it "Specialisation Electives — Annexure I".
+    - `category_groups` drops a PG `minors` row with no `slot_id`: an older autofill wrote
+      those before PG had this annexure.
+    - "Fill from Drive" (`autofill._pg_courses` / `_minors`) makes each semester's elective
+      a bucket with a course for each sample stream.
+  - **Slot rows with a course of their own:** a pack's elective with a course code has no
+    pop-up, so `r_slot_courses` no longer asks for its courses (UG DSE / Minor too).
+  - **No Fee:** the PG profile is 1–12, numbered as UG's (Assessment 10, Passing 11,
+    Award 12); `PG_REGULATIONS` has no fee.
+  - **"Specialisation":** the field is labelled without "(Major)" for every programme
+    (`plain_specialisation`, the test department's version, is gone).
 - **Tracks and Sub-tracks are for BCA programmes only** (Dec 2026).
   - **The rule:** `schema.is_bca(programme)` decides, by a code starting with BCA or a name
     "Bachelor of Computer Applications" / "BCA …". `track_mode(dept, programme)` and
@@ -170,7 +196,8 @@ Status values: open, draft, submitted, returned, locked, approved.
   - **Categories:** a PG course's category is one of the template's seven and nothing else
     (`schema.PG_CATEGORIES`, labels in `PG_CATEGORY_LABELS`): Generic Core, Generic Elective,
     Specialisation Core, Specialisation Elective, Open Elective,
-    Research / Thesis / Project / Patent, Mandatory Non-Credit.
+    Research / Thesis / Project / Patent, Mandatory Non-Credit. (Generic Elective was later
+    removed: see "PG: six categories" above.)
   - **Where the list applies:** `for_level` sets it on the Curriculum's structure and on an
     earlier batch's course list.
   - **Older saved rows:** `course_category(..., pg=True)`, used through `category_groups` for

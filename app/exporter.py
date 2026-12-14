@@ -398,7 +398,8 @@ def _programmes_sheet(wb, rep):
         ws.cell(row=r, column=1, value=ctx.get("minors_title") or "Minor / Honours — Annexure I").font = Font(bold=True, size=11, color=NAVY)
         r += 1
         if ctx["minors"]:
-            _put(ws, r, ["Course code", "Course title", "Minor stream", "Sem", "Slot", "", "", "Credits"],
+            _put(ws, r, ["Course code", "Course title", ctx.get("minors_word") or "Minor stream", "Sem", "Slot",
+                         "", "", "Credits"],
                  bold=True, fill=GREEN)
             r += 1
             for m in ctx["minors"]:
@@ -406,7 +407,8 @@ def _programmes_sheet(wb, rep):
                              m.get("semester"), m.get("slot"), "", "", m.get("credits")])
                 r += 1
         else:
-            ws.cell(row=r, column=1, value="No minors entered.").font = Font(italic=True, color="7A8699")
+            ws.cell(row=r, column=1, value=ctx.get("minors_empty") or "No minors entered.").font = \
+                Font(italic=True, color="7A8699")
             r += 1
         # syllabus
         r += 1
@@ -550,11 +552,12 @@ def _word_programmes(doc, rep):
                          for m in ctx["dse_basket"]])
         doc.add_heading(ctx.get("minors_title") or "Minor / Honours — Annexure I", level=2)
         if ctx["minors"]:
-            _word_table(doc, ("Slot", "Minor stream", "Sem", "Course code", "Course title", "Credits"),
+            _word_table(doc, ("Slot", ctx.get("minors_word") or "Minor stream", "Sem", "Course code", "Course title",
+                              "Credits"),
                         [(m.get("slot"), m.get("minor_title"), m.get("semester"), m.get("course_code"), m.get("course_title"),
                           m.get("credits")) for m in ctx["minors"]])
         else:
-            doc.add_paragraph().add_run("No minors entered.").italic = True
+            doc.add_paragraph().add_run(ctx.get("minors_empty") or "No minors entered.").italic = True
         doc.add_heading("Course Revision", level=2)
         courses = [c for c in ctx["revision"] if isinstance(c, dict)]
         if courses:

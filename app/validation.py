@@ -897,7 +897,7 @@ def r_slot_courses(data, ctx, sk):
     has its courses in this annexure; each course here belongs to a slot that
     is still there, and (Minors) carries its credits."""
     from .schema import slot_kind, slot_rows
-    mode = ctx.get("track_mode")
+    mode = ctx.get("slot_mode") or ctx.get("track_mode")     # a PG programme's: "pg"
     if not mode:
         return []
     slots = slot_rows(_rows(data, "semester_structure"), mode)
@@ -920,7 +920,8 @@ def r_slot_courses(data, ctx, sk):
                             f"of {label} in the programme structure.", section=sk, row=i, field="credits"))
     have = {str(r.get("slot_id") or "") for r in rows}
     for sid, label, slot in slots:
-        if sid not in have:
+        # a row with a course of its own (a pack's elective) is that course: it has no pop-up
+        if sid not in have and not str(slot.get("course_code") or "").strip():
             out.append(warn(f"{label} (semester {slot.get('semester') or '?'}) has no courses yet — "
                             f"open it from the programme structure (→ Courses) and add them.",
                             section="semester_structure", row=None))
@@ -968,6 +969,9 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
     if stage_key == "prog_curriculum" and ctx.get("no_honours"):
         from .schema import without_honours
         stage = without_honours(stage)
+    if stage.get("slots"):
+        # whose slot rows these are: the department's mode, or a PG programme's own
+        ctx["slot_mode"] = stage["slots"].get("mode")
     # an upload box the Office has made not mandatory
     from .keyword_match import relax
     stage = relax(stage)

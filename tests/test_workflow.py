@@ -412,8 +412,8 @@ def _stage_data(body):
                       .split("</script>")[0])
 
 
-def test_a_pg_programme_chooses_from_the_pg_course_matrix_s_seven_categories(app, client):
-    """PG: the Course category list is the PG Course Matrix's seven and only
+def test_a_pg_programme_chooses_from_the_pg_course_matrix_s_six_categories(app, client):
+    """PG: the Course category list is the PG Course Matrix's six (no Generic Elective) and only
     these; a course saved earlier as Major reads as Generic Core; the summary
     table has the template's columns. UG keeps its own list."""
     _through_bos_documents(app, client)
@@ -427,7 +427,7 @@ def test_a_pg_programme_chooses_from_the_pg_course_matrix_s_seven_categories(app
     struct = next(s for s in stage["sections"] if s["key"] == "semester_structure")
     cat = next(c for c in struct["columns"] if c["name"] == "nep_category")
     assert stage["level"] == "PG" and cat["options"] == [
-        "Generic Core", "Generic Elective", "Specialisation Core", "Specialisation Elective", "Open Elective",
+        "Generic Core", "Specialisation Core", "Specialisation Elective", "Open Elective",
         "Research / Thesis / Project / Patent", "Mandatory Non-Credit"]
     assert _stage_data(body)["semester_structure"][0]["nep_category"] == "Generic Core"
     # the page's summary: the template's columns, Mandatory Non-Credit before TOTAL CREDITS
@@ -440,6 +440,64 @@ def test_a_pg_programme_chooses_from_the_pg_course_matrix_s_seven_categories(app
     ucat = next(c for c in next(s for s in ust["sections"] if s["key"] == "semester_structure")["columns"]
                 if c["name"] == "nep_category")
     assert ucat["options"][0] == "Major (Core)" and "Generic Core" not in ucat["options"]
+
+
+def test_a_pg_specialisation_elective_is_a_bucket_as_a_dse_row_is(app, client):
+    """PG: a Specialisation Elective row is a slot (Specialisation Elective 1 …)
+    whose courses, one for each stream, are entered in its pop-up and listed in
+    "Specialisation Electives — Annexure I": the page, its checks and the Word
+    file. An empty slot is pointed out; a row with a course of its own is not."""
+    import io
+    from docx import Document
+    from app.db import get_db
+    from app.docgen import curriculum_docx
+    _through_bos_documents(app, client)
+    row = {"l": 4, "t": 0, "p": 0, "e": 0, "credits": 4, "cia": 60, "ese": 40, "total_marks": 100}
+    data = {
+        "details": {"degree_level": "PG - 2 Year", "batch": "2026-28", "minor_streams": ["Finance", "Marketing"]},
+        "semester_structure": [
+            {"semester": 1, "nep_category": "Generic Core", "course_code": "26MCM1C01",
+             "course_title": "Corporate Finance", **row},
+            {"semester": 3, "nep_category": "Specialisation Elective", "slot_id": "s1", "course_code": "",
+             "course_title": "Specialisation Elective 1", **row},
+            {"semester": 3, "nep_category": "Specialisation Elective", "slot_id": "s2", "course_code": "",
+             "course_title": "Specialisation Elective 2", **row},
+            {"semester": 4, "nep_category": "Specialisation Elective", "slot_id": "s3", "course_code": "26MCM4E01",
+             "course_title": "Strategic Management", **row}],
+        "minors": [
+            {"minor_title": "Finance", "semester": 3, "course_code": "26MCM3F01", "course_title": "Investment Analysis",
+             "credits": 4, "slot_id": "s1", "slot": "Specialisation Elective 1"},
+            {"minor_title": "Marketing", "semester": 3, "course_code": "26MCM3M01", "course_title": "Brand Management",
+             "credits": 4, "slot_id": "s1", "slot": "Specialisation Elective 1"},
+            # filled before a PG programme had this annexure: not one of its slots' courses
+            {"minor_title": "Discipline electives (Honours basket)", "semester": 2, "course_code": "OLD1",
+             "course_title": "Old Elective", "credits": 4}]}
+    client.post("/department/api/prog_curriculum/MCMNEW/save", json=data)
+    body = client.get("/department/stage/prog_curriculum/MCMNEW").get_data(as_text=True)
+    stage = json.loads(body.split('id="stage-def" type="application/json">')[1].split("</script>")[0])
+    assert stage["slots"]["category"] == "Specialisation Elective" and stage["slots"]["label"] == "Specialisation Elective"
+    annex = next(s for s in stage["sections"] if s["key"] == "minors")
+    assert annex["title"] == "Specialisation Electives — Annexure I" and "slot_courses" in annex["rules"]
+    details = next(s for s in stage["sections"] if s["key"] == "details")
+    names = {f["name"]: f["label"] for f in details["fields"]}
+    assert names["specialisation"] == "Specialisation" and names["minor_streams"] == "Specialisation Elective streams"
+    assert [m["course_code"] for m in _stage_data(body)["minors"]] == ["26MCM3F01", "26MCM3M01"]
+    # the checks: the empty slot is pointed out; the one with a course of its own is not
+    issues = client.post("/department/api/prog_curriculum/MCMNEW/validate", json=data).get_json()["issues"]
+    msgs = [i["message"] for i in issues]
+    assert any(m.startswith("Specialisation Elective 2 (semester 3) has no courses yet") for m in msgs), msgs
+    assert not any("Specialisation Elective 1 " in m or "Specialisation Elective 3" in m for m in msgs), msgs
+    # the Word file: the annexure after the SUMMARY, a column for each stream
+    with app.app_context():
+        out = curriculum_docx(get_db(), "COM", app.config["ACADEMIC_YEAR"], "MCMNEW")
+    doc = Document(io.BytesIO(out.getvalue()))
+    annex = next(t for t in doc.tables if "Annexure" in t.rows[0].cells[0].text)
+    assert annex.rows[0].cells[0].text == "Annexure – I – Specialisation Electives"
+    cells = [c.text for r in annex.rows for c in r.cells]
+    assert "FINANCE" in cells and "MARKETING" in cells and "Investment Analysis" in cells
+    assert "Brand Management" in cells and "Old Elective" not in cells
+    # the PG profile has no Fee item
+    assert not any(c.text.strip() == "Fee" for t in doc.tables for r in t.rows for c in r.cells)
 
 
 def test_a_pg_earlier_batch_document_has_the_pg_course_matrix_summary(app, client):

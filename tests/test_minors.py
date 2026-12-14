@@ -15,7 +15,7 @@ def test_details_ask_for_the_major_and_the_minors():
     stage = STAGE_BY_KEY["prog_curriculum"]
     details = next(s for s in stage["sections"] if s["key"] == "details")
     f = {x["name"]: x for x in details["fields"]}
-    assert f["specialisation"]["label"] == "Specialisation (Major)"
+    assert f["specialisation"]["label"] == "Specialisation"
     assert f["minor_streams"]["type"] == "name_list"
     minors = next(s for s in stage["sections"] if s["key"] == "minors")
     assert minors["buckets_from"] == "details.minor_streams" and minors["bucket_field"] == "minor_title"
