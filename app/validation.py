@@ -954,10 +954,6 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
     if flow:
         from .schema import flow_stage
         stage = flow_stage(stage)
-    elif ctx.get("flow") and stage.get("existing_batch"):
-        # an earlier batch of a No UGC department: no minors either
-        from .schema import without_minors
-        stage = without_minors(stage)
     if ctx.get("tracks") and stage_key == "prog_curriculum":
         # Tracks and Sub-tracks (Admin › Track based rules)
         from .schema import with_dse_basket

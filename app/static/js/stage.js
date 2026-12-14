@@ -12,6 +12,8 @@
   "use strict";
 
   const STAGE = JSON.parse(document.getElementById("stage-def").textContent);
+  // the box above that names the tracks: an earlier batch has only its "Tracks and Sub-tracks"
+  const DETAILS_BOX = STAGE.existing_batch ? "Tracks and Sub-tracks" : "Programme details";
   const CREDIT = JSON.parse(document.getElementById("credit-def").textContent || "{}");
   const CTX = window.STAGE_CTX;
   // the AEC category for language courses: one row, a code and title per language
@@ -1092,7 +1094,7 @@
       const ns = names();
       if (!ns.length) {
         box.appendChild(el("p", "bk-empty", BS
-          ? "Switch on a track under Programme details (above) and name its sub-tracks — each sub-track gets its list of courses here."
+          ? `Switch on a track under ${DETAILS_BOX} (above) and name its sub-tracks — each sub-track gets its list of courses here.`
           : WORD === "Minor"
           ? "Name the minors under Programme details › Minors (above) — each one gets its list of courses here."
           : `Name the ${word}s under Programme details (above) — each one gets its list of courses here.`));
@@ -1129,7 +1131,7 @@
           card.appendChild(head);
           const subs = subsOf(t);
           if (!subs.length) {
-            card.appendChild(el("p", "bk-empty", `Name the ${t} track's sub-tracks under Programme details (above) — each one gets its list of courses here.`));
+            card.appendChild(el("p", "bk-empty", `Name the ${t} track's sub-tracks under ${DETAILS_BOX} (above) — each one gets its list of courses here.`));
           }
           subs.forEach(sub => {
             const keep = r => r && trimmed(r, BF) === t && trimmed(r, BS) === sub;

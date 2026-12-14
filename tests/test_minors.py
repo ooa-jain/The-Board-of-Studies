@@ -77,22 +77,16 @@ def test_annexure_one_a_column_pair_per_minor():
     assert [r[0] for r in body] == ["2", "6", "6"]
 
 
-def test_an_earlier_batch_has_minors_as_the_current_batch():
+def test_an_earlier_batch_has_no_programme_details_or_minors():
     from app.schema import BATCH_PARTS, for_level
     part = BATCH_PARTS[14]                      # Batch of 2024–2025
     keys = [s["key"] for s in part["sections"]]
-    assert keys.index("batch_courses") < keys.index("details") < keys.index("minors") < keys.index("courses")
-    details = next(s for s in part["sections"] if s["key"] == "details")
-    assert [f["name"] for f in details["fields"]] == ["specialisation", "minor_streams"]
-    minors = next(s for s in part["sections"] if s["key"] == "minors")
-    assert minors["buckets_from"] == "details.minor_streams"
-    # a PG programme has none
+    assert keys == ["batch_courses", "courses", "revision_courses"]
     pg = for_level(part, "PG - 2 Year")
-    assert "minors" not in [s["key"] for s in pg["sections"]]
-    assert [f["name"] for f in next(s for s in pg["sections"] if s["key"] == "details")["fields"]] == ["specialisation"]
+    assert [s["key"] for s in pg["sections"]] == keys
 
 
-def test_an_earlier_batch_word_file_lists_its_minors():
+def test_an_earlier_batch_word_file_lists_no_minors_or_specialisation():
     from unittest import mock
 
     import mongomock
@@ -100,6 +94,7 @@ def test_an_earlier_batch_word_file_lists_its_minors():
     from app import docgen
     from app.schema import BATCH_PARTS
     part = BATCH_PARTS[14]["key"]
+    # an older draft may still hold a specialisation and minors: the Word file leaves them out
     data = {"details": {"specialisation": "Corporate Finance", "minor_streams": ["Analytics"]},
             "batch_courses": [{"semester": 1, "nep_category": "Major (Core)", "course_code": "24BCC1C01",
                                "course_title": "Accounting", "credits": 4, "cia": 50, "ese": 50,
@@ -114,6 +109,7 @@ def test_an_earlier_batch_word_file_lists_its_minors():
         out = docgen.batch_curriculum_docx(mongomock.MongoClient().db, "COM", "2027-28", "BC", part)
     doc = Document(io.BytesIO(out.getvalue() if hasattr(out, "getvalue") else out))
     text = "\n".join(p.text for p in doc.paragraphs)
-    assert "Analytics" in text and "Corporate Finance" in text
-    annex = next(t for t in doc.tables if "Annexure" in t.rows[0].cells[0].text)
-    assert "Business Analytics" in [c.text for r in annex.rows for c in r.cells]
+    cells = [c.text for t in doc.tables for r in t.rows for c in r.cells]
+    assert "Accounting" in cells
+    assert "Corporate Finance" not in text and "Business Analytics" not in cells
+    assert not any("Annexure" in c for c in cells)

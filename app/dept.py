@@ -765,11 +765,6 @@ def stage(stage_key, programme_code=None):
         page_stage = flow_stage(page_stage)
         calc = {**calc, "flow": True, "track": None, "required_total": None}
         credit_matrix = None
-    elif stage_def.get("existing_batch") and is_flow(dept) and page_stage.get("level") != "PG":
-        # an earlier batch of a No UGC department: no minors, as its current batch
-        from .schema import is_pg, without_minors
-        if not is_pg(deg):
-            page_stage = without_minors(page_stage)
     # Tracks and Sub-tracks, and the structure's slot rows, as Admin › Track based rules sets the
     # department — Tracks and Sub-tracks for a BCA programme only, in every batch
     from .schema import track_mode, with_slots

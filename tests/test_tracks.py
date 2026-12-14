@@ -284,12 +284,15 @@ def test_a_bca_programme_has_its_tracks_in_every_earlier_batch_and_no_other_prog
             assert stage.get("tracks") is True and "dse_basket" in keys and "minors" not in keys, (mode, key)
             basket = next(s for s in stage["sections"] if s["key"] == "dse_basket")
             assert basket["title"].startswith(word) and "Annexure I · Batch of" in basket["title"]
-            names = [f["name"] for s in stage["sections"] if s["key"] == "details" for f in s["fields"]]
-            assert "dse_tracks" in names and "minor_streams" not in names
+            # its tracks only: no specialisation or minors box in an earlier batch
+            details = next(s for s in stage["sections"] if s["key"] == "details")
+            assert details["title"].startswith("Tracks and Sub-tracks — Batch of")
+            assert [f["name"] for f in details["fields"]] == ["dse_tracks"]
             assert data["details"]["dse_tracks"] == {"Professional": [], "Entrepreneurship": [], "Research": []}
             # a B.Com of the same department: no Tracks and Sub-tracks in its earlier batch
             other, _ = _batch_stage(client, "BCMREG", key)
-            assert not other.get("tracks") and "dse_basket" not in [s["key"] for s in other["sections"]]
+            assert not other.get("tracks") and [s["key"] for s in other["sections"]] == [
+                "batch_courses", "courses", "revision_courses"]
         # the batch's tracks are checked and kept, and its Word document lists them
         body = {"batch_courses": [_row(5, "Major (Core)", "C501")], "details": {"dse_tracks": TREE},
                 "dse_basket": BASKET}

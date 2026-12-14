@@ -303,24 +303,6 @@ def minor_names(minors):
     return out
 
 
-def batch_minors(current, batch_label):
-    """An earlier batch's specialisation and minors: the current batch's, the
-    batch's year in the course codes."""
-    yy = str(batch_label or "")[2:4]
-    det = (current or {}).get("details") or {}
-    rows = []
-    for m in (current or {}).get("minors") or []:
-        if not isinstance(m, dict):
-            continue
-        m = dict(m)
-        code_ = str(m.get("course_code") or "")
-        if yy.isdigit() and re.match(r"^\d{2}", code_):
-            m["course_code"] = yy + code_[2:]
-        rows.append(m)
-    return ({"specialisation": det.get("specialisation") or "",
-             "minor_streams": list(det.get("minor_streams") or minor_names(rows))}, rows)
-
-
 MINOR_STREAMS = [("Data Analytics", ["Introduction to Data Analytics", "Statistics for Data Science",
                                      "Data Visualisation", "Predictive Analytics"]),
                  ("Cyber Security", ["Foundations of Cyber Security", "Network Security",
@@ -682,15 +664,6 @@ def fill_from_drive(dept, year, actor):
                     data[k] = in_semesters(data.get(k), sems)
                 if not real_rows(data.get("revision_courses")):
                     data["revision_courses"] = batch_revision_rows(data, label, revision_year(fresh()), sems)
-                # a UG batch: its specialisation and minors, as the current batch's
-                structure = programme_stage_state(fresh(), pcode, "prog_curriculum").get("data") or {}
-                cur_deg = (structure.get("details") or {}).get("degree_level") or ""
-                if programme_level(cur_deg) == "UG":
-                    det, rows = batch_minors(structure, label)
-                    have = data.get("details") or {}
-                    data["details"] = {**det, **{k: v for k, v in have.items() if v not in (None, "", [])}}
-                    if not real_rows(data.get("minors")):
-                        data["minors"] = rows
                 base = prefill_for(part, dept, year, programme, fresh())
                 for k, v in base.items():
                     data.setdefault(k, v)

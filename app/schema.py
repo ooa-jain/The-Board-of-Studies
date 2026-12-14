@@ -1086,30 +1086,11 @@ def _batch_part(start: int) -> dict:
             "columns": _batch_courses_columns(),
             "rules": ["ltpe_credit_arithmetic", "marks_add_up", "unique_course_codes", "batch_has_courses",
                       "semester_within_batch"],
-        }, *_batch_minors(label), sheet, revision],
+        }, sheet, revision],
+        # no Programme details (specialisation, minors) and no Minors annexure: an earlier
+        # batch is its courses, their syllabi and their revision — a BCA programme adds its
+        # Tracks and Sub-tracks (with_batch_tracks)
     }
-
-
-def _batch_minors(label: str) -> list:
-    """An earlier batch's major and minors, as the current batch has them:
-    the minors on offer, then a list of courses for each (Annexure I)."""
-    import copy
-    cur = {x["key"]: x for x in PROGRAMME_CURRICULUM["sections"]}
-    fields = [copy.deepcopy(f) for f in cur["details"]["fields"]
-              if f["name"] in ("specialisation", "minor_streams")]
-    for f in fields:
-        if f["name"] == "minor_streams":
-            f["help"] = (f"Each minor the Batch of {label} was offered. Each one gets its own list of "
-                         "courses in Annexure I below.")
-    minors = copy.deepcopy(cur["minors"])
-    minors["title"] = f"Minor / Honours — Annexure I · Batch of {label}"
-    return [{
-        "key": "details",
-        "title": f"Programme details — Batch of {label}",
-        "help": "The specialisation (major) and the minors this batch was offered.",
-        "type": "fields",
-        "fields": fields,
-    }, minors]
 
 
 def without_minors(stage: dict) -> dict:
@@ -1682,8 +1663,8 @@ def with_dse_basket(stage: dict, mode: str = "flow") -> dict:
 
 def with_batch_tracks(stage: dict, mode: str = "flow") -> dict:
     """An earlier batch of a programme with Tracks and Sub-tracks (BCA): as
-    its current batch, the tracks in Programme details and their courses as
-    the annexure in place of the Minors — for the batch's own courses."""
+    its current batch, the tracks it was offered (its sub-tracks named under
+    each) and their courses as Annexure I — for the batch's own courses."""
     import copy
     if not stage or not stage.get("existing_batch") or stage.get("level") == "PG":
         return stage
@@ -1691,23 +1672,21 @@ def with_batch_tracks(stage: dict, mode: str = "flow") -> dict:
     label = stage.get("batch") or ""
     s = copy.deepcopy(stage)
     s["tracks"] = True
-    s["sections"] = [sec for sec in s["sections"] if sec["key"] != "minors"]
-    for sec in s["sections"]:
-        if sec["key"] != "details":
-            continue
-        fs = [f for f in sec["fields"] if f["name"] != "dse_tracks"]
-        tf = copy.deepcopy(DSE_TRACKS_FIELD)
-        if keep_minors:
-            tf["label"] = "Minor tracks — Tracks and Sub-tracks"
-        tf["help"] = (f"Under each track the Batch of {label} was offered, name its sub-tracks. "
-                      "Each sub-track gets its own list of courses in the annexure below.")
-        at = next((i for i, f in enumerate(fs) if f["name"] == "minor_streams"), None)
-        if at is None:
-            fs.append(tf)
-        else:
-            fs[at:at + 1] = [tf]
-        sec["fields"] = fs
-        sec["help"] = "The specialisation (major) and the tracks this batch was offered."
+    s["sections"] = [sec for sec in s["sections"] if sec["key"] not in ("minors", "details")]
+    tf = copy.deepcopy(DSE_TRACKS_FIELD)
+    if keep_minors:
+        tf["label"] = "Minor tracks — Tracks and Sub-tracks"
+    tf["help"] = (f"Under each track the Batch of {label} was offered, name its sub-tracks. "
+                  "Each sub-track gets its own list of courses in the annexure below.")
+    keys = [sec["key"] for sec in s["sections"]]
+    at = keys.index("batch_courses") + 1 if "batch_courses" in keys else 0
+    s["sections"].insert(at, {
+        "key": "details",                      # kept as details.dse_tracks, as the current batch keeps it
+        "title": f"Tracks and Sub-tracks — Batch of {label}",
+        "help": "The tracks this batch was offered, and the sub-tracks under each.",
+        "type": "fields",
+        "fields": [tf],
+    })
     keys = [sec["key"] for sec in s["sections"]]
     basket = copy.deepcopy(DSE_BASKET)
     basket["title"] = (("Minor Tracks" if keep_minors else "DSE Tracks")

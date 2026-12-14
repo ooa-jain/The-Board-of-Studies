@@ -153,10 +153,15 @@ Status values: open, draft, submitted, returned, locked, approved.
     Called without a programme, it is still the department's own mode, as Admin › Track
     based rules shows it; that page now says the tracks are for BCA only.
   - **Earlier batches:** a BCA programme has its tracks in every earlier batch too
-    (`with_batch_tracks`): the tree in "Programme details — Batch of …", and the annexure
-    "DSE Tracks / Minor Tracks — Tracks and Sub-tracks · Annexure I · Batch of …" in place
-    of the Minors. The annexure is checked by the page, by validation and in the batch's
+    (`with_batch_tracks`). It adds a box "Tracks and Sub-tracks — Batch of …" holding the
+    tree, and the annexure "DSE Tracks / Minor Tracks — Tracks and Sub-tracks · Annexure I ·
+    Batch of …". The annexure is checked by the page, by validation and in the batch's
     Word document (`batch_curriculum_docx`).
+  - **No Programme details or Minors in an earlier batch:** an earlier batch is just its
+    Curriculum, Syllabus and Course Revision (`_batch_part`). The "Programme details — Batch
+    of …" box (Specialisation (Major), Minors) and the Minors annexure are gone from every
+    programme, as are their autofill and their lines in the batch's Word document. A
+    specialisation or minors an older draft saved stay in the database, unused.
   - **Saved baskets of other programmes:** a basket another programme saved before is no
     longer shown, and its courses no longer count (`workflow.basket_courses(curriculum,
     programme)`).
