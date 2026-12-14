@@ -660,7 +660,7 @@ def fill_from_drive(dept, year, actor):
         stage_def = next(s for s in STAGE_BY_KEY.values() if s.get("parts"))
         builds = {"prog_curriculum": _curriculum, "prog_syllabus": _syllabus, "prog_revision": _revision}
         # Course Revision last: it reads the earlier batches' syllabi
-        for part in sorted(parts_for(stage_def), key=lambda k: k == "prog_revision"):
+        for part in sorted(parts_for(stage_def, programme=programme), key=lambda k: k == "prog_revision"):
             build = builds.get(part)
             sub = fresh()
             if _is_submitted(sub, pcode, part):
@@ -678,7 +678,7 @@ def fill_from_drive(dept, year, actor):
                     data["batch_courses"] = _batch_course_list(structure, data.get("courses"), label)
                 # only the semesters Settings asks this batch for, and its Course Revision
                 from .workflow import batch_revision_rows, batch_semesters, in_semesters, revision_year
-                sems = batch_semesters(part)
+                sems = batch_semesters(part, programme=programme)
                 for k in ("batch_courses", "courses"):
                     data[k] = in_semesters(data.get(k), sems)
                 if not real_rows(data.get("revision_courses")):

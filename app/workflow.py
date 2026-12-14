@@ -117,11 +117,41 @@ def semester_short(sems) -> str:
     return "Sem " + ", ".join(str(n) for n in sems)
 
 
-def parts_for(stage: dict, s=None) -> list:
+def programme_semesters(programme):
+    """The last semester a programme has: 4 for a 2-year PG, 2 for a 1-year
+    PG or PG Diploma; None (no limit) for a UG programme."""
+    from .schema import degree_years, is_pg
+    p = programme or {}
+    deg = p.get("degree_level")
+    if not (p.get("level") in ("PG", "PGD") or is_pg(deg) or str(deg or "").startswith("PG")):
+        return None
+    years = degree_years(deg)
+    return 2 * years if years else 4
+
+
+def programme_batches(programme=None, s=None, dept=None) -> list:
+    """The earlier batches a programme has: a PG programme leaves out a batch
+    asked only for semesters it does not have (Sem 5–6, Sem 7), and keeps a
+    batch's semesters up to its last; a UG programme has them all."""
+    existing = batches(s, dept)["existing"]
+    last = programme_semesters(programme) if programme else None
+    if not last:
+        return existing
+    out = []
+    for b in existing:
+        sems = b.get("semesters") or []
+        if sems and not any(n <= last for n in sems):
+            continue
+        out.append({**b, "semesters": [n for n in sems if n <= last]})
+    return out
+
+
+def parts_for(stage: dict, s=None, programme=None) -> list:
     """The parts a programme shows, in order: the current batch — Curriculum,
     Syllabus, Course Revision — then each earlier batch, a part of its own
-    (its course list and its syllabus)."""
-    return list(stage.get("parts", [])) + [b["key"] for b in batches(s)["existing"]]
+    (its course list and its syllabus). Given a programme, only its own
+    earlier batches (a PG programme's fit its semesters)."""
+    return list(stage.get("parts", [])) + [b["key"] for b in programme_batches(programme, s)]
 
 
 def dev_mode() -> bool:
@@ -369,10 +399,10 @@ def programme_progress(submission: dict, department: dict | None = None) -> list
     stage_def = next(s for s in STAGES if s.get("parts"))
     if department:
         use_department(department)
-    keys = parts_for(stage_def)
     out = []
     for p in programmes_of(submission, department):
         code = p["programme_code"]
+        keys = parts_for(stage_def, programme=p)
         statuses = [part_status(submission, code, k) for k in keys]
         rev = (programme_stage_state(submission, code, "prog_revision").get("data") or {}).get("courses") or []
         changes = []
@@ -1193,9 +1223,10 @@ def course_objectives(c, objectives):
     return c.get("objectives") or ""
 
 
-def batch_semesters(key, s=None) -> list:
-    """The semesters Settings asks an earlier batch for ([] for all of them)."""
-    b = next((x for x in batches(s)["existing"] if x["key"] == key), None)
+def batch_semesters(key, s=None, programme=None) -> list:
+    """The semesters Settings asks an earlier batch for ([] for all of them),
+    for this programme (a PG programme's up to its last semester)."""
+    b = next((x for x in programme_batches(programme, s) if x["key"] == key), None)
     return list((b or {}).get("semesters") or [])
 
 

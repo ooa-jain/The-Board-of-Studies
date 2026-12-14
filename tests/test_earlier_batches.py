@@ -108,3 +108,30 @@ def test_a_programme_downloads_every_batch_in_one_zip(app, client):
     r = client.get("/admin/export/DEMO.zip")
     names = zipfile.ZipFile(io.BytesIO(r.data)).namelist()
     assert any(n.startswith(f"Programmes/{code} - ") and n.endswith("Course Revision.docx") for n in names)
+
+
+def test_a_pg_programme_has_only_the_earlier_batches_within_its_four_semesters(app):
+    from app.workflow import programme_batches
+    _semesters(app, {"2024": [5, 6], "2025": [3, 4]})
+    with app.app_context():
+        ug = programme_batches({"level": "UG", "degree_level": "UG - 3 Year"})
+        pg = programme_batches({"level": "PG", "degree_level": "PG - 2 Year"})
+        one = programme_batches({"level": "PG", "degree_level": "PG - 1 Year"})
+    assert [(b["label"], b["semesters"]) for b in ug] == [("2024–2025", [5, 6]), ("2025–2026", [3, 4])]
+    assert [(b["label"], b["semesters"]) for b in pg] == [("2025–2026", [3, 4])]
+    assert one == []                                   # a 1-year PG: semesters 1 and 2 only
+
+
+def test_a_pg_programme_s_pages_leave_out_a_batch_of_semesters_5_and_6(app, client):
+    from test_workflow import _through_bos_documents
+    _through_bos_documents(app, client)
+    _semesters(app, {"2024": [5, 6], "2025": [3, 4]})
+    client.post("/department/api/prog_curriculum/MCMNEW/save", json={"details": {"degree_level": "PG - 2 Year"}})
+    page = client.get("/department/stage/prog_curriculum/MCMNEW").get_data(as_text=True)
+    assert "prog_syllabus_b2025/MCMNEW" in page and "prog_syllabus_b2024/MCMNEW" not in page
+    assert client.get("/department/stage/prog_syllabus_b2024/MCMNEW").status_code == 404
+    b25 = client.get("/department/stage/prog_syllabus_b2025/MCMNEW").get_data(as_text=True)
+    assert "Semesters 3 and 4" in b25
+    # a UG programme keeps both
+    ug = client.get("/department/stage/prog_curriculum/BCMREG").get_data(as_text=True)
+    assert "prog_syllabus_b2024/BCMREG" in ug and "prog_syllabus_b2025/BCMREG" in ug

@@ -558,8 +558,10 @@ def r_first_year_has_syllabus_and_revision(data, ctx, sk):
 
 def r_semester_within_batch(data, ctx, sk):
     """An earlier batch lists only the semesters Settings asks it for."""
-    from .workflow import batches, semester_words
-    b = next((x for x in batches()["existing"] if x["key"] == ctx.get("stage_key")), None)
+    from .workflow import programme_batches, semester_words
+    # a PG programme's semesters stop at its last (4)
+    prog = {"degree_level": ctx.get("degree_level")} if ctx.get("degree_level") else None
+    b = next((x for x in programme_batches(prog) if x["key"] == ctx.get("stage_key")), None)
     sems = (b or {}).get("semesters") or []
     if not sems:
         return []

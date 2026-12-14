@@ -142,6 +142,20 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **A PG programme's earlier batches fit its semesters** (Dec 2026).
+  - **The rule:** `workflow.programme_batches(programme)` is the batches of Admin › Settings,
+    per programme:
+    - A PG programme (last semester 4; 2 for PG 1 Year or PG Diploma, `programme_semesters`)
+      leaves out a batch asked only for later semesters. On the live site that is
+      2024–2025 · Sem 5–6.
+    - It keeps a batch's semesters up to its last one.
+    - A batch asked for the whole syllabus (no semesters) stays.
+  - **Where it applies:** `parts_for(stage, s, programme)`, `batch_semesters(key, s,
+    programme)` and every per-programme list:
+    - the side menu, tabs, hub, steps, review and report groups;
+    - Office progress, autofill, the ZIP and validation.
+  - **The batch's page:** it is a 404 for a programme that does not have that batch.
+  - **Saved data:** a hidden batch's data stays in the database, unused.
 - **PG: six categories, Specialisation Elective buckets, no Fee** (Dec 2026).
   - **Categories:** Generic Elective is gone; a PG course is one of six (`PG_CATEGORIES`):
     Generic Core, Specialisation Core, Specialisation Elective, Open Elective,

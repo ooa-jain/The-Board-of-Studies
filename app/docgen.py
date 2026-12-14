@@ -1035,7 +1035,7 @@ def _earlier(db, dept_code, year, prog, part):
     sub = db.submissions.find_one({"dept_code": dept_code, "academic_year": year}) or {}
     data = ((((sub.get("programmes") or {}).get(prog["programme_code"]) or {}).get(part) or {})
             .get("data") or {})
-    sems = batch_semesters(part)
+    sems = batch_semesters(part, programme=prog)
     words = semester_words(sems)
     label = STAGE_BY_KEY[part].get("batch", "")
     return data, sems, f"Batch of {label}" + (f" · {words[0].upper()}{words[1:]}" if words else "")
@@ -1468,7 +1468,7 @@ def programme_files(db, dept_code, year, programme_code):
     current batch and one for each earlier batch, each with its Curriculum,
     Syllabus and Course Revision in the Office's templates. None if there is
     no such programme."""
-    from .workflow import batches, semester_short
+    from .workflow import batches, programme_batches, semester_short
     rec = programme_record(db, dept_code, year, programme_code)
     if not rec:
         return None
@@ -1477,7 +1477,7 @@ def programme_files(db, dept_code, year, programme_code):
     root = _file_name(f"{code} - {_title_line(prog, cur)[0]}")
     b = batches()
     folders = [(f"1 Current batch {b['current']}", curriculum_docx, syllabus_docx, revision_docx, None)]
-    for n, e in enumerate(b["existing"], start=2):
+    for n, e in enumerate(programme_batches(prog), start=2):      # a PG programme's own
         sems = semester_short(e["semesters"])
         folders.append((f"{n} Earlier batch {e['label']}" + (f" ({sems})" if sems else ""),
                         batch_curriculum_docx, syllabus_docx, revision_docx, e["key"]))

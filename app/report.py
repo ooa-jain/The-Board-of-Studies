@@ -252,11 +252,11 @@ def programme_context(db, dept, year, programme_code, links):
     code = programme["programme_code"]
     stored = (sub.get("programmes") or {}).get(code) or {}
     parts = []
-    from .workflow import batches, semester_short
+    from .workflow import programme_batches, semester_short
     # the current batch's three parts, then each earlier batch (its Curriculum,
-    # Syllabus and Course Revision in one part)
+    # Syllabus and Course Revision in one part) — a PG programme's own
     titles = {k: STAGE_BY_KEY[k]["title"] for k in PARTS}
-    for b in batches()["existing"]:
+    for b in programme_batches(programme):
         sems = semester_short(b["semesters"])
         titles[b["key"]] = f"Earlier batch {b['label']}" + (f" · {sems}" if sems else "") + \
             " — Curriculum, Syllabus, Course Revision"

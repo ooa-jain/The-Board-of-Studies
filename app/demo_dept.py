@@ -461,7 +461,7 @@ def sample(stage_key, programme=None, files=None, year="2027-28"):
         # codes carrying that batch's year
         from .workflow import batch_revision_rows, batch_semesters, in_semesters
         y = batch[:4] if batch and batch[:4].isdigit() else year[:4]
-        sems = batch_semesters(stage_key)
+        sems = batch_semesters(stage_key, programme=programme)
         own = in_semesters([{**c, "course_code": y[2:] + c["course_code"][2:]} for c in courses], sems)
         out = {"batch_courses": own, "courses": [_syllabus_row(c, y, objectives=goals, bca=bca) for c in own]}
         out["revision_courses"] = batch_revision_rows(out, batch, year[:4], sems)

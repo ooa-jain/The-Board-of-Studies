@@ -23,7 +23,7 @@ from .workflow import (OPENABLE, compute_status, get_or_create_submission,
                        course_fill_source, course_options, form_data, part_status, prefill_for,
                        programme_fill_source, programme_stage_state, programmes_of,
                        progress, save_draft, stage_board, stage_state,
-                       submit_stage, validate_only, batches, parts_for, revision_fill_source,
+                       submit_stage, validate_only, batches, parts_for, programme_batches, revision_fill_source,
                        apply_defaults, revision_year, semester_short, previous_courses,
                        not_revised_codes)
 
@@ -87,12 +87,12 @@ def _remember_person(resp, dept_code, person):
     return resp
 
 
-def _batch_semesters(stage):
+def _batch_semesters(stage, programme=None):
     """An earlier batch's page, naming the semesters Settings asks for — and
-    offering only those."""
+    offering only those (a PG programme's up to its last semester)."""
     import copy
     from .workflow import semester_words
-    b = next((x for x in batches()["existing"] if x["key"] == stage["key"]), None)
+    b = next((x for x in programme_batches(programme) if x["key"] == stage["key"]), None)
     words = semester_words((b or {}).get("semesters"))
     if not words:
         return stage
@@ -578,6 +578,8 @@ def stage(stage_key, programme_code=None):
             return _programme_hub(STAGE_BY_KEY[top_key], programmes, sub, dept)
         programme = next((p for p in programmes
                           if p.get("programme_code") == programme_code), None) or abort(404)
+        if stage_def.get("existing_batch") and stage_key not in [b["key"] for b in programme_batches(programme)]:
+            abort(404)                 # a PG programme has no batch asked only for semesters 5 and 6
         state = programme_stage_state(sub, programme_code, stage_key)
         status = part_status(sub, programme_code, stage_key)
     else:
@@ -757,7 +759,7 @@ def stage(stage_key, programme_code=None):
     from .keyword_match import relax
     page_stage = relax(page_stage)
     if stage_def.get("existing_batch"):
-        page_stage = _batch_semesters(page_stage)
+        page_stage = _batch_semesters(page_stage, programme)
     # a "No UGC" department: a UG structure is one flow, semesters 1 to 8
     from .schema import flow_rows, flow_stage, has_tracks, is_flow
     flow = stage_key == "prog_curriculum" and is_flow(dept) and page_stage.get("level") != "PG"
@@ -866,8 +868,14 @@ def add_programme():
     return redirect(url_for("dept.stage", stage_key="dept_info", add=level, back="curriculum"))
 
 
-def _part_item(sub, code, k, s=None):
-    """One part of a programme as the menus show it, with its batch tag."""
+def _programme_of(sub, code):
+    """A programme's record (its level and degree), from its code."""
+    return next((p for p in programmes_of(sub, _dept()) if p.get("programme_code") == code), None) or {}
+
+
+def _part_item(sub, code, k, s=None, programme=None):
+    """One part of a programme as the menus show it, with its batch tag (a
+    PG programme's semesters up to its last)."""
     d = STAGE_BY_KEY[k]
     tag = ""
     if d.get("batch") == "current":
@@ -876,7 +884,7 @@ def _part_item(sub, code, k, s=None):
         tag = d["batch"]
     sems = ""
     if d.get("existing_batch"):
-        b = next((x for x in batches(s)["existing"] if x["key"] == k), None)
+        b = next((x for x in programme_batches(programme, s) if x["key"] == k), None)
         sems = semester_short((b or {}).get("semesters"))
     return {"key": k, "title": d["title"], "tag": tag, "sems": sems,
             "existing": bool(d.get("existing_batch")), "optional": bool(d.get("optional")),
@@ -890,13 +898,12 @@ def _programme_tree(sub, dept, current=None):
         return []
     here = (current or {}).get("programme_code")
     cfg = app_settings_doc()
-    keys = parts_for(stage_def, cfg)
     levels = {"UG": [], "PG": []}
     for p in programmes_of(sub, dept):
         levels["PG" if p["level"] in ("PG", "PGD") else "UG"].append({
             "code": p["programme_code"], "name": p["programme_name"],
             "here": p["programme_code"] == here,
-            "parts": [_part_item(sub, p["programme_code"], k, cfg) for k in keys],
+            "parts": [_part_item(sub, p["programme_code"], k, cfg, p) for k in parts_for(stage_def, cfg, p)],
         })
     tree = []
     for name, progs in levels.items():
@@ -915,8 +922,8 @@ def _parts_nav(sub, stage_def, programme):
         return []
     parent = STAGE_BY_KEY[stage_def["parent"]]
     cfg = app_settings_doc()
-    return [dict(_part_item(sub, programme["programme_code"], k, cfg), here=k == stage_def["key"])
-            for k in parts_for(parent, cfg)]
+    return [dict(_part_item(sub, programme["programme_code"], k, cfg, programme), here=k == stage_def["key"])
+            for k in parts_for(parent, cfg, programme)]
 
 
 def _programme_hub(stage_def, programmes, sub, dept):
@@ -926,9 +933,9 @@ def _programme_hub(stage_def, programmes, sub, dept):
         p = dict(p)
         p["parts"] = []
         cfg = app_settings_doc()
-        for k in parts_for(stage_def, cfg):
+        for k in parts_for(stage_def, cfg, p):
             st = programme_stage_state(sub, p["programme_code"], k)
-            p["parts"].append(dict(_part_item(sub, p["programme_code"], k, cfg),
+            p["parts"].append(dict(_part_item(sub, p["programme_code"], k, cfg, p),
                                    errors=(st.get("summary") or {}).get("errors", 0),
                                    note=st.get("returned_note")))
         # the parts that count: the current batch (earlier batches are optional records)
@@ -1005,7 +1012,7 @@ def _syllabus_index(sub, stage_key, programme):
         return []
     code = programme["programme_code"]
     out = []
-    keys = [k for k in parts_for(STAGE_BY_KEY["curriculum"]) if k.startswith("prog_syllabus")]
+    keys = [k for k in parts_for(STAGE_BY_KEY["curriculum"], programme=programme) if k.startswith("prog_syllabus")]
     for k in keys:
         sd = STAGE_BY_KEY[k]
         data = programme_stage_state(sub, code, k).get("data") or {}
@@ -1643,16 +1650,17 @@ def _programme_steps(sub, code):
     earlier batch, Course Revision — with where each stands."""
     stage_def = next(s for s in STAGE_BY_KEY.values() if s.get("parts"))
     cfg = app_settings_doc()
+    prog = _programme_of(sub, code)
     return [{"key": k, "label": _step_label(k, cfg), "status": part_status(sub, code, k),
              "optional": bool(STAGE_BY_KEY[k].get("optional")),
              # the earlier batches are listed apart, by their years
              "earlier": bool(STAGE_BY_KEY[k].get("existing_batch")),
              "short": STAGE_BY_KEY[k].get("batch", "") if STAGE_BY_KEY[k].get("existing_batch") else "",
-             "sems": _part_item(sub, code, k, cfg)["sems"],
+             "sems": _part_item(sub, code, k, cfg, prog)["sems"],
              # the current batch's year, for the heading over its steps
              "batch": "" if STAGE_BY_KEY[k].get("existing_batch") else batches(cfg)["current"],
              "url": url_for("dept.stage", stage_key=k, programme_code=code)}
-            for k in parts_for(stage_def, cfg)]
+            for k in parts_for(stage_def, cfg, prog)]
 
 
 def _next_programme(sub, dept, code):
@@ -1693,7 +1701,7 @@ def _record_items(sub, dept):
         if sd.get("parts"):
             for p in programmes_of(sub, dept):
                 code = p["programme_code"]
-                for part in parts_for(sd):
+                for part in parts_for(sd, programme=p):
                     pd = STAGE_BY_KEY[part]
                     st = programme_stage_state(sub, code, part)
                     optional = bool(pd.get("optional"))
@@ -2053,7 +2061,7 @@ def _submission_docs(sub, code):
     groups = [{"label": f"Current batch · {b['current']}", "batch": "current",
                "docs": [{"doc": d, "title": t, "batch": "current", "url": url("current", d),
                          "submitted": part_status(sub, code, CURRENT_PART[d]) == "submitted"} for d, t in DOCS]}]
-    for e in b["existing"]:
+    for e in programme_batches(_programme_of(sub, code)):
         done = part_status(sub, code, e["key"]) == "submitted"
         sems = semester_short(e["semesters"])
         groups.append({"label": f"Earlier batch · {e['label']}" + (f" · {sems}" if sems else ""), "batch": e["key"],
