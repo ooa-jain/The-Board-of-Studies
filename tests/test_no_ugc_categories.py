@@ -38,7 +38,8 @@ def test_rules_page_marks_the_automatic_ones(app, client):
     make_department(app, "COM", "Department of Commerce", "School of Commerce")
     login(client, app.config["ADMIN_USERNAME"], app.config["ADMIN_PASSWORD"])
     page = client.get("/admin/rules-tracks").get_data(as_text=True)
-    assert 'name="mode.LAW" value="flow" checked' in page and "by its UGC rule" in page
+    # Law: No UGC with no track (no Tracks and Sub-tracks, no DSE box on top)
+    assert 'name="mode.LAW" value="flow_plain" checked' in page and "by its UGC rule" in page
     assert 'name="mode.COM" value="ugc" checked' in page
     assert 'name="mode.LAW"' not in client.get("/admin/rules-ugc").get_data(as_text=True)
     # the Office can still put one back on UGC
