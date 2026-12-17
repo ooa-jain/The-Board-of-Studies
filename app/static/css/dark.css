@@ -6725,6 +6725,13 @@ html[data-theme="dark"] .news-list strong {
 html[data-theme="dark"] .news-list span:not(.news-n) {
   color: #afb8ca;
 }
+html[data-theme="dark"] .an-day-table tr.is-idle td {
+  color: #a1a9b8;
+}
+html[data-theme="dark"] .od-school {
+  border: 1px solid #373e4c;
+  background: #121519;
+}
 
 /* ---- erp.css ---- */
 html[data-theme="dark"] body.erp {

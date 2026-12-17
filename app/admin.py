@@ -473,9 +473,14 @@ def analysis():
                               + r["dept"].get("school", "") + " "
                               + r["dept"].get("dept_code", "")).lower()]
 
+    from .notify import EVENTS
+    month = _month_activity()
+    # the departments the filters leave on screen
+    by_day = day_by_department([r["dept"] for r in rows], month["window"])
     return render_template("admin/analysis.html", rows=rows, totals=totals,
                            stages=stages, year=year, demo=False,
-                           filters={"state": state, "q": search})
+                           filters={"state": state, "q": search},
+                           month=month, by_day=by_day, events=EVENTS)
 
 
 # ---------------------------------------------------------------------------
@@ -519,6 +524,7 @@ def departments():
         in_place = set(db.departments.distinct("campus", {"dept_code": {"$in": sorted(codes_in_place(place))}}))
     campuses = [c for c in current_app.config["CAMPUSES"] if not place or c in in_place]
     return render_template("admin/departments.html", departments=depts,
+                           has_online=bool(db.departments.find_one({"dept_code": JAIN_ONLINE["dept_code"]}, {"_id": 1})),
                            test_dept=db.departments.find_one({"dept_code": TEST_CODE}),
                            test_choices=list(db.departments.find(
                                {"dept_code": {"$ne": TEST_CODE}, "active": {"$ne": False}},
@@ -643,6 +649,34 @@ def generate_credentials(dept_code):
         return jsonify({"ok": True, "username": username, "password": password})
     flash(f"Login generated for {dept['dept_name']}.", "success")
     return redirect(url_for("admin.credential_slip", dept_code=dept_code))
+
+
+JAIN_ONLINE = {"dept_code": "JOL", "dept_name": "JAIN Online", "username": "JAIN_online"}
+
+
+@bp.post("/departments/jain-online")
+@admin_required
+def jain_online():
+    """The JAIN Online login: one account with no faculty, school or
+    catalogue programmes. The Office sets its UGC rule on its Edit page;
+    JAIN Online enters its own programmes in Department Information."""
+    db = get_db()
+    code = JAIN_ONLINE["dept_code"]
+    dept = db.departments.find_one({"dept_code": code})
+    if dept:
+        flash("JAIN Online already has a login.", "info")
+        return redirect(url_for("admin.department_form", dept_code=code))
+    db.departments.insert_one({
+        "dept_code": code, "dept_name": JAIN_ONLINE["dept_name"], "faculty": "", "school": "",
+        "campus": "JAIN Online", "place": current_app.config["PLACES"][0], "active": True,
+        "online": True, "programmes_master": [], "credit_rules": "ugc",
+        "username": JAIN_ONLINE["username"], "created_at": now(), "updated_at": now()})
+    dept = db.departments.find_one({"dept_code": code})
+    issue_department_login(db, dept, actor=_actor())
+    audit(_actor(), "department.created", code, {"jain_online": True})
+    flash("JAIN Online has a login. Set its UGC rule on its Edit page (Departments › JAIN Online › Edit); "
+          "it adds its own programmes in Department Information.", "success")
+    return redirect(url_for("admin.credential_slip", dept_code=code))
 
 
 @bp.route("/departments/<dept_code>/slip")
@@ -2637,14 +2671,12 @@ def comments_json():
 # calendar: what happened on which day
 # ---------------------------------------------------------------------------
 
-@bp.route("/calendar")
-@admin_required
-def calendar():
-    """A month of activity: a dot on each day something happened, coloured by
-    what; click a day for everything done on it."""
+def _month_activity():
+    """The month the request asks for (?month=YYYY-MM, else this one), each
+    day's activity counts, and the chosen day (?day=) with its IST window.
+    The Calendar page and Analysis › By day both read it."""
     import calendar as cal
     from datetime import date, timedelta
-    from .notify import EVENTS
     db = get_db()
     today = to_ist(now()).date()
     try:
@@ -2673,18 +2705,44 @@ def calendar():
         chosen = date.fromisoformat(request.args.get("day") or "")
     except ValueError:
         chosen = today if first <= today <= last else None
-    items, comments = [], []
+    window = None
     if chosen:
         a = datetime(chosen.year, chosen.month, chosen.day) - back
-        items = list(db.notifications.find({"at": {"$gte": a, "$lt": a + timedelta(days=1)}, **scope_q()})
-                     .sort("at", -1))
-        comments = list(db.comments.find({"at": {"$gte": a, "$lt": a + timedelta(days=1)}, **scope_q()})
-                        .sort("at", -1))
-    prev_m = (first - timedelta(days=1)).strftime("%Y-%m")
-    next_m = (last + timedelta(days=1)).strftime("%Y-%m")
+        window = {"$gte": a, "$lt": a + timedelta(days=1)}
+    return {"weeks": weeks, "first": first, "days": days, "today": today, "chosen": chosen,
+            "window": window,
+            "prev_m": (first - timedelta(days=1)).strftime("%Y-%m"),
+            "next_m": (last + timedelta(days=1)).strftime("%Y-%m")}
+
+
+def day_by_department(departments, window):
+    """Every department, with what it did in the day's window (saved,
+    submitted, uploaded … per stage and programme); the ones that did
+    something first, the rest after with nothing."""
+    items = {}
+    if window:
+        for n in get_db().notifications.find({"at": window, **scope_q()}).sort("at", 1):
+            items.setdefault(n.get("dept_code"), []).append(n)
+    rows = [{"dept": d, "items": items.get(d["dept_code"], [])} for d in departments]
+    return sorted(rows, key=lambda r: not r["items"])
+
+
+@bp.route("/calendar")
+@admin_required
+def calendar():
+    """A month of activity: a dot on each day something happened, coloured by
+    what; click a day for everything done on it."""
+    from .notify import EVENTS
+    db = get_db()
+    m = _month_activity()
+    items, comments = [], []
+    if m["window"]:
+        items = list(db.notifications.find({"at": m["window"], **scope_q()}).sort("at", -1))
+        comments = list(db.comments.find({"at": m["window"], **scope_q()}).sort("at", -1))
     names = {d["dept_code"]: d.get("dept_name", "") for d in db.departments.find({}, {"dept_code": 1, "dept_name": 1})}
-    return render_template("admin/calendar.html", weeks=weeks, first=first, days=days, today=today,
-                           chosen=chosen, items=items, comments=comments, prev_m=prev_m, next_m=next_m,
+    return render_template("admin/calendar.html", weeks=m["weeks"], first=m["first"], days=m["days"],
+                           today=m["today"], chosen=m["chosen"], items=items, comments=comments,
+                           prev_m=m["prev_m"], next_m=m["next_m"],
                            events=EVENTS, names=names, STAGE_BY_KEY=STAGE_BY_KEY)
 
 

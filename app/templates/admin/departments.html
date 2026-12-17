@@ -20,6 +20,11 @@
         <button class="btn btn-gold" type="submit">Issue every missing login</button>
       </form>
       <a class="btn btn-ghost" href="{{ url_for('admin.import_departments') }}">Import from Excel</a>
+      {% if not has_online %}
+      <form method="post" action="{{ url_for('admin.jain_online') }}" style="display:inline">
+        <button class="btn btn-ghost" type="submit" title="One login with no faculty, school or programmes; it enters its own">Create JAIN Online login</button>
+      </form>
+      {% endif %}
       <a class="btn" href="{{ url_for('admin.department_form') }}">Add department</a>
     </div>
     {% endif %}

@@ -56,7 +56,7 @@ ENDPOINTS = {
     "generate_credentials": ("departments", "edit"), "credential_slip": ("departments", "edit"),
     "bulk_credentials": ("departments", "edit"), "credential_sheet": ("departments", "edit"),
     "import_departments": ("departments", "edit"), "import_commit": ("departments", "edit"),
-    "demo_department": ("departments", "edit"),
+    "demo_department": ("departments", "edit"), "jain_online": ("departments", "edit"),
     "demo_department_remove": ("departments", "delete"),
     "wipe_department": ("departments", "delete"),
     "departments_restore": ("departments", "delete"), "test_login_create": ("departments", "edit"),

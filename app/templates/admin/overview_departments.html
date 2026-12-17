@@ -6,16 +6,24 @@
 {% set words = {'complete': 'Completed', 'progress': 'In progress', 'none': 'Not started'} %}
 <section class="panel">
   <div class="panel-head"><h3>Departments <span class="muted small">{{ rows|length }}</span></h3>
-    <input type="search" class="od-find" id="od-find" placeholder="Find a department" aria-label="Find a department"></div>
+    <div class="od-filters">
+      {% set schools = rows|map(attribute='dept')|map(attribute='school')|map('default', '', true)|unique|sort|list %}
+      <select id="od-school" class="od-school" aria-label="School">
+        <option value="">All schools</option>
+        {% for sc in schools %}<option value="{{ sc or '-' }}"{% if (sc or '-') == request.args.get('school') %} selected{% endif %}>{{ sc or 'No school' }}</option>{% endfor %}
+      </select>
+      <input type="search" class="od-find" id="od-find" placeholder="Find a department" aria-label="Find a department">
+    </div></div>
+  {% set may_edit = can('departments', 'edit') %}
   <div class="table-wrap od-wrap">
     <table class="erp-table od-table">
       <thead><tr><th>Department</th><th>Progress</th><th class="c">Programmes</th><th>Status</th><th></th></tr></thead>
       <tbody>
       {% for r in rows %}
-      <tr data-find="{{ (r.dept.dept_name ~ ' ' ~ r.dept.dept_code ~ ' ' ~ (r.dept.campus or ''))|lower }}">
+      <tr data-find="{{ (r.dept.dept_name ~ ' ' ~ r.dept.dept_code ~ ' ' ~ (r.dept.school or '') ~ ' ' ~ (r.dept.campus or ''))|lower }}" data-school="{{ r.dept.school or '-' }}">
         <td><a href="{{ url_for('admin.department_page', dept_code=r.dept.dept_code) }}"><strong>{{ r.dept.dept_name }}</strong></a>
           {% if r.updates %}<span class="upd-tag" title="{{ r.updates.count }} update{{ 's' if r.updates.count != 1 }} since you last looked">Updated · {{ r.updates.count }}</span>{% endif %}
-          <div class="small muted">{{ r.dept.dept_code }}{% if r.dept.campus %} · {{ r.dept.campus }}{% endif %}</div></td>
+          <div class="small muted">{{ r.dept.dept_code }}{% if r.dept.school %} · {{ r.dept.school }}{% endif %}{% if r.dept.campus %} · {{ r.dept.campus }}{% endif %}</div></td>
         <td><div class="od-prog"><div class="bar"><i style="width:{{ r.percent }}%"></i></div>
           <span>{{ r.done }}/{{ r.total }} stages</span></div></td>
         <td class="c">{{ r.programmes[0] }}/{{ r.programmes[1] }}</td>
@@ -33,6 +41,12 @@
               <a role="menuitem" href="{{ url_for('admin.export_department_both', dept_code=r.dept.dept_code) }}">Both (ZIP)</a>
             </div>
           </details>
+          {% if may_edit %}
+          <form class="od-edit" method="post" action="{{ url_for('admin.department_act', dept_code=r.dept.dept_code) }}">
+            <input type="hidden" name="year" value="{{ year }}">
+            <button class="btn btn-sm btn-ghost" type="submit" title="Open {{ r.dept.dept_name }}'s own pages to see and edit as the Office">Edit as Office</button>
+          </form>
+          {% endif %}
           <a class="btn btn-sm" href="{{ url_for('admin.department_page', dept_code=r.dept.dept_code) }}">More →</a>
         </td>
       </tr>
@@ -52,14 +66,23 @@
     document.addEventListener("click", function (e) {
       document.querySelectorAll("details.od-dl[open]").forEach(function (d) { if (!d.contains(e.target)) d.open = false; });
     });
-    var f = document.getElementById("od-find");
+    var f = document.getElementById("od-find"), sc = document.getElementById("od-school");
     if (!f) return;
-    f.addEventListener("input", function () {
-      var w = f.value.trim().toLowerCase();
+    function apply() {
+      var w = f.value.trim().toLowerCase(), s = sc ? sc.value : "";
       document.querySelectorAll(".od-table tbody tr[data-find]").forEach(function (r) {
-        r.hidden = !!w && r.dataset.find.indexOf(w) < 0;
+        r.hidden = (!!w && r.dataset.find.indexOf(w) < 0) || (!!s && r.dataset.school !== s);
       });
+    }
+    f.addEventListener("input", apply);
+    if (sc) sc.addEventListener("change", function () {
+      // the school stays in the address, so the filtered list can be shared
+      var u = new URL(location.href);
+      if (sc.value) u.searchParams.set("school", sc.value); else u.searchParams.delete("school");
+      history.replaceState(null, "", u);
+      apply();
     });
+    apply();
   })();
 </script>
 {% endblock %}

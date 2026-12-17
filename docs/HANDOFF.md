@@ -142,6 +142,19 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Admin: Analysis › By day; Overview School filter + Edit as Office; JAIN Online login** (Dec 2026).
+  - **By day:** Analysis has a month calendar (`#by-day`); click a date for every active department
+    and what it filled that day (from `notifications`: saved / submitted / uploaded, stage,
+    programme, time, person), workers first; "Only who worked" hides the rest. `admin._month_activity()`
+    is shared with the Calendar page; `admin.day_by_department()` builds the rows.
+  - **Overview › Departments:** a School select (blank school = "No school", value `-`; kept in
+    `?school=`) and an **Edit as Office** button per row (POST to `department_act`).
+  - **JAIN Online:** Departments › "Create JAIN Online login" (`POST /admin/departments/jain-online`,
+    `admin.jain_online`) makes department `JOL` ("JAIN Online", campus "JAIN Online", no faculty or
+    school, `online: True`, `programmes_master: []`, credit rule `ugc`) with login `JAIN_online` and
+    shows the slip. The Office sets its UGC rule on its Edit page; it adds its own programmes in
+    Department Information. `prefill_for` fills its required School as "JAIN Online".
+    "JAIN Online" was added to `CAMPUSES`. Tests: `tests/test_admin_day_school_online.py`.
 - **Law UG = 10 semesters; Law and Allied Healthcare: no top DSE; Batch typed** (Dec 2026).
   - **Law UG:**
     - `schema.LAW_UG = "UG - 5 Year"` (in `DEGREE_LEVELS`; `degree_years` 5; tag "5 Years").

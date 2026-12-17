@@ -6107,3 +6107,15 @@ table.rv-flash { animation: rv-flash-t 1.6s ease-out 1; }
   .news-acts .btn { flex: 1 1 auto; justify-content: center; text-align: center; }
 }
 @media (prefers-reduced-motion: reduce) { .news-dialog[open], .news-list li { animation: none; } }
+
+/* Analysis › By day */
+.an-day { grid-template-columns: minmax(260px, 340px) 1fr; }
+.an-day-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.an-day-head h3 { margin: 0; }
+.an-day-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.an-day-table tr.is-idle td { color: var(--muted, #6b7280); }
+@media (max-width: 860px) { .an-day { grid-template-columns: 1fr; } }
+.od-filters { display: flex; gap: 8px; flex-wrap: nowrap; align-items: center; justify-content: flex-end; margin-left: auto; }
+.od-filters .od-find, .od-filters .od-school { margin-left: 0; width: 220px; flex: 0 0 auto; }
+.od-school { width: auto; max-width: 260px; padding: 7px 10px; border: 1px solid #d0d5dd; border-radius: 8px; font: inherit; font-size: 13px; background: var(--surface, #fff); }
+.od-edit { display: inline; margin: 0; }

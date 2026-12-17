@@ -86,7 +86,7 @@ class Config:
         "Jain Global Campus", "Jayanagar Campus", "JC Road Campus",
         "JP Nagar Campus", "Lalbagh Campus", "Lalbagh Campus (Jainology)",
         "Sheshadri Road Campus", "Whitefield Campus", "Yelahanka Campus",
-        "The Sports School", "Kochi Campus",
+        "The Sports School", "Kochi Campus", "JAIN Online",
     ]
 
     ALLOWED_UPLOAD_EXT = {

@@ -906,6 +906,8 @@ def prefill_for(stage_key, department, academic_year, programme=None, submission
     stage = STAGE_BY_KEY.get(stage_key) or {}
     source = dict(department or {})
     source["academic_year"] = academic_year
+    if source.get("online") and not source.get("school"):
+        source["school"] = source.get("dept_name") or "JAIN Online"   # JAIN Online: no school of its own
     info = (stage_state(submission or {}, "dept_info").get("data") or {}).get("identity") or {}
     if info.get("dept_name"):
         source["dept_name"] = info["dept_name"]

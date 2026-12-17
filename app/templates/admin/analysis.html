@@ -87,6 +87,91 @@
 </div>
 {% endif %}
 
+{# ----------------------------------------------- by day: who filled what -#}
+{% if month %}
+{% set icons = {'submitted': '✓', 'saved': '✎', 'uploaded': '⇪', 'keyword_miss': '!', 'programme': '≡', 'password': '⚿'} %}
+<div class="card mb-2" id="by-day">
+  <div class="card-head">
+    <h3 class="card-title-sm">By day — click a date to see what every department filled</h3>
+  </div>
+  <div class="card-body">
+    <div class="cal-layout an-day">
+      <section class="cal">
+        <div class="cal-head">
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.analysis', month=month.prev_m) }}#by-day" aria-label="Previous month">‹</a>
+          <h2>{{ month.first.strftime('%B %Y') }}</h2>
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.analysis', month=month.next_m) }}#by-day" aria-label="Next month">›</a>
+          <a class="btn btn-ghost btn-sm cal-today" href="{{ url_for('admin.analysis') }}#by-day">Today</a>
+        </div>
+        <div class="cal-grid" role="grid">
+          {% for d in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] %}<div class="cal-dow" role="columnheader">{{ d }}</div>{% endfor %}
+          {% for week in month.weeks %}{% for d in week %}
+          {% set info = month.days.get(d) %}
+          <a role="gridcell" href="{{ url_for('admin.analysis', month=month.first.strftime('%Y-%m'), day=d.isoformat()) }}#by-day"
+             class="cal-day{{ ' is-out' if d.month != month.first.month }}{{ ' is-today' if d == month.today }}{{ ' is-chosen' if d == month.chosen }}{{ ' has-activity' if info }}">
+            <span class="cal-n">{{ d.day }}</span>
+            {% if info %}
+            <span class="cal-dots">{% for ev, n in info.events.items() %}<i class="cd-{{ ev }}" title="{{ n }} × {{ events[ev][0] if ev in events else 'Comment' }}"></i>{% endfor %}</span>
+            <span class="cal-count">{{ info.total }}</span>
+            {% endif %}
+          </a>
+          {% endfor %}{% endfor %}
+        </div>
+      </section>
+
+      <section class="cal-day-panel">
+        {% if month.chosen %}
+        {% set worked = by_day|selectattr('items')|list %}
+        <div class="an-day-head">
+          <h3>{{ month.chosen.strftime('%A, %d %B %Y') }}</h3>
+          <span class="small muted">{{ worked|length }} of {{ by_day|length }} departments filled something</span>
+          <label class="small"><input type="checkbox" id="an-day-only"> Only who worked</label>
+        </div>
+        <div class="rt-wrap" tabindex="0" role="region" aria-label="What each department filled on this day">
+          <table class="an-table an-day-table">
+            <thead><tr><th scope="col">Department</th><th scope="col">What it filled</th><th scope="col"></th></tr></thead>
+            <tbody>
+            {% for r in by_day %}
+            <tr class="{{ 'is-idle' if not r['items'] }}">
+              <td><strong>{{ r.dept.dept_name }}</strong>
+                <div class="small muted">{{ r.dept.dept_code }}{% if r.dept.school %} · {{ r.dept.school }}{% endif %}{% if r.dept.campus %} · {{ r.dept.campus }}{% endif %}</div></td>
+              <td>
+                {% if r['items'] %}
+                <ul class="an-day-list">
+                  {% for n in r['items'] %}
+                  <li><span aria-hidden="true">{{ icons.get(n.event, '•') }}</span>
+                    <time class="small muted">{{ (n.at|ist).strftime('%H:%M') }}</time>
+                    {{ events[n.event][0] if n.event in events else n.event }}{% if n.stage_title %} · <strong>{{ n.stage_title }}</strong>{% endif %}{% if n.programme_code %} · {{ n.programme_code }}{% endif %}{% if n.person %} <span class="small muted">by {{ n.person }}</span>{% endif %}
+                    {% if n.changes %}<span class="small muted">({{ n.changes|length }} field{{ 's' if n.changes|length != 1 }})</span>{% endif %}
+                  </li>
+                  {% endfor %}
+                </ul>
+                {% else %}<span class="muted">—</span>{% endif %}
+              </td>
+              <td><a class="btn btn-sm" href="{{ url_for('admin.department_page', dept_code=r.dept.dept_code) }}">Open</a></td>
+            </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="muted">Pick a day.</p>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+</div>
+<script>
+  (function () {
+    var c = document.getElementById("an-day-only");
+    if (!c) return;
+    c.addEventListener("change", function () {
+      document.querySelectorAll(".an-day-table tr.is-idle").forEach(function (r) { r.hidden = c.checked; });
+    });
+  })();
+</script>
+{% endif %}
+
 {# --------------------------------------------------------- the departments -#}
 <div class="card mb-2">
   <div class="card-head">
