@@ -497,6 +497,9 @@ def departments():
     q = {} if mine is None else {"dept_code": {"$in": sorted(mine)}}
     place = request.args.get("place") if "place" in request.args else current_place()
     campus = request.args.get("campus")
+    # an older form sent an empty place or campus as the word "None"
+    place = None if place == "None" else place
+    campus = None if campus in ("None", "") else campus
     school = request.args.get("school")
     search = (request.args.get("q") or "").strip()
     if place:
@@ -507,8 +510,13 @@ def departments():
         q["dept_code"] = {"$in": sorted(here)}
     if campus:
         q["campus"] = campus
+    # the schools on offer are those of the departments this place and
+    # campus show, so a school with none here is never offered
+    here_q = dict(q)
     if school:
-        q["school"] = school
+        # spaces and capitals as typed or stored don't stop a match
+        q["school"] = {"$regex": r"^\s*" + re.escape(school.strip()) + r"\s*$", "$options": "i"}
+    elsewhere = 0
     if search:
         q["$or"] = [{"dept_name": {"$regex": search, "$options": "i"}},
                     {"dept_code": {"$regex": search, "$options": "i"}},
@@ -516,6 +524,13 @@ def departments():
                     {"faculty": {"$regex": search, "$options": "i"}}]
     depts = list(db.departments.find(q)
                  .sort([("place", 1), ("campus", 1), ("school", 1), ("dept_name", 1)]))
+    if not depts and place and (school or search):
+        # none here: say how many the other places have
+        wide = {k: v for k, v in q.items() if k != "dept_code"}
+        if mine is not None:
+            wide["dept_code"] = {"$in": sorted(mine)}
+        wide.pop("campus", None)
+        elsewhere = db.departments.count_documents(wide)
 
     # only the campuses in the city being looked at: offering Kochi Campus
     # while Bangalore is selected would be a filter that can only return none
@@ -529,7 +544,9 @@ def departments():
                            test_choices=list(db.departments.find(
                                {"dept_code": {"$ne": TEST_CODE}, "active": {"$ne": False}},
                                {"dept_code": 1, "dept_name": 1, "campus": 1}).sort([("dept_name", 1), ("campus", 1)])),
-                           schools=sorted(x for x in db.departments.distinct("school") if x),
+                           schools=sorted({x.strip() for x in db.departments.distinct("school", here_q) if x and x.strip()}
+                                          | ({school.strip()} if school else set()), key=str.lower),
+                           elsewhere=elsewhere,
                            campuses=campuses,
                            places=current_app.config["PLACES"],
                            total=db.departments.count_documents({} if mine is None else {"dept_code": {"$in": sorted(mine)}}),

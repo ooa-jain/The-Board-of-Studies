@@ -133,8 +133,8 @@
 <div class="card mb-2">
   <div class="card-body tight">
     <form class="flex flex-wrap" method="get">
-      <input type="hidden" name="place" value="{{ filters.place }}">
-      <input type="hidden" name="campus" value="{{ filters.campus }}">
+      <input type="hidden" name="place" value="{{ filters.place or '' }}">
+      <input type="hidden" name="campus" value="{{ filters.campus or '' }}">
       <label class="sr-only" for="dept-q">Search departments</label>
       <input id="dept-q" type="search" name="q" value="{{ filters.q }}"
              placeholder="Search name, code or school" style="max-width:280px">
@@ -215,7 +215,8 @@
           </tr>
           {% else %}
           <tr><td colspan="6" class="empty">
-            <div class="big">◇</div>No departments match.
+            <div class="big">◇</div>No departments match{% if filters.place %} in {{ filters.place }}{% endif %}.
+            {% if elsewhere %}<div class="mt-1"><a class="btn btn-sm" href="{{ url_for('admin.departments', place='', school=filters.school or None, q=filters.q or None) }}">Show {{ elsewhere }} in all places</a></div>{% endif %}
           </td></tr>
           {% endfor %}
         </tbody>

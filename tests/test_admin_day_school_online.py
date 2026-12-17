@@ -93,3 +93,31 @@ def test_jain_online_is_one_blank_login_that_adds_its_own_programmes(app, client
     data = json.loads(page.split('id="stage-data" type="application/json">')[1].split("</script>")[0])
     assert data["identity"]["school"] == "JAIN Online"
     assert not data.get("programmes_offered")
+
+
+def test_the_departments_school_filter_finds_its_departments(app, client):
+    from app.db import get_db
+    make_department(app, "SPS", "Department of Sports Science", "School of Sports Science & Research ")
+    make_department(app, "KCS", "Department of Kochi Studies", "School of Kochi")
+    with app.app_context():
+        get_db().departments.update_one({"dept_code": "KCS"}, {"$set": {"place": "Kochi", "campus": "Kochi Campus"}})
+    _admin(app, client)
+    # a stray space in the stored name doesn't hide it
+    page = client.get("/admin/departments?place=&school=School+of+Sports+Science+%26+Research").get_data(as_text=True)
+    assert "Department of Sports Science" in page and "No departments match" not in page
+    # looking at Bangalore, a Kochi school isn't offered; asked for anyway, it says where they are
+    page = client.get("/admin/departments?place=Bangalore").get_data(as_text=True)
+    assert '<option value="School of Kochi"' not in page
+    page = client.get("/admin/departments?place=Bangalore&school=School+of+Kochi").get_data(as_text=True)
+    assert "No departments match in Bangalore" in page and "Show 1 in all places" in page
+
+
+def test_the_departments_filter_form_sends_no_none(app, client):
+    make_department(app, "SPS", "Department of Sports Science", "School of Sports Science & Research")
+    _admin(app, client)
+    page = client.get("/admin/departments?place=").get_data(as_text=True)
+    assert 'value="None"' not in page
+    # a link saved from the old form still finds them
+    page = client.get("/admin/departments?place=None&campus=None&q=&school=School+of+Sports+Science+%26+Research"
+                      ).get_data(as_text=True)
+    assert "Department of Sports Science" in page and "No departments match" not in page
