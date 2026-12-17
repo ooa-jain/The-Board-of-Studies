@@ -43,8 +43,23 @@ def _next_number(counter="queries") -> int:
     return int(doc["n"])
 
 
-def ticket_no(n, prefix="Q") -> str:
-    return f"{prefix}-{int(n):04d}"
+def ticket_no(n, prefix="Q", at=None) -> str:
+    """Q-0012-17DEC26: the number, then the day it was raised (IST)."""
+    base = f"{prefix}-{int(n):04d}"
+    if at is None:
+        return base
+    from datetime import timedelta, timezone
+    if at.tzinfo is None:
+        at = at.replace(tzinfo=timezone.utc)
+    return base + "-" + (at + timedelta(hours=5, minutes=30)).strftime("%d%b%y").upper()
+
+
+def tracker(doc: dict) -> str:
+    """A ticket's tracker number — an older ticket (Q-0012) gets its date too."""
+    t = str((doc or {}).get("ticket") or "")
+    if t.count("-") >= 2 or not doc.get("number") or not doc.get("at"):
+        return t
+    return ticket_no(doc["number"], t.split("-")[0] or "Q", doc["at"])
 
 
 SHOT_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
@@ -57,18 +72,19 @@ def report_bug(dept: dict, *, title: str, text: str, where: str, email: str, per
     """A bug a department reports, with its screenshot: a ticket B-0001 …"""
     import uuid
     n = _next_number("bugs")
+    at = now()
     folder = Path(upload_root) / "bug_reports"
     folder.mkdir(parents=True, exist_ok=True)
-    stored = f"{ticket_no(n, 'B')}-{uuid.uuid4().hex[:8]}{SHOT_TYPES[shot_type]}"
+    stored = f"{ticket_no(n, 'B', at)}-{uuid.uuid4().hex[:8]}{SHOT_TYPES[shot_type]}"
     (folder / stored).write_bytes(shot_bytes)
     doc = {
-        "number": n, "ticket": ticket_no(n, "B"), "kind": "bug",
+        "number": n, "ticket": ticket_no(n, "B", at), "kind": "bug",
         "dept_code": dept["dept_code"], "dept_name": dept.get("dept_name", ""),
         "campus": dept.get("campus", ""), "academic_year": year,
         "subject": title[:MAX_SUBJECT], "text": text[:MAX_TEXT], "where": where[:60],
         "name": (person or {}).get("name", ""), "email": email[:120],
         "screenshot": stored, "screenshot_type": shot_type,
-        "actor": actor, "page": page[:300], "status": "open", "at": now(),
+        "actor": actor, "page": page[:300], "status": "open", "at": at,
     }
     doc["_id"] = get_db().queries.insert_one(doc).inserted_id
     send_mail(doc, "raised")
@@ -81,13 +97,14 @@ def raise_ticket(dept: dict, *, subject: str, text: str, person: dict | None,
     """Store an Academics query as a ticket and return it; `where` is the
     stage the query is about (Pre-BoS, Curriculum …); a screenshot is optional."""
     n = _next_number()
+    at = now()
     doc = {
-        "number": n, "ticket": ticket_no(n), "kind": "academics",
+        "number": n, "ticket": ticket_no(n, "Q", at), "kind": "academics",
         "dept_code": dept["dept_code"], "dept_name": dept.get("dept_name", ""),
         "campus": dept.get("campus", ""), "academic_year": year,
         "subject": subject[:MAX_SUBJECT], "text": text[:MAX_TEXT], "where": where[:60],
         "name": (person or {}).get("name", ""), "email": (person or {}).get("email", ""),
-        "actor": actor, "page": page[:300], "status": "open", "at": now(),
+        "actor": actor, "page": page[:300], "status": "open", "at": at,
     }
     if shot_bytes and shot_type in SHOT_TYPES and upload_root:
         import uuid
@@ -133,7 +150,7 @@ def _department_email(ticket: dict) -> str:
 def mails_for(ticket: dict, what: str, office: list[str], portal: str = "") -> list[tuple[list[str], str, str]]:
     """The mails a ticket sends: (to, subject, body) each."""
     kind = "bug report" if ticket.get("kind") == "bug" else "query"
-    no, dept = ticket.get("ticket", ""), ticket.get("dept_name") or ticket.get("dept_code", "")
+    no, dept = tracker(ticket), ticket.get("dept_name") or ticket.get("dept_code", "")
     about = (ticket.get("subject") or "").strip() or (ticket.get("text") or "")[:80]
     mine = _department_email(ticket)
     sign = "\n\n— BoS Academic Portal, Office of Academic Affairs" + (f"\n{portal}" if portal else "")
@@ -161,31 +178,56 @@ def mails_for(ticket: dict, what: str, office: list[str], portal: str = "") -> l
 
 def send_mail(ticket: dict, what: str) -> None:
     """Mail the ticket (see mails_for) in the background, so raising or
-    resolving a ticket never waits on the mail server. Nothing is sent when
-    SMTP is not set up in .env."""
+    resolving a ticket never waits on the mail server. What happened is kept
+    on the ticket (`mail`) so the Office sees it on the Queries page."""
     try:
         from flask import current_app
-        c = dict(current_app.config)
+        c = current_app.config
+        app = current_app._get_current_object()
     except RuntimeError:
         return
+    if c.get("TESTING") and not c.get("QUERY_MAIL_IN_TESTS"):
+        return
     from .notify import smtp_servers
-    if not smtp_servers(c) or c.get("TESTING"):
+    if not smtp_servers(c):
+        _note(ticket, what, "skipped", "Email is not set up on the server (.env)")
         return
     mails = mails_for(ticket, what, c.get("QUERY_MAIL_TO") or [], c.get("PUBLIC_URL") or "")
     if not mails:
+        _note(ticket, what, "skipped", "No e-mail address to send to")
+        return
+    if c.get("QUERY_MAIL_SYNC"):
+        _deliver(app, ticket.get("_id"), what, mails)
         return
     import threading
-    threading.Thread(target=_deliver, args=(c, mails), daemon=True).start()
+    threading.Thread(target=_deliver, args=(app, ticket.get("_id"), what, mails), daemon=True).start()
 
 
-def _deliver(c: dict, mails) -> None:
+def _note(ticket, what, status, why="", to=None) -> None:
+    if not (ticket or {}).get("_id"):
+        return
+    get_db().queries.update_one({"_id": ticket["_id"]}, {"$set": {"mail": {
+        "status": status, "what": what, "why": (why or "")[:200], "to": to or [], "at": now()}}})
+
+
+def mail_error(e: Exception) -> str:
+    """A mail error as the Office can read it (smtplib's text holds no password)."""
+    return f"{type(e).__name__}: {e}"[:200]
+
+
+def _deliver(app, ticket_id, what, mails) -> None:
     import logging
     from .notify import deliver_mail
+    sent, failed = [], []
     for to, subject, body in mails:
         try:
-            deliver_mail(to, subject, body, c)
+            deliver_mail(to, subject, body, app.config)
+            sent += list(to)
         except Exception as e:                  # a mail that fails never breaks the ticket
+            failed.append(mail_error(e))
             logging.getLogger(__name__).warning("query mail to %s failed: %s", to, e)
+    with app.app_context():
+        _note({"_id": ticket_id}, what, "failed" if failed else "sent", "; ".join(failed), sent)
 
 
 def unseen_replies(dept_code: str) -> list[dict]:

@@ -14,21 +14,49 @@
 {% endblock %}
 
 {% block content %}
+<div class="card q-mail{{ ' is-off' if not mail.servers }}">
+  <div class="q-mail-text">
+    <strong>E-mail</strong>
+    {% if mail.servers %}
+      <span>Sent through {{ mail.servers|join(' (then ') }}{{ ')' * (mail.servers|length - 1) }}.</span>
+      <span>{{ mail.office }} Office address{{ 'es' if mail.office != 1 }} get each new ticket{% if not mail.office %} — add <code>QUERY_MAIL_TO</code> to .env{% endif %}.</span>
+    {% else %}
+      <span>Not set up on the server, so no ticket is mailed. Add <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASSWORD</code>, <code>SMTP_FROM</code> (or <code>SMTP_FALLBACK_*</code>) and <code>QUERY_MAIL_TO</code> to .env, then restart the portal.</span>
+    {% endif %}
+  </div>
+  {% if can('comments', 'edit') %}
+  <form method="post" action="{{ url_for('admin.query_test_mail', show=show, dept=dept or None) }}">
+    <button class="btn btn-ghost btn-sm" type="submit">Send test mail</button>
+  </form>{% endif %}
+</div>
+
+<div class="q-bar">
 <nav class="q-tabs" aria-label="Show">
   {% for key, label in [('open', 'Open'), ('resolved', 'Resolved'), ('all', 'All')] %}
-  <a href="{{ url_for('admin.queries', show=key) }}" class="{{ 'is-on' if show == key }}"{% if show == key %} aria-current="page"{% endif %}>{{ label }} <span>{{ counts[key] }}</span></a>
+  <a href="{{ url_for('admin.queries', show=key, dept=dept or None) }}" class="{{ 'is-on' if show == key }}"{% if show == key %} aria-current="page"{% endif %}>{{ label }} <span>{{ counts[key] }}</span></a>
   {% endfor %}
 </nav>
+<form method="get" class="q-filter">
+  <input type="hidden" name="show" value="{{ show }}">
+  <label class="small" for="q-dept">Department</label>
+  <select id="q-dept" name="dept" onchange="this.form.submit()">
+    <option value="">All departments</option>
+    {% for code, name in depts %}<option value="{{ code }}"{{ ' selected' if code == dept }}>{{ name }}</option>{% endfor %}
+  </select>
+  <noscript><button class="btn btn-ghost btn-sm">Show</button></noscript>
+</form>
+<a class="btn btn-sm" href="{{ url_for('admin.query_export', show=show, dept=dept or None) }}">Export to Excel</a>
+</div>
 
 <div class="card">
   <table class="data sheet-table">
-    <thead><tr><th scope="col">Ticket</th><th scope="col">Raised</th><th scope="col">Department</th>
-      <th scope="col">From</th><th scope="col">Report</th><th scope="col">Screenshot</th><th scope="col">Status</th><th scope="col"></th></tr></thead>
+    <thead><tr><th scope="col">Tracker no</th><th scope="col">Date</th><th scope="col">Department</th>
+      <th scope="col">Raised by</th><th scope="col">Report</th><th scope="col">Screenshot</th><th scope="col">Status</th><th scope="col"></th></tr></thead>
     <tbody>
     {% for q in items %}
     <tr>
-      <td class="mono"><strong>{{ q.ticket }}</strong></td>
-      <td class="small mono">{{ (q.at|ist).strftime('%d %b %Y, %I:%M %p') }}</td>
+      <td class="mono"><strong>{{ q|tracker }}</strong></td>
+      <td class="small mono">{{ (q.at|ist).strftime('%d %b %y') }}<div class="muted">{{ (q.at|ist).strftime('%I:%M %p') }}</div></td>
       <td class="small">{{ q.dept_name or q.dept_code }}{% if q.campus %}<div class="muted">{{ q.campus }}</div>{% endif %}</td>
       <td class="small">{{ q.name or '—' }}{% if q.email %}<div><a href="mailto:{{ q.email }}">{{ q.email }}</a></div>{% endif %}</td>
       <td>{% if q.kind == 'bug' %}<span class="sh-pill is-returned">Bug</span>{% if q.where %} <span class="small muted">in {{ q.where }}</span>{% endif %}<br>
@@ -38,9 +66,12 @@
         {% if q.reply %}<div class="q-reply"><strong>Reply{% if q.resolved_by %} from {{ q.resolved_by }}{% endif %}:</strong> {{ q.reply }}
           {% if q.reply_seen %}<span class="small muted">· read by the department</span>{% endif %}</div>{% endif %}</td>
       <td>{% if q.screenshot %}<a href="{{ url_for('admin.query_screenshot', qid=q._id) }}" target="_blank" rel="noopener" class="q-shot">
-          <img src="{{ url_for('admin.query_screenshot', qid=q._id) }}" alt="Screenshot for {{ q.ticket }}" loading="lazy"></a>{% else %}<span class="muted">—</span>{% endif %}</td>
+          <img src="{{ url_for('admin.query_screenshot', qid=q._id) }}" alt="Screenshot for {{ q|tracker }}" loading="lazy"></a>{% else %}<span class="muted">—</span>{% endif %}</td>
       <td><span class="sh-pill is-{{ 'submitted' if q.status == 'resolved' else 'returned' }}">{{ 'Resolved' if q.status == 'resolved' else 'Open' }}</span>
-        {% if q.status == 'resolved' and q.resolved_at %}<div class="small muted">{{ (q.resolved_at|ist).strftime('%d %b') }}</div>{% endif %}</td>
+        {% if q.status == 'resolved' and q.resolved_at %}<div class="small muted">{{ (q.resolved_at|ist).strftime('%d %b') }}</div>{% endif %}
+        {% if q.mail %}<div class="q-mailtag is-{{ q.mail.status }}" title="{{ q.mail.why or (q.mail.to|join(', ')) }}">
+          {{ {'sent': 'Mailed', 'failed': 'Mail failed', 'skipped': 'Not mailed'}[q.mail.status] }}</div>
+          {% if q.mail.why %}<div class="small muted q-mailwhy">{{ q.mail.why }}</div>{% endif %}{% endif %}</td>
       <td>{% if can('comments', 'edit') %}
         {% if q.status == 'resolved' %}
         <form method="post" action="{{ url_for('admin.query_status', qid=q._id) }}">

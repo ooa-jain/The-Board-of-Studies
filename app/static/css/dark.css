@@ -6743,6 +6743,24 @@ html[data-theme="dark"] .syl-course-add .syl-course-dot {
   background: transparent;
   border: 1px dashed currentColor;
 }
+html[data-theme="dark"] .q-mail {
+  border-left: 4px solid #57c184;
+}
+html[data-theme="dark"] .q-mail.is-off {
+  border-left-color: #c0392b;
+}
+html[data-theme="dark"] .q-mailtag {
+  background: #161d29;
+  color: #b1b9c9;
+}
+html[data-theme="dark"] .q-mailtag.is-sent {
+  background: #143422;
+  color: #88ddaa;
+}
+html[data-theme="dark"] .q-mailtag.is-failed {
+  background: #301310;
+  color: #de9187;
+}
 
 /* ---- erp.css ---- */
 html[data-theme="dark"] body.erp {

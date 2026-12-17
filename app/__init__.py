@@ -109,6 +109,8 @@ def create_app(config_object=Config):
     app.jinja_env.globals["contact_hours"] = _contact_hours
     from .schema import btl as _btl
     app.jinja_env.filters["btl"] = _btl
+    from .queries import tracker as _tracker
+    app.jinja_env.filters["tracker"] = _tracker
 
     @app.template_filter("ay")
     def _academic_year(value):

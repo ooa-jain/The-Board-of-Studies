@@ -2770,17 +2770,110 @@ def calendar():
 @bp.route("/queries")
 @admin_required
 def queries():
+    show, dept, q = _query_filter()
+    items = list(get_db().queries.find(q).sort("at", -1).limit(500))
+    base = scope_q()
+    if dept:
+        base["dept_code"] = dept
+    counts = {s: get_db().queries.count_documents({**base, "status": s}) for s in ("open", "resolved")}
+    counts["all"] = counts["open"] + counts["resolved"]
+    depts = sorted({(d.get("dept_code"), d.get("dept_name") or d.get("dept_code"))
+                    for d in get_db().queries.find(scope_q(), {"dept_code": 1, "dept_name": 1})},
+                   key=lambda x: str(x[1]))
+    from .notify import smtp_servers
+    c = current_app.config
+    mail = {"servers": [f"{sv['host']}:{sv['port']}" for sv in smtp_servers()],
+            "office": len(c.get("QUERY_MAIL_TO") or []), "portal": bool(c.get("PUBLIC_URL"))}
+    return render_template("admin/queries.html", items=items, show=show, counts=counts,
+                           dept=dept, depts=depts, mail=mail)
+
+
+def _query_filter():
+    """?show= (open / resolved / all) and ?dept=, within the admin's place."""
     show = request.args.get("show", "open")
     if show not in ("open", "resolved", "all"):
         show = "open"
+    dept = (request.args.get("dept") or "").strip()
     q = scope_q()
     if show != "all":
         q["status"] = show
-    items = list(get_db().queries.find(q).sort("at", -1).limit(500))
-    base = scope_q()
-    counts = {s: get_db().queries.count_documents({**base, "status": s}) for s in ("open", "resolved")}
-    counts["all"] = counts["open"] + counts["resolved"]
-    return render_template("admin/queries.html", items=items, show=show, counts=counts)
+    if dept:
+        q["dept_code"] = dept
+    return show, dept, q
+
+
+QUERY_MAIL_LABEL = {"sent": "Sent", "failed": "Failed", "skipped": "Not sent"}
+
+
+@bp.route("/queries/export.xlsx")
+@admin_required
+def query_export():
+    """The query tracker as Excel: what the Queries page shows (its tab and department)."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from .exporter import defuse
+    from .queries import tracker
+    from datetime import timedelta
+    show, dept, q = _query_filter()
+    items = list(get_db().queries.find(q).sort("at", -1))
+    schools = {d["dept_code"]: d.get("school", "") for d in get_db().departments.find({}, {"dept_code": 1, "school": 1})}
+    ist = lambda t: (t + timedelta(hours=5, minutes=30)).strftime("%d %b %y, %I:%M %p") if t else ""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Query tracker"
+    ws.append(["Tracker no", "Kind", "Department", "School", "Campus", "Raised by", "E-mail", "Date", "Stage",
+               "Subject", "Query", "Status", "Resolved on", "Resolved by", "Reply", "Mail"])
+    for t in items:
+        m = t.get("mail") or {}
+        ws.append([tracker(t), "Bug" if t.get("kind") == "bug" else "Query", t.get("dept_name") or t.get("dept_code", ""),
+                   schools.get(t.get("dept_code"), ""), t.get("campus", ""), t.get("name", ""), t.get("email", ""),
+                   ist(t.get("at")), t.get("where", ""), t.get("subject", ""), t.get("text", ""),
+                   "Resolved" if t.get("status") == "resolved" else "Open", ist(t.get("resolved_at")),
+                   t.get("resolved_by", ""), t.get("reply", ""),
+                   (QUERY_MAIL_LABEL.get(m.get("status"), "") + (f": {m['why']}" if m.get("why") else "")) if m else ""])
+    for c in ws[1]:
+        c.font = Font(bold=True, color="FFFFFF")
+        c.fill = PatternFill("solid", fgColor="1F2A44")
+    ws.freeze_panes = "A2"
+    for col, w in zip("ABCDEFGHIJKLMNOP", (20, 8, 34, 34, 18, 22, 30, 20, 14, 30, 60, 10, 20, 16, 50, 30)):
+        ws.column_dimensions[col].width = w
+    for row in ws.iter_rows(min_row=2):
+        for c in row:
+            c.alignment = Alignment(vertical="top", wrap_text=c.column_letter in "JKO")
+    buf = io.BytesIO()
+    defuse(wb).save(buf)
+    buf.seek(0)
+    audit(_actor(), "queries.exported", detail={"count": len(items), "show": show, "dept": dept})
+    return send_file(buf, as_attachment=True, download_name=f"Query-tracker-{now():%Y-%m-%d}.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@bp.post("/queries/test-mail")
+@admin_required
+def query_test_mail():
+    """Send one test mail now, to the Office's query addresses (or the admin's
+    own), and say exactly what the mail server answered."""
+    from .notify import deliver_mail, smtp_servers
+    from .queries import mail_error
+    c = current_app.config
+    to = list(c.get("QUERY_MAIL_TO") or [])
+    if not to:
+        me = get_db().users.find_one({"username": _actor()}, {"email": 1}) or {}
+        to = [me["email"]] if "@" in str(me.get("email") or "") else []
+    if not smtp_servers():
+        flash("Email is not set up on the server: add SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and "
+              "SMTP_FROM (or SMTP_FALLBACK_*) to .env, then restart the portal.", "error")
+    elif not to:
+        flash("No address to send to: add QUERY_MAIL_TO to .env, then restart the portal.", "error")
+    else:
+        try:
+            deliver_mail(to, "BoS Portal: test mail", "This is a test mail from the BoS Academic Portal's "
+                         "Queries page. Query tickets will be mailed the same way.")
+            flash("Test mail sent to " + ", ".join(to) + ". If it doesn't arrive, check the spam folder.", "success")
+        except Exception as e:
+            flash("The mail server refused it — " + mail_error(e), "error")
+    return redirect(url_for("admin.queries", show=request.args.get("show", "open"),
+                            dept=request.args.get("dept") or None))
 
 
 @bp.route("/queries/<qid>/screenshot")

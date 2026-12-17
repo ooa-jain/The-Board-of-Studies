@@ -83,7 +83,7 @@
   <div class="oc-head"><span class="oc-icon">✉</span><strong>The Office of Academic Affairs answered {{ 'your query' if query_replies|length == 1 else query_replies|length ~ ' of your queries' }}</strong></div>
   <ul class="oc-list">
     {% for q in query_replies %}
-    <li><strong class="mono">{{ q.ticket }}</strong> {{ q.subject or q.text[:80] }} — <span class="small muted">resolved {{ (q.resolved_at|ist).strftime('%d %b %Y') }}</span>
+    <li><strong class="mono">{{ q|tracker }}</strong> {{ q.subject or q.text[:80] }} — <span class="small muted">resolved {{ (q.resolved_at|ist).strftime('%d %b %Y') }}</span>
       <p class="oc-text">{{ q.reply }}</p>
       <form method="post" action="{{ url_for('dept.query_reply_seen', qid=q._id) }}" style="display:inline">
         <button class="btn btn-ghost btn-sm" type="submit">Got it</button></form></li>

@@ -55,12 +55,12 @@ def test_academic_query_becomes_a_ticket_the_office_resolves(app, client):
     r = client.post("/department/query", json={"subject": "Minor credits", "stage": "Curriculum",
                                                 "text": "How many credits for the minor?",
                                                 "page": "/department/stage/curriculum"}).get_json()
-    assert r["ok"] and r["ticket"] == "Q-0001"
+    assert r["ok"] and r["ticket"].startswith("Q-0001-")
     r2 = client.post("/department/query", json={"text": "A second question"}).get_json()
-    assert r2["ticket"] == "Q-0002"
+    assert r2["ticket"].startswith("Q-0002-")
 
     with app.app_context():
-        t = get_db().queries.find_one({"ticket": "Q-0001"})
+        t = get_db().queries.find_one({"ticket": {"$regex": "^Q-0001-"}})
         assert t["dept_code"] == "COM" and t["status"] == "open" and t["where"] == "Curriculum"
         assert get_db().notifications.find_one({"event": "query"})
 
@@ -72,12 +72,12 @@ def test_academic_query_becomes_a_ticket_the_office_resolves(app, client):
     assert "Q-0001" in page and "How many credits for the minor?" in page and "about Curriculum" in page
     client.post(f"/admin/queries/{t['_id']}/status", data={"status": "resolved"})
     with app.app_context():
-        assert get_db().queries.find_one({"ticket": "Q-0001"})["status"] == "resolved"
+        assert get_db().queries.find_one({"ticket": {"$regex": "^Q-0001-"}})["status"] == "resolved"
     page = client.get("/admin/queries?show=open").get_data(as_text=True)
     assert "Q-0001" not in page and "Q-0002" in page
     client.post(f"/admin/queries/{t['_id']}/status", data={"status": "open"})
     with app.app_context():
-        assert get_db().queries.find_one({"ticket": "Q-0001"})["status"] == "open"
+        assert get_db().queries.find_one({"ticket": {"$regex": "^Q-0001-"}})["status"] == "open"
 
 
 def test_help_opens_without_signing_in(client):
@@ -136,9 +136,9 @@ def test_bug_report_needs_a_screenshot_and_reaches_the_office(app, client):
     assert r.status_code == 400
     r = client.post("/department/bug", data={**form, "screenshot": (io.BytesIO(_PNG), "shot.png", "image/png")},
                     content_type="multipart/form-data").get_json()
-    assert r["ok"] and r["ticket"] == "B-0001"
+    assert r["ok"] and r["ticket"].startswith("B-0001-")
     with app.app_context():
-        t = get_db().queries.find_one({"ticket": "B-0001"})
+        t = get_db().queries.find_one({"ticket": {"$regex": "^B-0001-"}})
         assert t["kind"] == "bug" and t["where"] == "Pre-BoS" and t["screenshot"]
         assert get_db().notifications.find_one({"event": "bug"})
 
@@ -198,7 +198,7 @@ def test_the_office_s_reply_reaches_the_department(app, client):
     login(client, u, p)
     client.post("/department/query", json={"subject": "Minor credits", "text": "How many credits for the minor?"})
     with app.app_context():
-        t = get_db().queries.find_one({"ticket": "Q-0001"})
+        t = get_db().queries.find_one({"ticket": {"$regex": "^Q-0001-"}})
     _admin(app, client)
     page = client.get("/admin/queries").get_data(as_text=True)
     assert 'name="reply"' in page
@@ -217,7 +217,7 @@ def test_the_office_s_reply_reaches_the_department(app, client):
     # resolved without a reply: nothing to read
     client.post("/department/query", json={"text": "A second question"})
     with app.app_context():
-        t2 = get_db().queries.find_one({"ticket": "Q-0002"})
+        t2 = get_db().queries.find_one({"ticket": {"$regex": "^Q-0002-"}})
     _admin(app, client)
     client.post(f"/admin/queries/{t2['_id']}/status", data={"status": "resolved"})
     client.get("/logout")
@@ -236,3 +236,83 @@ def test_the_fallback_mail_server_is_tried_after_the_first():
     c.update(SMTP_HOST="smtp.first.example", SMTP_FROM="a@first.example", SMTP_PORT=587)
     assert [x["host"] for x in smtp_servers(c)] == ["smtp.first.example", "smtp.example.com"]
     assert smtp_servers({}) == []
+
+
+def test_the_tracker_number_carries_the_date():
+    from datetime import datetime, timezone
+    from app.queries import ticket_no, tracker
+    at = datetime(2026, 12, 17, 6, 0, tzinfo=timezone.utc)
+    assert ticket_no(12, "Q", at) == "Q-0012-17DEC26"
+    assert ticket_no(3, "B", datetime(2026, 12, 16, 20, 0)) == "B-0003-17DEC26"     # IST is next day
+    assert tracker({"ticket": "Q-0012", "number": 12, "at": at}) == "Q-0012-17DEC26"
+    assert tracker({"ticket": "Q-0012-17DEC26", "number": 12, "at": at}) == "Q-0012-17DEC26"
+
+
+def _mail_app(app, **cfg):
+    app.config.update(QUERY_MAIL_IN_TESTS=True, QUERY_MAIL_SYNC=True, **cfg)
+
+
+def test_a_ticket_keeps_what_happened_to_its_mail(app, client, monkeypatch):
+    from app import notify
+    from app.db import get_db
+    login(client, *make_department(app))
+    _mail_app(app, SMTP_HOST="", SMTP_FALLBACK_HOST="")
+    client.post("/department/query", json={"subject": "A", "stage": "Curriculum", "text": "first one"})
+    sent = []
+    _mail_app(app, SMTP_HOST="smtp.example.com", SMTP_FROM="office@example.com",
+              QUERY_MAIL_TO=["office@example.com"])
+    monkeypatch.setattr(notify, "deliver_mail", lambda to, s, b, c=None: sent.append(to))
+    client.post("/department/query", json={"subject": "B", "stage": "Curriculum", "text": "second two"})
+
+    def boom(*a, **k):
+        raise OSError("connection refused")
+    monkeypatch.setattr(notify, "deliver_mail", boom)
+    client.post("/department/query", json={"subject": "C", "stage": "Curriculum", "text": "third three"})
+    with app.app_context():
+        m = {t["subject"]: t.get("mail") or {} for t in get_db().queries.find()}
+    assert m["A"]["status"] == "skipped" and ".env" in m["A"]["why"]
+    assert m["B"]["status"] == "sent" and sent and "office@example.com" in m["B"]["to"]
+    assert m["C"]["status"] == "failed" and "connection refused" in m["C"]["why"]
+    _admin(app, client)
+    page = client.get("/admin/queries").get_data(as_text=True)
+    assert "Not mailed" in page and "Mailed" in page and "Mail failed" in page
+    assert "smtp.example.com:587" in page and "Send test mail" in page
+
+
+def test_the_test_mail_says_what_the_server_answered(app, client, monkeypatch):
+    from app import notify
+    _admin(app, client)
+    app.config.update(SMTP_HOST="", SMTP_FALLBACK_HOST="")
+    page = client.post("/admin/queries/test-mail", follow_redirects=True).get_data(as_text=True)
+    assert "not set up on the server" in page
+    app.config.update(SMTP_HOST="smtp.example.com", SMTP_FROM="office@example.com", QUERY_MAIL_TO=["o@example.com"])
+
+    def boom(*a, **k):
+        raise OSError("535 authentication failed")
+    monkeypatch.setattr(notify, "deliver_mail", boom)
+    page = client.post("/admin/queries/test-mail", follow_redirects=True).get_data(as_text=True)
+    assert "535 authentication failed" in page
+    monkeypatch.setattr(notify, "deliver_mail", lambda *a, **k: None)
+    page = client.post("/admin/queries/test-mail", follow_redirects=True).get_data(as_text=True)
+    assert "Test mail sent to o@example.com" in page
+
+
+def test_the_tracker_filters_by_department_and_exports(app, client):
+    import io
+    from openpyxl import load_workbook
+    login(client, *make_department(app, "COM", "Department of Commerce", "School of Commerce"))
+    client.post("/department/query", json={"subject": "Commerce one", "stage": "Curriculum", "text": "commerce question"})
+    client.get("/logout")
+    login(client, *make_department(app, "PHY", "Department of Physics", "School of Sciences"))
+    client.post("/department/query", json={"subject": "Physics one", "stage": "Curriculum", "text": "physics question"})
+    _admin(app, client)
+    page = client.get("/admin/queries?show=all").get_data(as_text=True)
+    assert "Commerce one" in page and "Physics one" in page and 'id="q-dept"' in page
+    page = client.get("/admin/queries?show=all&dept=PHY").get_data(as_text=True)
+    assert "Physics one" in page and "Commerce one" not in page
+    r = client.get("/admin/queries/export.xlsx?show=all&dept=PHY")
+    assert r.status_code == 200
+    ws = load_workbook(io.BytesIO(r.data)).active
+    rows = list(ws.values)
+    assert rows[0][:3] == ("Tracker no", "Kind", "Department") and len(rows) == 2
+    assert rows[1][0].startswith("Q-") and rows[1][0].count("-") == 2 and rows[1][9] == "Physics one"

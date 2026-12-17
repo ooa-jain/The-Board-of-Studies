@@ -142,6 +142,15 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Query tracker and mail status** (Dec 2026). Tickets are numbered `Q-0012-17DEC26`
+  (`queries.ticket_no(n, prefix, at)`, IST day; older tickets shown the same way by the `tracker`
+  filter). Each ticket keeps `mail` {status sent / failed / skipped, why, to}: `send_mail` notes
+  "skipped" when `.env` has no SMTP or no address; `_deliver` (thread, app context) notes the
+  result. Admin › Queries: an E-mail box (servers host:port, QUERY_MAIL_TO count) with **Send test
+  mail** (`query_test_mail`, flashes the server's answer), a Department filter (`?dept=`) and
+  **Export to Excel** (`query_export`, what the page shows). Tests set `QUERY_MAIL_IN_TESTS` and
+  `QUERY_MAIL_SYNC` to exercise mail.
+
 - **Syllabus: Track filter** (Dec 2026). The Syllabus course nav (`renderSheets` › `paintNav` in
   stage.js) has a "Track" select (`.syl-nav-track`) once any course has a track label
   (`trackOf`: DSE basket "Professional › Full-Stack …" or a Minor bucket's label), listing every

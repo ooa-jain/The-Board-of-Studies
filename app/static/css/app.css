@@ -6129,3 +6129,18 @@ table.rv-flash { animation: rv-flash-t 1.6s ease-out 1; }
 .syl-course-add { border-style: dashed; opacity: .85; }
 .syl-course-add .syl-course-dot { background: transparent; border: 1px dashed currentColor; }
 .syl-course-add:hover { opacity: 1; }
+
+/* Queries: e-mail status, department filter, export, each ticket's mail tag */
+.q-mail { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 16px; margin-bottom: 12px; border-left: 4px solid #2e7d4f; }
+.q-mail.is-off { border-left-color: #c0392b; }
+.q-mail-text { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.q-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.q-bar .q-tabs { margin: 0; }
+.q-filter { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.q-filter select { min-width: 220px; max-width: 320px; }
+.q-mailtag { display: inline-block; margin-top: 4px; font-size: 11px; padding: 1px 8px; border-radius: 99px;
+  background: #eef1f6; color: #475467; }
+.q-mailtag.is-sent { background: #e3f4ea; color: #1e6b3d; }
+.q-mailtag.is-failed { background: #fde8e6; color: #a33a2c; }
+.q-mailwhy { max-width: 180px; overflow-wrap: anywhere; }
