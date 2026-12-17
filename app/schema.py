@@ -1330,6 +1330,25 @@ def degree_tag(degree_level) -> str:
 _DEGREE_SUFFIX = re.compile(r"\s*\((?:[^()]*hon(?:ou)?r?s[^()]*|\s*\d\s*years?\s*)\)?\s*$", re.I)
 
 
+def is_fet(department) -> bool:
+    """An Engineering (FET) department: B.Tech has no Honours tracks, so its
+    programme names and degree line carry no "(Honours with Research)"."""
+    d = department or {}
+    where = " ".join(str(d.get(k) or "") for k in ("faculty", "school")).lower()
+    return "engineering and technology" in where
+
+
+def strip_degree_tag(name) -> str:
+    """A programme name without its (3 Years) / (Honours …) ending."""
+    name = _DEGREE_SUFFIX.sub("", str(name or "").strip())
+    return name + ")" if name.count("(") > name.count(")") else name
+
+
+def degree_label(degree_level) -> str:
+    """"UG - 4 Year (Honours with Research)" shown as "UG - 4 Year"."""
+    return re.sub(r"\s*\(.*\)\s*$", "", str(degree_level or "")).strip()
+
+
 def degree_name(name, degree_level) -> str:
     """A UG programme's name with the degree chosen for it: any Honours /
     years ending it already has gives way to (3 Years), (Honours) or

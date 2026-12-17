@@ -6124,3 +6124,8 @@ table.rv-flash { animation: rv-flash-t 1.6s ease-out 1; }
 .q-resolve-form { display: grid; gap: 6px; margin-top: 6px; min-width: 240px; }
 .q-resolve-form textarea { width: 100%; font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid #d0d5dd; border-radius: 8px; }
 .q-reply { margin-top: 6px; padding: 6px 8px; border-left: 3px solid #2e7d32; background: rgba(46,125,50,.06); font-size: 13px; }
+
+/* Syllabus: a Track's course not added yet */
+.syl-course-add { border-style: dashed; opacity: .85; }
+.syl-course-add .syl-course-dot { background: transparent; border: 1px dashed currentColor; }
+.syl-course-add:hover { opacity: 1; }

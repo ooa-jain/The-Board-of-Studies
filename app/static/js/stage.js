@@ -6959,7 +6959,7 @@
     const isFilled = r => !!(String(r.outcomes || "").trim() && (r.modules || []).some(m => m && String(m.revised || m.title || "").trim()));
     // an earlier batch shows only the semesters Settings asks it for
     const inBatch = r => !IS_BATCH || !BATCH_SEMS.length || BATCH_SEMS.includes(+info(r).sem);
-    let pick = { sem: "", group: "", idx: -1 };
+    let pick = { sem: "", group: "", track: "", idx: -1 };
     const wanted = arrived;
     const hit = wanted ? data.findIndex(r => String(r.course_code || "").trim().toUpperCase() === wanted) : -1;
     const first = data.findIndex(inBatch);
@@ -6970,6 +6970,7 @@
     // the course opened from the Curriculum table, if one was
     let focus = arrived;
     const inPick = (r) => inBatch(r) && (!pick.sem || info(r).sem === pick.sem) && (!pick.group || info(r).group === pick.group) &&
+      (!pick.track || trackOf(r) === pick.track) &&
       (!query || `${r.course_code || ""} ${r.course_title || ""}`.toLowerCase().includes(query));
     function paintNav() {
       nav.textContent = "";
@@ -6993,6 +6994,17 @@
       const lab = (t, sel) => { const w = el("label", "syl-nav-field"); w.appendChild(el("span", null, t)); w.appendChild(sel); return w; };
       row1.appendChild(lab("Semester", semSel));
       row1.appendChild(lab("Course category", grpSel));
+      // a Track (Professional › Full-Stack …) or a Minor's stream: its courses only
+      const tracks = [...new Set(data.filter(inBatch).concat(sourceAll()).map(trackOf).filter(Boolean))].sort();
+      let trkSel = null;
+      if (tracks.length || pick.track) {
+        trkSel = el("select", "syl-nav-track");
+        trkSel.setAttribute("aria-label", "Track");
+        trkSel.appendChild(new Option("All tracks", ""));
+        tracks.forEach(x => trkSel.appendChild(new Option(x, x)));
+        trkSel.value = tracks.includes(pick.track) ? pick.track : "";
+        row1.appendChild(lab("Track", trkSel));
+      }
       const find = el("input", "syl-nav-search");
       find.type = "search";
       find.placeholder = "Search code or title";
@@ -7035,7 +7047,7 @@
       semSel.addEventListener("change", () => { pick.sem = semSel.value; pick.group = ""; choose(); });
       find.addEventListener("input", () => {
         query = find.value.trim().toLowerCase();
-        if (query) { pick.sem = ""; pick.group = ""; }
+        if (query) { pick.sem = ""; pick.group = ""; pick.track = ""; }
         const first = data.findIndex(inPick);
         pick.idx = first;
         draw();
@@ -7043,6 +7055,11 @@
         if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
       });
       grpSel.addEventListener("change", () => { pick.group = grpSel.value; choose(); });
+      if (trkSel) trkSel.addEventListener("change", () => {
+        pick.track = trkSel.value;
+        if (pick.track) { pick.sem = ""; pick.group = ""; }   // a track's courses, in every semester
+        choose();
+      });
 
       const chips = el("div", "syl-courses");
       data.forEach((r, i) => {
@@ -7069,6 +7086,29 @@
         b.addEventListener("click", () => { pick.idx = i; draw(); list.scrollIntoView({ behavior: "smooth", block: "start" }); });
         chips.appendChild(b);
       });
+      // the Track's courses of the Curriculum not in the Syllabus yet: click one to add it
+      if (pick.track && !CTX.readonly) {
+        const have = new Set(data.map(r => String(r.course_code || "").trim().toUpperCase()));
+        sourceAll().filter(p => trackOf(p) === pick.track && !have.has(String(p.course_code || "").toUpperCase()))
+          .forEach(p => {
+            const b = el("button", "syl-course syl-course-add");
+            b.type = "button";
+            b.title = "Add this course to the Syllabus";
+            b.appendChild(el("span", "syl-course-dot", "+"));
+            const t = el("span", "syl-course-text");
+            t.appendChild(el("strong", null, p.course_title || "Untitled course"));
+            t.appendChild(el("span", null, (p.course_code || "no code") + " · add its syllabus"));
+            b.appendChild(t);
+            b.addEventListener("click", () => {
+              for (let k = data.length - 1; k >= 0; k--) if (blank(data[k])) data.splice(k, 1);
+              data.push(Object.assign({}, p));
+              pick.idx = data.length - 1;
+              draw(); touch();
+              list.scrollIntoView({ behavior: "smooth", block: "start" });
+            });
+            chips.appendChild(b);
+          });
+      }
       if (!chips.childElementCount) chips.appendChild(el("p", "small muted", "No courses here."));
       nav.appendChild(chips);
     }

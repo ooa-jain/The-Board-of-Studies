@@ -34,7 +34,7 @@
       {% elif status == 'draft' %}<span class="pill pill-warn pill-progress">In progress</span>
       {% else %}<span class="pill pill-gold">Open</span>{% endif %}
       {% if programme %}
-      {% if programme.degree_level %}<div class="small muted mt-1">{{ programme.degree_level }}</div>{% endif %}
+      {% if programme.degree_level %}<div class="small muted mt-1">{{ programme.degree_label or programme.degree_level }}</div>{% endif %}
       {% endif %}
       <div class="small mt-1"><a class="ver-link" href="{{ url_for('dept.versions', stage=stage.key) }}">Version History</a></div>
     </div>

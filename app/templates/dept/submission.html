@@ -11,7 +11,7 @@
         <span>›</span> {{ programme.programme_code }}
       </div>
       <h1>Your submission — {{ programme.display_name or programme.programme_name }}</h1>
-      <p>{{ programme.programme_code }}{% if programme.degree_level %} · {{ programme.degree_level }}{% endif %} · {{ year|ay }}</p>
+      <p>{{ programme.programme_code }}{% if programme.degree_level %} · {{ programme.degree_label or programme.degree_level }}{% endif %} · {{ year|ay }}</p>
     </div>
   </div>
 </div>

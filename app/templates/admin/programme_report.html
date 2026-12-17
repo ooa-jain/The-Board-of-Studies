@@ -12,7 +12,7 @@
         <span>›</span> {{ programme.programme_code }}
       </div>
       <h1>{{ programme.programme_name }}</h1>
-      <p>{{ programme.programme_code }}{% if programme.degree_level %} · {{ programme.degree_level }}{% endif %}
+      <p>{{ programme.programme_code }}{% if programme.degree_level %} · {{ programme.degree_label or programme.degree_level }}{% endif %}
          {% if programme.specialisation %} · {{ programme.specialisation }}{% endif %} · {{ year|ay }}</p>
     </div>
     <div class="spacer head-aside no-print">

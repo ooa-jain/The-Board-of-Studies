@@ -6739,6 +6739,10 @@ html[data-theme="dark"] .q-reply {
   border-left: 3px solid #57c15d;
   background: rgba(46, 125, 50, 0.06);
 }
+html[data-theme="dark"] .syl-course-add .syl-course-dot {
+  background: transparent;
+  border: 1px dashed currentColor;
+}
 
 /* ---- erp.css ---- */
 html[data-theme="dark"] body.erp {

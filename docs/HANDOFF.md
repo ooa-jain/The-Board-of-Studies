@@ -142,6 +142,19 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Syllabus: Track filter** (Dec 2026). The Syllabus course nav (`renderSheets` › `paintNav` in
+  stage.js) has a "Track" select (`.syl-nav-track`) once any course has a track label
+  (`trackOf`: DSE basket "Professional › Full-Stack …" or a Minor bucket's label), listing every
+  track of the Syllabus and the Curriculum (`sourceAll()`). Picking one shows that track's courses
+  in all semesters, plus dashed "+" cards (`.syl-course-add`) for its Curriculum courses not in the
+  Syllabus yet; a click adds the course.
+
+- **FET: no "(Honours with Research)"** (Dec 2026). For an Engineering department
+  (`schema.is_fet`: faculty/school says "Engineering and Technology"), `programmes_of` gives UG
+  rows `display_name` without the degree tag (`strip_degree_tag`), `degree_label` "UG - 4 Year"
+  (`degree_label`), and `no_degree_tag` (so `apply_defaults` doesn't add the tag either).
+  `degree_level` itself is unchanged; the templates show `degree_label or degree_level`.
+
 - **Law and Allied Healthcare: no DSE stream** (Dec 2026). A DSE row's pop-up asks only course
   code and title (`slots.no_stream`, set by `schema.without_top_dse`, which also drops the
   `minor_title` column from "DSE — Annexure I"). Validation applies it too (`ctx["no_stream"]`;

@@ -483,6 +483,12 @@ def programmes_of(submission: dict, department: dict | None = None):
         row["batch"] = details.get("batch", "")
         row["degree_tag"] = degree_tag(row["degree_level"])
         row["display_name"] = degree_name(row["programme_name"], row["degree_level"])
+        from .schema import is_fet, strip_degree_tag, degree_label
+        if is_fet(department) and programme_level(row["degree_level"] or "UG") == "UG" \
+                and (p.get("degree") or "UG") == "UG":
+            # FET: B.Tech carries no (Honours with Research)
+            row.update(degree_tag="", display_name=strip_degree_tag(row["programme_name"]),
+                       degree_label=degree_label(row["degree_level"]), no_degree_tag=True)
         years = degree_years(row["degree_level"])
         row["duration_years"] = years
         row["semesters"] = years * 2 if years else None
@@ -635,6 +641,8 @@ def apply_defaults(stage_key, data, programme=None, flow=False):
             return ("Minors: " + " / ".join(names)) if names else ""
         v = str(raw or "").strip()
         if name == "programme_name":
+            if (programme or {}).get("no_degree_tag"):
+                return v
             return degree_name(v, (data.get("details") or {}).get("degree_level")) if isinstance(data.get("details"), dict) else v
         return "" if name == "degree_level" else v
 
