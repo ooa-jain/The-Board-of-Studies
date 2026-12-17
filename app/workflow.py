@@ -476,6 +476,9 @@ def programmes_of(submission: dict, department: dict | None = None):
         row = {"programme_code": code, "programme_name": p.get("programme_name") or code,
                "degree": p.get("degree", ""), "category": p.get("category", "")}
         row["degree_level"] = curriculum_degree(curric, p.get("degree"))
+        from .schema import LAW_UG, is_law_ug
+        if is_law_ug({**p, "degree_level": row["degree_level"]}):
+            row["degree_level"] = LAW_UG          # Law: 10 semesters
         row["specialisation"] = details.get("specialisation", "")
         row["batch"] = details.get("batch", "")
         row["degree_tag"] = degree_tag(row["degree_level"])
@@ -917,7 +920,7 @@ def prefill_for(stage_key, department, academic_year, programme=None, submission
     start = batch_start(batches()["current"])
     years = degree_years((programme or {}).get("degree_level"))
     if start:
-        source["batch_auto"] = f"{start}-{str(start + years)[-2:]}" if years else batches()["current"]
+        source["batch_auto"] = f"{start}-{start + years}" if years else batches()["current"].replace("–", "-")
     # the year this revision is approved: the BoS meeting's, else the current batch's
     bos_year = str(source.get("bos_date") or "")[:4]
     source["revision_year"] = bos_year if bos_year.isdigit() else (str(start) if start else "")

@@ -958,6 +958,9 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
     if flow:
         from .schema import flow_stage
         stage = flow_stage(stage)
+    from .schema import LAW_UG, with_semesters
+    if stage_key == "prog_curriculum" and deg == LAW_UG:
+        stage = with_semesters(stage, 10)        # a Law UG programme: semesters 1 to 10
     if ctx.get("tracks") and stage_key == "prog_curriculum":
         # Tracks and Sub-tracks (Admin › Track based rules)
         from .schema import with_dse_basket

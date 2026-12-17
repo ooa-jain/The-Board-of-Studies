@@ -1787,7 +1787,7 @@ def app_settings():
             for b in batches()["existing"]:
                 if f"sems_{b['start']}_shown" in request.form:
                     chosen[str(b["start"])] = sorted({int(n) for n in request.form.getlist(f"sems_{b['start']}")
-                                                      if n.isdigit() and 1 <= int(n) <= 8})
+                                                      if n.isdigit() and 1 <= int(n) <= 10})
             fields["batch_semesters"] = chosen
             if bad:
                 flash("Not a batch year (use the form 2024-2025, from 2010 to 2040): "

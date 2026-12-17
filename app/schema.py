@@ -31,6 +31,7 @@ DEGREE_LEVELS = [
     "UG - 3 Year",
     "UG - 4 Year (Honours)",
     "UG - 4 Year (Honours with Research)",
+    "UG - 5 Year",
     "PG - 1 Year",
     "PG - 2 Year",
     "PG Diploma - 1 Year",
@@ -673,10 +674,13 @@ PROGRAMME_CURRICULUM = {
                  "placeholder": "For example: Analytics",
                  "help": "Each minor the programme offers — Analytics, Digital Marketing, Logistics and Supply Chain "
                          "Management … Each one gets its own list of courses in Annexure I below."},
-                # worked out, never typed: the current batch's first year to the
-                # year the programme ends (2026-29 for a 3-year UG)
-                {"name": "batch", "label": "Batch", "type": "readonly", "prefill": "batch_auto",
-                 "help": "From the current batch and the degree's duration."},
+                # the current batch's first year to the year the programme ends
+                # (2026-2029 for a 3-year UG), until the department types its own:
+                # numbers only, "23-24" read as 2023-2024 (normalise_batch)
+                {"name": "batch", "label": "Batch", "type": "text", "prefill": "batch_auto",
+                 "placeholder": "2026-2029", "inputmode": "numeric", "batch_years": True,
+                 "help": "Type the years in numbers only, as 2026-2029. A short form is understood: "
+                         "23-24 becomes 2023-2024; 2026 alone runs to the end of the degree."},
             ],
         },
         {
@@ -1017,6 +1021,33 @@ def batch_key(start: int) -> str:
     return f"prog_syllabus_b{start}"
 
 
+def normalise_batch(text, years=None) -> str:
+    """A batch typed in Programme details as "YYYY-YYYY": numbers only;
+    "23-24" or "2023-24" becomes 2023-2024, and a year alone runs `years` on
+    (2026 for a 3-year degree: 2026-2029). "" when it cannot be read."""
+    nums = re.findall(r"\d+", str(text or ""))
+    def full(n):
+        if len(n) == 2:
+            return 2000 + int(n)
+        return int(n) if len(n) == 4 else None
+    if not nums or len(nums) > 2:
+        return ""
+    start = full(nums[0])
+    if not start or not 1990 <= start <= 2099:
+        return ""
+    if len(nums) == 2:
+        end = full(nums[1])
+        if end is None and len(nums[1]) == 1:
+            end = start - start % 10 + int(nums[1])
+            if end <= start:
+                end += 10
+    else:
+        end = start + int(years) if years else None
+    if not end or end <= start:
+        return ""
+    return f"{start}-{end}"
+
+
 def batch_start(label) -> int | None:
     """2024 from "2024-2025", "2024–25", "2024 to 2025" or 2024."""
     import re
@@ -1187,6 +1218,8 @@ def for_level(stage: dict, degree_level) -> dict:
     import copy
     if stage and stage.get("existing_batch"):
         # an earlier batch's course list follows the programme's level too
+        if degree_level == LAW_UG:
+            return with_semesters(stage, 10)
         if not (is_pg(degree_level) or degree_level == "UG - 3 Year"):
             return stage
         # a PG programme has no minors
@@ -1289,7 +1322,8 @@ def programme_level(degree_level: str) -> str:
 def degree_tag(degree_level) -> str:
     """What a UG programme's name carries: (3 Years), (Honours) or (Honours with Research)."""
     return {"UG - 3 Year": "3 Years", "UG - 4 Year (Honours)": "Honours",
-            "UG - 4 Year (Honours with Research)": "Honours with Research"}.get(degree_level or "", "")
+            "UG - 4 Year (Honours with Research)": "Honours with Research",
+            LAW_UG: "5 Years"}.get(degree_level or "", "")
 
 
 # "(Honours)", "(3 Years)" — or one typed without its closing bracket
@@ -1308,8 +1342,42 @@ def degree_name(name, degree_level) -> str:
     return f"{_DEGREE_SUFFIX.sub('', name)} ({tag})"
 
 
+# a Law UG programme (B.A. LL.B., B.B.A. LL.B., LL.B. (Hons)): 10 semesters in one flow
+LAW_UG = "UG - 5 Year"
+
+
+def is_law_ug(programme) -> bool:
+    """A UG programme of Law: a Bachelor of Laws (LL.B.) name, or its code."""
+    p = programme if isinstance(programme, dict) else {}
+    if str(p.get("degree") or p.get("level") or "UG").upper() not in ("UG", ""):
+        return False
+    if str(p.get("degree_level") or "").startswith("PG"):
+        return False
+    code = str(p.get("programme_code") or "").strip().upper()
+    names = " ".join(str(p.get(k) or "") for k in ("programme_name", "display_name", "name"))
+    return code in ("BALLBH", "BBALLB", "LLBHON") or bool(
+        re.search(r"\bbachelor\s+of\s+laws\b|\bLL\.?\s?B\b", names, re.I))
+
+
+def with_semesters(stage: dict, n: int) -> dict:
+    """Every semester column of the form offers semesters 1 to n (a Law UG
+    programme: 10); the help that says "1 to 8" says so too."""
+    import copy
+    if not stage or n == 8:
+        return stage
+    s = copy.deepcopy(stage)
+    for sec in s.get("sections", []):
+        for c in sec.get("columns") or []:
+            if c.get("name") == "semester" and c.get("max") in (6, 8, 10):
+                c["max"], c["choices"] = n, list(range(1, n + 1))
+        if sec.get("help"):
+            sec["help"] = sec["help"].replace("semesters 1 to 8", f"semesters 1 to {n}")
+    s["semesters"] = n
+    return s
+
+
 def degree_years(degree_level: str):
-    m = {"UG - 3 Year": 3, "UG - 4 Year (Honours)": 4, "UG - 4 Year (Honours with Research)": 4,
+    m = {"UG - 3 Year": 3, "UG - 4 Year (Honours)": 4, "UG - 4 Year (Honours with Research)": 4, LAW_UG: 5,
          "PG - 1 Year": 1, "PG - 2 Year": 2, "PG Diploma - 1 Year": 1}
     return m.get(degree_level)
 
@@ -1513,9 +1581,34 @@ def track_mode(department, programme=None) -> str:
     return mode
 
 
+def no_top_dse(department) -> bool:
+    """Law and Allied Healthcare: No UGC with no Tracks and Sub-tracks, and no
+    DSE box under Programme details (each DSE course is typed in its DSE
+    row's pop-up)."""
+    d = department or {}
+    where = " ".join(str(d.get(k) or "") for k in ("dept_name", "school"))
+    return bool(re.search(r"\blaw\b|allied\s+health", where, re.I))
+
+
+def without_top_dse(stage: dict) -> dict:
+    """Programme details without the DSE streams box (kept, hidden)."""
+    import copy
+    if not stage:
+        return stage
+    s = copy.deepcopy(stage)
+    for sec in s.get("sections", []):
+        if sec.get("key") == "details":
+            for f in sec.get("fields") or []:
+                if f.get("name") == "minor_streams":
+                    f["hidden"] = True
+    return s
+
+
 def _department_track_mode(department) -> str:
     d = department or {}
     rule = credit_mode(d)
+    if rule == "flow" and no_top_dse(d):
+        return "flow_plain"            # Law and Allied Healthcare: no Tracks and Sub-tracks
     v = d.get("track_mode") or d.get("test_mode")
     if v in TRACK_MODES_ALL and mode_rule(v) == ("flow" if rule == "flow" else "ugc"):
         return v

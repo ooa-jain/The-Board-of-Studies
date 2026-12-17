@@ -1805,6 +1805,40 @@
     paint();
   }
 
+  /* Programme details › Batch: numbers only, written YYYY-YYYY — "23-24" is
+     2023-2024, a year alone runs to the end of the degree (as the server's
+     normalise_batch). */
+  function normaliseBatch(text, years) {
+    const nums = String(text || "").match(/\d+/g) || [];
+    const full = n => n.length === 2 ? 2000 + +n : n.length === 4 ? +n : null;
+    if (!nums.length || nums.length > 2) return "";
+    const start = full(nums[0]);
+    if (!start || start < 1990 || start > 2099) return "";
+    let end = null;
+    if (nums.length === 2) {
+      end = full(nums[1]);
+      if (end === null && nums[1].length === 1) { end = start - start % 10 + +nums[1]; if (end <= start) end += 10; }
+    } else if (years) end = start + years;
+    return end && end > start ? `${start}-${end}` : "";
+  }
+  function batchYears(input, onChange, def) {
+    input.inputMode = "numeric";
+    input.maxLength = 9;
+    input.addEventListener("keydown", e => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key.length > 1) return;   // arrows, Backspace, Tab …
+      if (!/[0-9-]/.test(e.key)) e.preventDefault();                        // no letters
+    });
+    input.addEventListener("input", () => {
+      const clean = input.value.replace(/[^0-9-]/g, "");
+      if (clean !== input.value) input.value = clean;                       // a paste with letters
+    });
+    input.addEventListener("blur", () => {
+      const years = typeof def.batch_years === "number" ? def.batch_years : null;   // the degree's duration
+      const fixed = normaliseBatch(input.value, years);
+      if (fixed && fixed !== input.value) { input.value = fixed; onChange(fixed); }
+    });
+  }
+
   function makeInput(def, value, onChange) {
     let input;
     if (def.type === "fixed") return fixedBlock(def);
@@ -1850,6 +1884,7 @@
     if (def.required) input.setAttribute("aria-required", "true");
     if (CTX.readonly) { input.disabled = true; }
     constrain(input, def);
+    if (def.batch_years) batchYears(input, onChange, def);
 
     if (def.type === "file") {
       input.className = "sr-only";

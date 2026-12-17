@@ -142,6 +142,24 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Law UG = 10 semesters; Law and Allied Healthcare: no top DSE; Batch typed** (Dec 2026).
+  - **Law UG:**
+    - `schema.LAW_UG = "UG - 5 Year"` (in `DEGREE_LEVELS`; `degree_years` 5; tag "5 Years").
+    - `is_law_ug(programme)` matches "Bachelor of Laws" / "LL.B." in the name, or the codes
+      BALLBH, BBALLB and LLBHON.
+    - `programmes_of` sets the degree. `with_semesters(stage, 10)` widens every semester
+      column (dept page, validation and an earlier batch's list).
+    - The Settings semester boxes go 1–10; Word roman numerals go to X.
+  - **Law and Allied Healthcare:** `no_top_dse(dept)` matches "law" or "allied health" in the
+    department or school name.
+    - `_department_track_mode` gives them "flow_plain": no Tracks and Sub-tracks, whatever
+      Track based rules says.
+    - `without_top_dse` hides the DSE streams box. The pop-up still adds each stream to it.
+  - **Batch:** Programme details › Batch is now a text box (prefill "2026-2029", full years).
+    - `schema.normalise_batch(text, years)` on save (`dept._pin_frozen`): "23-24" becomes
+      "2023-2024", a year alone runs the degree's years, and anything unreadable is kept as
+      typed.
+    - stage.js `batchYears` lets in only digits and "-", and normalises the box on blur.
 - **No UGC "with track": every programme has Tracks and Sub-tracks** (Dec 2026).
   - This reverses the BCA-only rule below, for No UGC only: `schema.NO_TRACK_MODE` is now
     `{"ugc_tracks": "ugc"}`, so `track_mode` keeps "flow" for any programme.

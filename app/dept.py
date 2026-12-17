@@ -772,10 +772,24 @@ def stage(stage_key, programme_code=None):
     if stage_def.get("existing_batch"):
         page_stage = _batch_semesters(page_stage, programme)
     # a "No UGC" department: a UG structure is one flow, semesters 1 to 8
-    from .schema import flow_rows, flow_stage, has_tracks, is_flow
+    from .schema import LAW_UG as LAW_UG_DEG, flow_rows, flow_stage, has_tracks, is_flow, with_semesters
     flow = stage_key == "prog_curriculum" and is_flow(dept) and page_stage.get("level") != "PG"
     if flow:
         page_stage = flow_stage(page_stage)
+    if stage_key == "prog_curriculum" and deg == LAW_UG_DEG:
+        # a Law UG programme: semesters 1 to 10
+        page_stage = with_semesters(page_stage, 10)
+    if stage_key == "prog_curriculum":
+        # Programme details › Batch: a year typed alone runs to the end of the degree
+        from .schema import degree_years
+        yrs = degree_years((programme or {}).get("degree_level") or deg)
+        if yrs:
+            import copy
+            page_stage = copy.deepcopy(page_stage)
+            for sec in page_stage["sections"]:
+                for f in sec.get("fields") or []:
+                    if f.get("name") == "batch":
+                        f["batch_years"] = yrs
         calc = {**calc, "flow": True, "track": None, "required_total": None}
         credit_matrix = None
     # Tracks and Sub-tracks, and the structure's slot rows, as Admin › Track based rules sets the
@@ -799,6 +813,9 @@ def stage(stage_key, programme_code=None):
             page_stage = with_batch_slots(page_stage, "pg" if is_pg(deg) else "ugc")
     if stage_key == "prog_curriculum" and page_stage.get("level") != "PG":
         page_stage = with_slots(page_stage, mode)
+        from .schema import no_top_dse, without_top_dse
+        if no_top_dse(dept):
+            page_stage = without_top_dse(page_stage)    # Law and Allied Healthcare: no DSE box on top
         # Admin › Rules & UGC: no Honours — the 3-year degree only
         from .schema import honours_on, without_honours
         if not honours_on(dept):
@@ -1089,6 +1106,13 @@ def _pin_frozen(stage_key, data, dept, sub, programme):
     """A frozen section is whatever the Office's record says, whatever the
     page sent."""
     stage_def = STAGE_BY_KEY.get(stage_key) or {}
+    # Programme details › Batch: "YYYY-YYYY" in numbers, whatever was typed ("23-24": 2023-2024)
+    details = data.get("details") if stage_key == "prog_curriculum" else None
+    if isinstance(details, dict) and str(details.get("batch") or "").strip():
+        from .schema import degree_years, normalise_batch
+        fixed = normalise_batch(details["batch"], degree_years((programme or {}).get("degree_level")))
+        if fixed:
+            data["details"] = {**details, "batch": fixed}
     frozen = [s["key"] for s in stage_def.get("sections", []) if s.get("frozen")]
     if frozen:
         pinned = prefill_for(stage_key, dept, _year(), programme, sub, readonly_only=True)

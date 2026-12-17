@@ -1245,7 +1245,7 @@ def test_flow_maps_one_departments_data_between_stages(app, client):
     assert flows["bos_date"]["value"] == "2026-03-12"
     assert flows["bos_date"]["to"] == ["prog_syllabus"]
     assert flows["courses"]["to"] == ["prog_syllabus", "prog_revision"]
-    assert flows["batch"]["value"] == "2026-29"
+    assert flows["batch"]["value"] == "2026-2029"          # typed 2026-29: kept as YYYY-YYYY
     assert flows["credits"]["value"] == "4 credits"
     assert "syllabus_change" not in flows
 
@@ -1335,16 +1335,18 @@ def test_course_revision_is_the_revision_template(app, client):
     assert row["year_previous"] == "2025"
     assert row["modules"][0]["revised"].startswith("Introduction (12 Hrs)")
     assert row["modules"][0]["previous"].startswith("Introduction (10 Hrs)")
-def test_batch_is_worked_out_not_asked(app, client):
+def test_batch_is_worked_out_until_typed_as_yyyy_yyyy(app, client):
     _through_bos_documents(app, client)
-    client.post("/department/api/prog_curriculum/BCMREG/save",
-                json={"details": {"degree_level": "UG - 3 Year", "batch": "1999-00"}})
     page = client.get("/department/stage/prog_curriculum/BCMREG").get_data(as_text=True)
-    assert _stage_data(page)["details"]["batch"] == "2026-29"
+    assert _stage_data(page)["details"]["batch"] == "2026-2029"       # worked out, in full years
+    client.post("/department/api/prog_curriculum/BCMREG/save",
+                json={"details": {"degree_level": "UG - 3 Year", "batch": "23-26"}})
+    page = client.get("/department/stage/prog_curriculum/BCMREG").get_data(as_text=True)
+    assert _stage_data(page)["details"]["batch"] == "2023-2026"       # typed short: read as full years
     client.post("/department/api/prog_curriculum/MCMNEW/save",
                 json={"details": {"degree_level": "PG Diploma - 1 Year"}})
     page = client.get("/department/stage/prog_curriculum/MCMNEW").get_data(as_text=True)
-    assert _stage_data(page)["details"]["batch"] == "2026-27"
+    assert _stage_data(page)["details"]["batch"] == "2026-2027"
 
 
 def test_signing_in_goes_straight_to_the_department_home(app, client):

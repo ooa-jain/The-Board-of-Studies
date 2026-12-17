@@ -724,7 +724,7 @@ def _pg_semester_tables(doc, rows, width):
     the marks, then a SEMESTER I row — as the PG Course Matrix lays them out
     (plain, with bold heads)."""
     from .schema import PG_CATEGORY_LABELS
-    roman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
+    roman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
     for s in _sems(rows):
         rs = sorted([r for r in rows if _num(r.get("semester")) == s],
                     key=lambda r: (PG_ORDER.get(r.get("nep_category"), 99), str(r.get("course_code") or "")))
@@ -738,7 +738,7 @@ def _pg_semester_tables(doc, rows, width):
         for i, h in enumerate(("Course Code", "Course Title", "Category", "Credits",
                                "Continuous Assessment Marks", "Term End Examination Marks", "Total Marks")):
             _write(hr[i], h, bold=True, size=9, align=WD_ALIGN_PARAGRAPH.CENTER)
-        _band(t, f"SEMESTER {roman[int(s) - 1] if 0 < int(s) <= 8 else s}", "FFFFFF")
+        _band(t, f"SEMESTER {roman[int(s) - 1] if 0 < int(s) <= 10 else s}", "FFFFFF")
         for r in rs:
             cells = t.add_row().cells
             cat = r.get("nep_category") or ""

@@ -75,7 +75,7 @@
             <div class="batch-sems-row">
               <span class="batch-tag">Batch of {{ b.label }}</span>
               <input type="hidden" name="sems_{{ b.start }}_shown" value="1">
-              {% for n in range(1, 9) %}
+              {% for n in range(1, 11) %}
               <label class="batch-sem"><input type="checkbox" name="sems_{{ b.start }}" value="{{ n }}"
                      {% if n in b.semesters %}checked{% endif %}><span>{{ n }}</span></label>
               {% endfor %}
