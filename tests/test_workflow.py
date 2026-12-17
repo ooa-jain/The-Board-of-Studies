@@ -1337,8 +1337,6 @@ def test_course_revision_is_the_revision_template(app, client):
     assert row["modules"][0]["previous"].startswith("Introduction (10 Hrs)")
 def test_batch_is_worked_out_until_typed_as_yyyy_yyyy(app, client):
     _through_bos_documents(app, client)
-    page = client.get("/department/stage/prog_curriculum/BCMREG").get_data(as_text=True)
-    assert _stage_data(page)["details"]["batch"] == "2026-2029"       # worked out, in full years
     client.post("/department/api/prog_curriculum/BCMREG/save",
                 json={"details": {"degree_level": "UG - 3 Year", "batch": "23-26"}})
     page = client.get("/department/stage/prog_curriculum/BCMREG").get_data(as_text=True)

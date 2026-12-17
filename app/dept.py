@@ -592,6 +592,10 @@ def stage(stage_key, programme_code=None):
             # a section the draft has never held opens with its prefill
             for key, value in prefill_for(stage_key, dept, _year(), programme, sub).items():
                 data.setdefault(key, value)
+                # a box left empty (Programme details › Batch) opens with its worked-out value
+                if isinstance(value, dict) and isinstance(data.get(key), dict) and key == "details" \
+                        and not str(data[key].get("batch") or "").strip() and value.get("batch"):
+                    data[key] = {**data[key], "batch": value["batch"]}
         # read-only values follow the record they are copied from
         for key, vals in prefill_for(stage_key, dept, _year(), programme, sub,
                                      readonly_only=True).items():

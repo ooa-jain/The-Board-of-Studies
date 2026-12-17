@@ -1586,8 +1586,7 @@ def no_top_dse(department) -> bool:
     DSE box under Programme details (each DSE course is typed in its DSE
     row's pop-up)."""
     d = department or {}
-    where = " ".join(str(d.get(k) or "") for k in ("dept_name", "school"))
-    return bool(re.search(r"\blaw\b|allied\s+health", where, re.I))
+    return bool(re.search(r"\blaw\b|allied\s+health", str(d.get("dept_name") or ""), re.I))
 
 
 def without_top_dse(stage: dict) -> dict:
