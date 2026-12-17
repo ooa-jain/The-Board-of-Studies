@@ -1065,7 +1065,9 @@ def course_fill_source(submission, programme_code):
     from .schema import track_slots
     structure = [x for x in data.get("semester_structure") or [] if isinstance(x, dict)]
     nth = {}
-    for r, label in basket_courses(data, {"programme_code": programme_code}):
+    dept = get_db().departments.find_one({"dept_code": submission.get("dept_code")}) \
+        if submission.get("dept_code") else None
+    for r, label in basket_courses(data, {"programme_code": programme_code}, dept):
         key = (r.get("elective_track"), r.get("elective_subtrack"), str(r.get("semester")))
         k = nth[key] = nth.get(key, -1) + 1
         slots = track_slots(structure, r.get("semester")) if r.get("semester") else []
@@ -1119,14 +1121,16 @@ def slot_courses(rows, minors):
     return out
 
 
-def basket_courses(curriculum, programme=None):
+def basket_courses(curriculum, programme=None, department=None):
     """The DSE basket's coded courses, under a track switched on and one of
     its sub-tracks, each with its label "Professional › Full-Stack". Only a
-    BCA programme has Tracks and Sub-tracks (a basket another programme
-    saved before counts for nothing)."""
-    from .schema import is_bca, track_tree
+    programme with Tracks and Sub-tracks counts (has_tracks: any programme of
+    a No UGC department with track, a BCA one under UGC with track); a basket
+    another programme saved before counts for nothing."""
+    from .schema import has_tracks, is_bca, track_tree
     details = ((curriculum or {}).get("details") or {}) if isinstance((curriculum or {}).get("details"), dict) else {}
-    if not is_bca({**details, **(programme or {})}):
+    who = {**details, **(programme or {})}
+    if not (has_tracks(department, who) if department is not None else is_bca(who)):
         return []
     tree = track_tree(details.get("dse_tracks"))
     out = []

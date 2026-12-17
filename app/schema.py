@@ -1496,16 +1496,17 @@ def is_bca(programme) -> bool:
         or bool(re.match(r"\s*BCA\b", names))
 
 
-# a mode with Tracks and Sub-tracks, as a programme that has none files it
-NO_TRACK_MODE = {"ugc_tracks": "ugc", "flow": "flow_plain"}
+# a mode with Tracks and Sub-tracks, as a programme that has none files it: UGC with
+# track is for BCA programmes only; No UGC with track ("flow") is for every programme
+NO_TRACK_MODE = {"ugc_tracks": "ugc"}
 
 
 def track_mode(department, programme=None) -> str:
     """"ugc", "ugc_tracks" or "flow": the Office's choice for the department
     (Track based rules; the test login's Mode), kept in step with its UGC /
-    No UGC rule — or else that rule's own mode. Given a programme: Tracks and
-    Sub-tracks are for BCA programmes only, so any other programme of a
-    department "with track" files as the same rule "no track"."""
+    No UGC rule — or else that rule's own mode. Given a programme: under UGC
+    with track, Tracks and Sub-tracks are for BCA programmes only (any other
+    programme files as UGC); No UGC with track gives every programme them."""
     mode = _department_track_mode(department)
     if programme is not None and mode in NO_TRACK_MODE and not is_bca(programme):
         return NO_TRACK_MODE[mode]
@@ -1554,8 +1555,8 @@ def without_honours(stage: dict) -> dict:
 
 
 def has_tracks(department, programme=None) -> bool:
-    """Tracks and Sub-tracks: UGC with track, or Non-UGC with track — and,
-    given a programme, only a BCA programme."""
+    """Tracks and Sub-tracks: Non-UGC with track (every programme), or UGC
+    with track (given a programme, only a BCA programme)."""
     return track_mode(department, programme) in TRACK_MODES
 
 

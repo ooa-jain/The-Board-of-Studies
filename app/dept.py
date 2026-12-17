@@ -682,7 +682,7 @@ def stage(stage_key, programme_code=None):
                                                 "title": title}
         # the DSE basket's courses (the test department): grouped by track
         from .workflow import basket_courses
-        for r, label in basket_courses(cur, programme):
+        for r, label in basket_courses(cur, programme, dept):
             for code, title in course_options(r.get("course_code"), r.get("course_title")):
                 if code.upper() not in course_map:
                     course_map[code.upper()] = {"semester": r.get("semester"),

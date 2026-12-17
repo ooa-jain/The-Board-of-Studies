@@ -149,6 +149,23 @@ def test_basket_courses_are_in_syllabus_and_revision(app, client):
     assert "DSE basket \\u00b7 Professional" in page or "DSE basket · Professional" in page
 
 
+def test_a_b_com_basket_reaches_its_syllabus_under_no_ugc_with_track_only(app, client):
+    from app.db import get_db
+    from app.workflow import course_fill_source
+    login(client, *_test_dept(app, "flow"))
+    body = {"details": {"dse_tracks": {"Professional": ["Full-Stack Developer"]}},
+            "semester_structure": [_row(1, "Major (Core)", "C1")] + SLOTS, "dse_basket": BASKET}
+    client.post("/department/api/prog_curriculum/BCMREG/save", json=body)
+    with app.app_context():
+        sub = get_db().submissions.find_one({"dept_code": "TEST"})
+        fill = {r["course_code"]: r for r in course_fill_source(sub, "BCMREG")}
+        assert fill["TC501"]["track"] == "Professional › Full-Stack Developer"
+        # UGC with track: a B.Com has no tracks, its old basket counts for nothing
+        get_db().departments.update_one({"dept_code": "TEST"}, {"$set": {
+            "test_mode": "ugc_tracks", "track_mode": "ugc_tracks", "credit_rules": "ugc"}})
+        assert "TC501" not in {r["course_code"] for r in course_fill_source(sub, "BCMREG")}
+
+
 def test_the_dse_basket_is_in_the_curriculum_document(app, client):
     import io
     from docx import Document
@@ -195,7 +212,7 @@ def test_admin_chooses_what_the_test_login_copies(app, client):
     assert "test-settings" in page
 
 
-def test_other_no_ugc_departments_have_dse_tracks_for_bca_only(app, client):
+def test_other_no_ugc_departments_have_dse_tracks_for_every_programme(app, client):
     from app.db import get_db
     u, p = make_department(app, "COM", "Department of Commerce", "School of Law")
     with app.app_context():
@@ -209,11 +226,11 @@ def test_other_no_ugc_departments_have_dse_tracks_for_bca_only(app, client):
     assert stage["slots"]["label"] == "Track Specialisation"
     struct = next(s for s in stage["sections"] if s["key"] == "semester_structure")
     assert "elective_track" not in [c["name"] for c in struct["columns"]]
-    # its B.Com: no Tracks and Sub-tracks — DSE slots and the DSE annexure (Non-UGC — no track)
+    # its B.Com too: No UGC with track gives every programme Tracks and Sub-tracks
     bcom, _ = _stage(client, "BCMREG")
     keys = [s["key"] for s in bcom["sections"]]
-    assert bcom.get("flow") is True and not bcom.get("tracks") and "dse_basket" not in keys
-    assert bcom["slots"]["label"] == "DSE" and "minors" in keys
+    assert bcom.get("flow") is True and bcom.get("tracks") is True and "dse_basket" in keys
+    assert bcom["slots"]["label"] == "Track Specialisation" and "minors" not in keys
 
 
 def test_test_login_puts_the_test_department_on_no_ugc_with_btech(app, client):
@@ -246,7 +263,7 @@ def test_an_existing_test_department_is_brought_up_to_date(app):
         assert len(codes) == len(set(codes))
 
 
-def test_tracks_are_for_bca_programmes_only():
+def test_tracks_are_for_every_no_ugc_programme_and_bca_only_under_ugc():
     from app.schema import has_tracks, is_bca, track_mode
     assert is_bca({"programme_code": "BCACOM"}) and is_bca({"programme_name": "BCA - General"})
     assert is_bca({"programme_code": "TDEMOBCA", "programme_name": "Demo Programme — Bachelor of Computer Applications"})
@@ -254,7 +271,10 @@ def test_tracks_are_for_bca_programmes_only():
     assert not is_bca({"programme_code": "MCACOM", "programme_name": "Master of Computer Applications"})
     flow, ugc = {"credit_rules": "flow", "track_mode": "flow"}, {"credit_rules": "ugc", "track_mode": "ugc_tracks"}
     assert track_mode(flow, {"programme_code": "BCACOM"}) == "flow" and has_tracks(flow, {"programme_code": "BCACOM"})
-    assert track_mode(flow, {"programme_code": "BTCSES"}) == "flow_plain" and not has_tracks(flow, {"programme_code": "BTCSES"})
+    # No UGC with track: every programme
+    assert track_mode(flow, {"programme_code": "BTCVES"}) == "flow" and has_tracks(flow, {"programme_code": "BTCVES"})
+    # UGC with track: BCA only
+    assert not has_tracks(ugc, {"programme_code": "BCMREG"}) and has_tracks(ugc, {"programme_code": "BCAREG"})
     assert track_mode(ugc, {"programme_code": "BCMREG"}) == "ugc" and track_mode(ugc, {"programme_code": "BCAREG"}) == "ugc_tracks"
     assert track_mode(flow) == "flow"            # the department's own choice, as Admin › Track based rules shows it
 
@@ -266,7 +286,7 @@ def _batch_stage(client, code, key="prog_syllabus_b2025"):
     return stage, data
 
 
-def test_a_bca_programme_has_its_tracks_in_every_earlier_batch_and_no_other_programme_does(app, client):
+def test_a_track_programme_has_its_tracks_in_every_earlier_batch(app, client):
     import io
     from docx import Document
     from app.db import get_db
@@ -289,11 +309,14 @@ def test_a_bca_programme_has_its_tracks_in_every_earlier_batch_and_no_other_prog
             assert details["title"].startswith("Tracks and Sub-tracks — Batch of")
             assert [f["name"] for f in details["fields"]] == ["dse_tracks"]
             assert data["details"]["dse_tracks"] == {"Professional": [], "Entrepreneurship": [], "Research": []}
-            # a B.Com of the same department: no Tracks and Sub-tracks in its earlier batch
             other, _ = _batch_stage(client, "BCMREG", key)
-            # (a batch of the whole syllabus has semesters 3 and 4: its Minor buckets)
-            assert not other.get("tracks") and [s["key"] for s in other["sections"]] == [
-                "batch_courses", "minors", "courses", "revision_courses"]
+            if mode == "flow":
+                # No UGC with track: a B.Com has its tracks too
+                assert other.get("tracks") is True and "dse_basket" in [s["key"] for s in other["sections"]]
+            else:
+                # UGC with track: a B.Com has none (a whole-syllabus batch: its Minor buckets)
+                assert not other.get("tracks") and [s["key"] for s in other["sections"]] == [
+                    "batch_courses", "minors", "courses", "revision_courses"]
         # the batch's tracks are checked and kept, and its Word document lists them
         body = {"batch_courses": [_row(5, "Major (Core)", "C501")], "details": {"dse_tracks": TREE},
                 "dse_basket": BASKET}

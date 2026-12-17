@@ -142,6 +142,14 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **No UGC "with track": every programme has Tracks and Sub-tracks** (Dec 2026).
+  - This reverses the BCA-only rule below, for No UGC only: `schema.NO_TRACK_MODE` is now
+    `{"ugc_tracks": "ugc"}`, so `track_mode` keeps "flow" for any programme.
+  - UGC "with track" stays BCA only; BCA is unchanged.
+  - `workflow.basket_courses(curriculum, programme, department)` counts a basket when
+    `has_tracks(department, programme)`. `course_fill_source` and `dept.py` pass the
+    department.
+  - Admin › Track based rules wording updated.
 - **A bucket's courses reach the Syllabus and Course Revision** (Dec 2026).
   - `workflow.slot_courses(rows, minors)`: each coded pop-up course whose bucket row (by
     `slot_id`) is still in the list, labelled "Minor 1 · Data Science".
