@@ -6732,6 +6732,13 @@ html[data-theme="dark"] .od-school {
   border: 1px solid #373e4c;
   background: #121519;
 }
+html[data-theme="dark"] .q-resolve-form textarea {
+  border: 1px solid #373e4c;
+}
+html[data-theme="dark"] .q-reply {
+  border-left: 3px solid #57c15d;
+  background: rgba(46, 125, 50, 0.06);
+}
 
 /* ---- erp.css ---- */
 html[data-theme="dark"] body.erp {

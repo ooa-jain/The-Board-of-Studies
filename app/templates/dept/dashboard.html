@@ -78,6 +78,19 @@
 </section>
 {% endif %}
 
+{% if query_replies %}
+<div class="office-comment q-replies" id="query-replies">
+  <div class="oc-head"><span class="oc-icon">✉</span><strong>The Office of Academic Affairs answered {{ 'your query' if query_replies|length == 1 else query_replies|length ~ ' of your queries' }}</strong></div>
+  <ul class="oc-list">
+    {% for q in query_replies %}
+    <li><strong class="mono">{{ q.ticket }}</strong> {{ q.subject or q.text[:80] }} — <span class="small muted">resolved {{ (q.resolved_at|ist).strftime('%d %b %Y') }}</span>
+      <p class="oc-text">{{ q.reply }}</p>
+      <form method="post" action="{{ url_for('dept.query_reply_seen', qid=q._id) }}" style="display:inline">
+        <button class="btn btn-ghost btn-sm" type="submit">Got it</button></form></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
 {% if open_comments %}
 <div class="office-comment">
   <div class="oc-head"><span class="oc-icon">💬</span><strong>{{ open_comments|length }} comment{{ 's' if open_comments|length != 1 }} from the Office of Academic Affairs</strong></div>

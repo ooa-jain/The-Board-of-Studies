@@ -363,6 +363,21 @@ def query_raise():
     return jsonify(ok=True, ticket=t["ticket"])
 
 
+@bp.post("/query/<qid>/seen")
+@department_required
+def query_reply_seen(qid):
+    """The department has read the Office's reply to its ticket."""
+    from bson import ObjectId
+    from .queries import mark_reply_seen
+    try:
+        oid = ObjectId(qid)
+    except Exception:
+        abort(404)
+    if not acting():                  # the Office looking in doesn't read it for them
+        mark_reply_seen(oid, _dept()["dept_code"])
+    return redirect(url_for("dept.dashboard"))
+
+
 def _screenshot(shot):
     """A screenshot's bytes and type, or why it cannot be taken."""
     from .queries import SHOT_MAX, SHOT_TYPES
@@ -512,6 +527,8 @@ def _dashboard_ctx():
                     if c.get("programme_code") else url_for("dept.stage", stage_key=c["stage"]))
         c["where"] = STAGE_BY_KEY.get(c["stage"], {}).get("title", c["stage"]) + \
             (f" · {c['programme_code']}" if c.get("programme_code") else "")
+    from .queries import unseen_replies
+    query_replies = unseen_replies(dept["dept_code"])
     drive = None                      # no Drive import on the live portal
     # each programme's steps as a row of dots
     prog_rows, prog_heads = [], []
@@ -527,7 +544,8 @@ def _dashboard_ctx():
                           "steps": shown, "url": steps[0]["url"] if steps else "#",
                           "done": all(st["status"] == "submitted" for st in needed),
                           "submitted": sum(st["status"] == "submitted" for st in needed), "parts": len(needed)})
-    return dict(dept=dept, submission=sub, open_comments=open_comments, person=_person(),
+    return dict(dept=dept, submission=sub, open_comments=open_comments, query_replies=query_replies,
+                person=_person(),
                            prog_rows=prog_rows, prog_heads=prog_heads,
                            drive=drive and {"title": drive["title"],
                                             "folder": (drive.get("source") or {}).get("folder"),

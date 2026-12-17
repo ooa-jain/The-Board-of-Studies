@@ -429,9 +429,9 @@
   {% set bar_year = current_user.year if current_user and current_user.acting and current_user.year else (app_settings.academic_year if app_settings else '') %}
   {# the right side: the portal, the year, light / dark, the bell and who is signed in #}
   {% if current_user and current_user.role == 'department' %}
-    {% set bell_n = (dept_nav or [])|selectattr('status', 'equalto', 'returned')|list|length %}
-    {% set bell_url = url_for('dept.progress_page') %}
-    {% set bell_what = 'returned for correction' %}
+    {% set bell_n = ((dept_nav or [])|selectattr('status', 'equalto', 'returned')|list|length) + (query_replies_n or 0) %}
+    {% set bell_url = url_for('dept.dashboard') ~ '#query-replies' if query_replies_n else url_for('dept.progress_page') %}
+    {% set bell_what = 'returned for correction or answered' if query_replies_n else 'returned for correction' %}
     {% set who_name = (current_user.person.name if current_user.person and current_user.person.name else current_user.name) or current_user.username %}
   {% else %}
     {% set bell_n = updates_unread or 0 %}

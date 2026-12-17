@@ -6119,3 +6119,8 @@ table.rv-flash { animation: rv-flash-t 1.6s ease-out 1; }
 .od-filters .od-find, .od-filters .od-school { margin-left: 0; width: 220px; flex: 0 0 auto; }
 .od-school { width: auto; max-width: 260px; padding: 7px 10px; border: 1px solid #d0d5dd; border-radius: 8px; font: inherit; font-size: 13px; background: var(--surface, #fff); }
 .od-edit { display: inline; margin: 0; }
+.q-resolve summary { list-style: none; cursor: pointer; display: inline-block; }
+.q-resolve summary::-webkit-details-marker { display: none; }
+.q-resolve-form { display: grid; gap: 6px; margin-top: 6px; min-width: 240px; }
+.q-resolve-form textarea { width: 100%; font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid #d0d5dd; border-radius: 8px; }
+.q-reply { margin-top: 6px; padding: 6px 8px; border-left: 3px solid #2e7d32; background: rgba(46,125,50,.06); font-size: 13px; }

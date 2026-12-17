@@ -247,27 +247,56 @@ def _payload(kind, note):
             "link": _link(note)}
 
 
+def smtp_servers(c=None) -> list[dict]:
+    """The mail servers to try, in order: SMTP_* then SMTP_FALLBACK_*
+    (port 465 means SSL)."""
+    c = c if c is not None else current_app.config
+    out = []
+    if c.get("SMTP_HOST") and c.get("SMTP_FROM"):
+        out.append({"host": c["SMTP_HOST"], "port": c.get("SMTP_PORT") or 587, "user": c.get("SMTP_USER"),
+                    "password": c.get("SMTP_PASSWORD") or "", "from": c["SMTP_FROM"],
+                    "ssl": bool(c.get("SMTP_SSL")) or c.get("SMTP_PORT") == 465})
+    if c.get("SMTP_FALLBACK_HOST") and c.get("SMTP_FALLBACK_FROM"):
+        port = c.get("SMTP_FALLBACK_PORT") or 465
+        out.append({"host": c["SMTP_FALLBACK_HOST"], "port": port, "user": c.get("SMTP_FALLBACK_USER"),
+                    "password": c.get("SMTP_FALLBACK_PASSWORD") or "", "from": c["SMTP_FALLBACK_FROM"],
+                    "ssl": port == 465})
+    return out
+
+
 def smtp_ready():
-    c = current_app.config
-    return bool(c.get("SMTP_HOST") and c.get("SMTP_FROM"))
+    return bool(smtp_servers())
+
+
+def deliver_mail(to, subject, body, c=None) -> None:
+    """Send one mail through the first server that takes it; raises the
+    last error when none does."""
+    servers = smtp_servers(c)
+    if not servers:
+        raise RuntimeError("Email is not set up on the server — add SMTP_HOST and SMTP_FROM "
+                           "(or SMTP_FALLBACK_*) to .env.")
+    last = None
+    for sv in servers:
+        try:
+            msg = EmailMessage()
+            msg["Subject"], msg["From"], msg["To"] = subject, sv["from"], ", ".join(to)
+            msg.set_content(body)
+            cls = smtplib.SMTP_SSL if sv["ssl"] else smtplib.SMTP
+            with cls(sv["host"], sv["port"], timeout=20) as s:
+                if not sv["ssl"]:
+                    s.starttls()
+                if sv["user"]:
+                    s.login(sv["user"], sv["password"])
+                s.send_message(msg)
+            return
+        except Exception as e:              # try the next server
+            last = e
+    raise last
 
 
 def _send_email(to, note):
-    c = current_app.config
-    if not smtp_ready():
-        raise RuntimeError("Email is not set up on the server — add SMTP_HOST and SMTP_FROM to .env.")
-    msg = EmailMessage()
-    msg["Subject"] = "BoS Portal: " + note["text"][:150]
-    msg["From"] = c["SMTP_FROM"]
-    msg["To"] = ", ".join(to)
-    msg.set_content(message(note) + "\n\n— BoS Academic Portal, Office of Academic Affairs")
-    cls = smtplib.SMTP_SSL if c.get("SMTP_SSL") else smtplib.SMTP
-    with cls(c["SMTP_HOST"], c["SMTP_PORT"], timeout=20) as s:
-        if not c.get("SMTP_SSL"):
-            s.starttls()
-        if c.get("SMTP_USER"):
-            s.login(c["SMTP_USER"], c["SMTP_PASSWORD"])
-        s.send_message(msg)
+    deliver_mail(to, "BoS Portal: " + note["text"][:150],
+                 message(note) + "\n\n— BoS Academic Portal, Office of Academic Affairs")
 
 
 def send_one(conn, note):

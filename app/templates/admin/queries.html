@@ -34,16 +34,31 @@
       <td>{% if q.kind == 'bug' %}<span class="sh-pill is-returned">Bug</span>{% if q.where %} <span class="small muted">in {{ q.where }}</span>{% endif %}<br>
           {% elif q.where %}<span class="sh-pill">Query</span> <span class="small muted">about {{ q.where }}</span><br>{% endif %}
         {% if q.subject %}<strong>{{ q.subject }}</strong><br>{% endif %}<span class="q-text">{{ q.text }}</span>
-        {% if q.page %}<div class="small muted mono">{{ q.page }}</div>{% endif %}</td>
+        {% if q.page %}<div class="small muted mono">{{ q.page }}</div>{% endif %}
+        {% if q.reply %}<div class="q-reply"><strong>Reply{% if q.resolved_by %} from {{ q.resolved_by }}{% endif %}:</strong> {{ q.reply }}
+          {% if q.reply_seen %}<span class="small muted">· read by the department</span>{% endif %}</div>{% endif %}</td>
       <td>{% if q.screenshot %}<a href="{{ url_for('admin.query_screenshot', qid=q._id) }}" target="_blank" rel="noopener" class="q-shot">
           <img src="{{ url_for('admin.query_screenshot', qid=q._id) }}" alt="Screenshot for {{ q.ticket }}" loading="lazy"></a>{% else %}<span class="muted">—</span>{% endif %}</td>
       <td><span class="sh-pill is-{{ 'submitted' if q.status == 'resolved' else 'returned' }}">{{ 'Resolved' if q.status == 'resolved' else 'Open' }}</span>
         {% if q.status == 'resolved' and q.resolved_at %}<div class="small muted">{{ (q.resolved_at|ist).strftime('%d %b') }}</div>{% endif %}</td>
       <td>{% if can('comments', 'edit') %}
+        {% if q.status == 'resolved' %}
         <form method="post" action="{{ url_for('admin.query_status', qid=q._id) }}">
-          <input type="hidden" name="status" value="{{ 'open' if q.status == 'resolved' else 'resolved' }}">
-          <button class="btn btn-ghost btn-sm">{{ 'Reopen' if q.status == 'resolved' else 'Mark resolved' }}</button>
-        </form>{% endif %}</td>
+          <input type="hidden" name="status" value="open">
+          <button class="btn btn-ghost btn-sm">Reopen</button>
+        </form>
+        {% else %}
+        <details class="q-resolve">
+          <summary class="btn btn-ghost btn-sm">Mark resolved</summary>
+          <form method="post" action="{{ url_for('admin.query_status', qid=q._id) }}" class="q-resolve-form">
+            <input type="hidden" name="status" value="resolved">
+            <label class="small" for="reply-{{ q._id }}">Reply to the department (optional)</label>
+            <textarea id="reply-{{ q._id }}" name="reply" rows="3" maxlength="3000"
+                      placeholder="They see it on their home page and get it by e-mail."></textarea>
+            <button class="btn btn-sm" type="submit">Resolve{{ ' and send' }}</button>
+          </form>
+        </details>
+        {% endif %}{% endif %}</td>
     </tr>
     {% else %}
     <tr><td colspan="8" class="empty">{{ 'No open queries.' if show == 'open' else 'No queries here.' }}</td></tr>

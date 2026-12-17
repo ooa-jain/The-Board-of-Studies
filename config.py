@@ -63,6 +63,14 @@ class Config:
     SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
     SMTP_FROM = os.getenv("SMTP_FROM", "") or os.getenv("SMTP_USER", "")
     SMTP_SSL = _bool("SMTP_SSL", False)       # True for port 465
+    # a second mail server, tried when the first is not set or fails (e.g. Hostinger)
+    SMTP_FALLBACK_HOST = os.getenv("SMTP_FALLBACK_HOST", "")
+    SMTP_FALLBACK_PORT = int(os.getenv("SMTP_FALLBACK_PORT", "465"))
+    SMTP_FALLBACK_USER = os.getenv("SMTP_FALLBACK_USER", "")
+    SMTP_FALLBACK_PASSWORD = os.getenv("SMTP_FALLBACK_PASSWORD", "") or os.getenv("SMTP_PASSWORD", "")
+    SMTP_FALLBACK_FROM = os.getenv("SMTP_FALLBACK_FROM", "") or os.getenv("SMTP_FALLBACK_USER", "")
+    # the Office's addresses that get every query and bug ticket (comma separated)
+    QUERY_MAIL_TO = [e.strip() for e in os.getenv("QUERY_MAIL_TO", "").replace(";", ",").split(",") if e.strip()]
     # links in emails and chat messages point here
     PUBLIC_URL = os.getenv("PUBLIC_URL", "").rstrip("/")
     # tests send connectors inline instead of on a thread

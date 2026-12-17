@@ -132,6 +132,7 @@ def create_app(config_object=Config):
             except Exception:
                 unread = 0
         dept_nav = dept_drive = None
+        query_replies = 0
         if user.get("role") == "department" and user.get("dept_code"):
             # the department's menu: its stages, each with where it stands
             try:
@@ -141,6 +142,8 @@ def create_app(config_object=Config):
                                                or app.config["ACADEMIC_YEAR"])
                 dept_nav = [{"key": s["key"], "title": s["title"], "status": s["status"]}
                             for s in stage_board(sub)]
+                query_replies = database.get_db().queries.count_documents(
+                    {"dept_code": user["dept_code"], "status": "resolved", "reply_seen": False})
             except Exception:
                 dept_nav = None
         # what is new: the pop-up on the next visits and the ✨ icon (app/news.py)
@@ -170,6 +173,7 @@ def create_app(config_object=Config):
             "news": news,
             "updates_unread": unread,
             "queries_open": queries_open,
+            "query_replies_n": query_replies,
             "batch_info": batch_info,
             "current_user": user or None,
             "app_settings": database.settings(),

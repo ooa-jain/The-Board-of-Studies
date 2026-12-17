@@ -2807,7 +2807,7 @@ def query_status(qid):
     status = request.form.get("status", "resolved")
     try:
         oid = ObjectId(qid)
-        set_status(oid, status, _actor(), scope_q())
+        set_status(oid, status, _actor(), scope_q(), reply=request.form.get("reply", ""))
     except Exception:
         abort(400)
     audit(_actor(), "query." + status, qid)

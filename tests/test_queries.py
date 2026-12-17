@@ -173,3 +173,66 @@ def test_query_with_a_screenshot_and_without(app, client):
     assert t2["where"] == "Syllabus" and not t2.get("screenshot")
     _admin(app, client)
     assert client.get(f"/admin/queries/{t1['_id']}/screenshot").status_code == 200
+
+
+def test_the_mails_a_ticket_sends(app):
+    from app.queries import mails_for
+    t = {"ticket": "Q-0007", "kind": "academics", "dept_code": "COM", "dept_name": "Department of Commerce",
+         "subject": "Minor credits", "text": "How many?", "where": "Curriculum",
+         "name": "Asha", "email": "asha@example.edu"}
+    office = ["office1@example.edu", "office2@example.edu"]
+    raised = mails_for(t, "raised", office, "https://portal.example")
+    assert [m[0] for m in raised] == [["asha@example.edu"], office]
+    assert "Q-0007 is raised" in raised[0][1] and "new query Q-0007 from Department of Commerce" in raised[1][1]
+    assert "https://portal.example/admin/queries" in raised[1][2]
+    done = mails_for({**t, "reply": "Four credits."}, "resolved", office)
+    assert done[0][0] == ["asha@example.edu"] and "Four credits." in done[0][2]
+    # nobody to write to: no mail to the department, the Office still gets it
+    with app.app_context():
+        assert [m[0] for m in mails_for({**t, "email": ""}, "raised", office)] == [office]
+
+
+def test_the_office_s_reply_reaches_the_department(app, client):
+    from app.db import get_db
+    u, p = make_department(app)
+    login(client, u, p)
+    client.post("/department/query", json={"subject": "Minor credits", "text": "How many credits for the minor?"})
+    with app.app_context():
+        t = get_db().queries.find_one({"ticket": "Q-0001"})
+    _admin(app, client)
+    page = client.get("/admin/queries").get_data(as_text=True)
+    assert 'name="reply"' in page
+    client.post(f"/admin/queries/{t['_id']}/status", data={"status": "resolved", "reply": "Four credits each."})
+    page = client.get("/admin/queries?show=resolved").get_data(as_text=True)
+    assert "Four credits each." in page
+    # the department sees it on its home page and the bell
+    client.get("/logout")
+    login(client, u, p)
+    page = client.get("/department/").get_data(as_text=True)
+    assert 'id="query-replies"' in page and "Four credits each." in page and "Q-0001" in page
+    assert "#query-replies" in page
+    client.post(f"/department/query/{t['_id']}/seen")
+    page = client.get("/department/").get_data(as_text=True)
+    assert 'id="query-replies"' not in page
+    # resolved without a reply: nothing to read
+    client.post("/department/query", json={"text": "A second question"})
+    with app.app_context():
+        t2 = get_db().queries.find_one({"ticket": "Q-0002"})
+    _admin(app, client)
+    client.post(f"/admin/queries/{t2['_id']}/status", data={"status": "resolved"})
+    client.get("/logout")
+    login(client, u, p)
+    assert 'id="query-replies"' not in client.get("/department/").get_data(as_text=True)
+
+
+def test_the_fallback_mail_server_is_tried_after_the_first():
+    from app.notify import smtp_servers
+    c = {"SMTP_HOST": "", "SMTP_FROM": "",
+         "SMTP_FALLBACK_HOST": "smtp.example.com", "SMTP_FALLBACK_PORT": 465,
+         "SMTP_FALLBACK_USER": "office@example.com", "SMTP_FALLBACK_PASSWORD": "x",
+         "SMTP_FALLBACK_FROM": "Office <office@example.com>"}
+    s = smtp_servers(c)
+    assert len(s) == 1 and s[0]["host"] == "smtp.example.com" and s[0]["ssl"] is True
+    c.update(SMTP_HOST="smtp.first.example", SMTP_FROM="a@first.example", SMTP_PORT=587)
+    assert [x["host"] for x in smtp_servers(c)] == ["smtp.first.example", "smtp.example.com"]
+    assert smtp_servers({}) == []

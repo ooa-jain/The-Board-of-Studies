@@ -142,6 +142,21 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Query e-mails and the Office's reply; Departments School filter; BoS Portal links file** (Dec 2026).
+  - **Queries (`app/queries.py`):** raising a query or bug mails the person who raised it ("your ticket
+    is raised"; else the department's `hod_email`) and every address in `QUERY_MAIL_TO` (.env,
+    comma-separated). Admin › Queries › "Mark resolved" opens a reply box; the reply is stored on the
+    ticket (`reply`, `reply_seen: False`), mailed to the department, shown on its home page
+    ("answered your query", `#query-replies`, "Got it" → `dept.query_reply_seen`) and counted on its
+    bell (`query_replies_n`). Mail goes in a background thread through `SMTP_*`; nothing is sent
+    without SMTP or under TESTING. `mails_for()` builds the messages (tested).
+  - **Mail servers:** `notify.smtp_servers()` tries `SMTP_*` then `SMTP_FALLBACK_*` (HOST, PORT —
+    465 = SSL, USER, PASSWORD (else `SMTP_PASSWORD`), FROM); `notify.deliver_mail()` is used by
+    connectors and queries. Values live only in the server `.env`.
+  - **Departments filter:** the form sent an empty place as "None" (no departments matched); fixed,
+    and "None" is read as empty. Schools offered follow the place/campus; "Show N in all places".
+  - **docs/BoS-Portal-Links.docx:** one page, the portal address and 3 links (User Guidelines `/help`,
+    User Manual PDF, Intro walkthrough video `/static/video/walkthrough-intro.mp4`).
 - **Admin: Analysis › By day; Overview School filter + Edit as Office; JAIN Online login** (Dec 2026).
   - **By day:** Analysis has a month calendar (`#by-day`); click a date for every active department
     and what it filled that day (from `notifications`: saved / submitted / uploaded, stage,

@@ -7,9 +7,11 @@ stored. Academics: a question for the Office of Academic Affairs. It is
 raised as a ticket (Q-0001, Q-0002…), listed on the admin Queries page and
 put on the Updates feed.
 
-Email: the department is to get a mail when its ticket is raised and when it
-is resolved. The Office will give the mail details later, so send_mail() is a
-placeholder for now — tickets work without it.
+Email (SMTP_* in .env): when a ticket is raised, the person who raised it
+gets "your ticket is raised" and the Office's addresses (QUERY_MAIL_TO) get
+the ticket. When the Office marks it resolved it may write a reply: the
+department sees it on its home page and the bell, and gets it by mail.
+Without SMTP set up nothing is mailed; the tickets work the same.
 """
 
 from __future__ import annotations
@@ -99,15 +101,18 @@ def raise_ticket(dept: dict, *, subject: str, text: str, person: dict | None,
     return doc
 
 
-def set_status(ticket_id, status: str, by: str, extra_q: dict | None = None) -> bool:
+def set_status(ticket_id, status: str, by: str, extra_q: dict | None = None, reply: str = "") -> bool:
+    """Resolve (with the Office's reply, if any) or reopen a ticket."""
     if status not in ("open", "resolved"):
         raise ValueError(status)
     change = {"status": status}
+    reply = (reply or "").strip()[:MAX_TEXT]
     if status == "resolved":
-        change.update(resolved_at=now(), resolved_by=by)
+        change.update(resolved_at=now(), resolved_by=by, reply=reply, reply_seen=not reply)
     res = get_db().queries.update_one({"_id": ticket_id, **(extra_q or {})},
                                       {"$set": change} if status == "resolved"
-                                      else {"$set": change, "$unset": {"resolved_at": "", "resolved_by": ""}})
+                                      else {"$set": change, "$unset": {"resolved_at": "", "resolved_by": "",
+                                                                         "reply_seen": ""}})
     if res.modified_count and status == "resolved":
         doc = get_db().queries.find_one({"_id": ticket_id})
         if doc:
@@ -115,10 +120,83 @@ def set_status(ticket_id, status: str, by: str, extra_q: dict | None = None) -> 
     return bool(res.modified_count)
 
 
+def _department_email(ticket: dict) -> str:
+    """Where the department's mail goes: the person who raised the ticket,
+    else the department's Head."""
+    email = (ticket.get("email") or "").strip()
+    if not email:
+        d = get_db().departments.find_one({"dept_code": ticket.get("dept_code")}, {"hod_email": 1}) or {}
+        email = (d.get("hod_email") or "").strip()
+    return email if "@" in email else ""
+
+
+def mails_for(ticket: dict, what: str, office: list[str], portal: str = "") -> list[tuple[list[str], str, str]]:
+    """The mails a ticket sends: (to, subject, body) each."""
+    kind = "bug report" if ticket.get("kind") == "bug" else "query"
+    no, dept = ticket.get("ticket", ""), ticket.get("dept_name") or ticket.get("dept_code", "")
+    about = (ticket.get("subject") or "").strip() or (ticket.get("text") or "")[:80]
+    mine = _department_email(ticket)
+    sign = "\n\n— BoS Academic Portal, Office of Academic Affairs" + (f"\n{portal}" if portal else "")
+    out = []
+    if what == "raised":
+        if mine:
+            out.append(([mine], f"BoS Portal: your {kind} {no} is raised",
+                        f"Dear {ticket.get('name') or dept},\n\nYour {kind} has been raised as ticket {no}. "
+                        f"The Office of Academic Affairs will look into it and reply in the portal.\n\n"
+                        f"Subject: {about}\n\n{ticket.get('text', '')}" + sign))
+        if office:
+            out.append((list(office), f"BoS Portal: new {kind} {no} from {dept}",
+                        f"{dept} raised {kind} {no}"
+                        + (f" about {ticket['where']}" if ticket.get("where") else "") + ".\n\n"
+                        f"From: {ticket.get('name') or '—'} {('<' + ticket['email'] + '>') if ticket.get('email') else ''}\n"
+                        f"Subject: {about}\n\n{ticket.get('text', '')}"
+                        + (f"\n\nOpen the Queries page: {portal}/admin/queries" if portal else "") + sign))
+    elif what == "resolved" and mine:
+        reply = (ticket.get("reply") or "").strip()
+        out.append(([mine], f"BoS Portal: your {kind} {no} is resolved",
+                    f"Dear {ticket.get('name') or dept},\n\nYour {kind} {no} ({about}) has been resolved."
+                    + (f"\n\nReply from the Office of Academic Affairs:\n{reply}" if reply else "") + sign))
+    return out
+
+
 def send_mail(ticket: dict, what: str) -> None:
-    """On hold: the Office will give the mail details later. Until then
-    nothing is sent; the ticket is on the Queries page and in Updates."""
-    return None
+    """Mail the ticket (see mails_for) in the background, so raising or
+    resolving a ticket never waits on the mail server. Nothing is sent when
+    SMTP is not set up in .env."""
+    try:
+        from flask import current_app
+        c = dict(current_app.config)
+    except RuntimeError:
+        return
+    from .notify import smtp_servers
+    if not smtp_servers(c) or c.get("TESTING"):
+        return
+    mails = mails_for(ticket, what, c.get("QUERY_MAIL_TO") or [], c.get("PUBLIC_URL") or "")
+    if not mails:
+        return
+    import threading
+    threading.Thread(target=_deliver, args=(c, mails), daemon=True).start()
+
+
+def _deliver(c: dict, mails) -> None:
+    import logging
+    from .notify import deliver_mail
+    for to, subject, body in mails:
+        try:
+            deliver_mail(to, subject, body, c)
+        except Exception as e:                  # a mail that fails never breaks the ticket
+            logging.getLogger(__name__).warning("query mail to %s failed: %s", to, e)
+
+
+def unseen_replies(dept_code: str) -> list[dict]:
+    """The Office's replies to this department's tickets it has not yet read."""
+    return list(get_db().queries.find({"dept_code": dept_code, "status": "resolved", "reply_seen": False})
+                .sort("resolved_at", -1))
+
+
+def mark_reply_seen(ticket_id, dept_code: str) -> bool:
+    return bool(get_db().queries.update_one({"_id": ticket_id, "dept_code": dept_code},
+                                            {"$set": {"reply_seen": True}}).modified_count)
 
 
 def open_count(extra_q: dict | None = None) -> int:
