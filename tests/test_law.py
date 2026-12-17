@@ -80,3 +80,36 @@ def test_the_batch_is_saved_as_yyyy_yyyy(app, client):
     with app.app_context():
         sub = get_db().submissions.find_one({"dept_code": "LAW"})
     assert sub["programmes"]["BALLBH"]["prog_curriculum"]["data"]["details"]["batch"] == "2026-2031"
+
+
+def test_law_and_allied_dse_courses_have_no_stream(app, client):
+    _law(app, client)
+    stage, _ = _stage(client, "BALLBH")
+    assert stage["slots"]["no_stream"] is True and stage["slots"]["label"] == "DSE"
+    minors = next(s for s in stage["sections"] if s["key"] == "minors")
+    assert "minor_title" not in [c["name"] for c in minors["columns"]] and "buckets_from" not in minors
+    # a DSE row's course with no stream passes the checks
+    slot = {"semester": 5, "nep_category": "Discipline Specific Elective (DSE)", "slot_id": "s1", "l": 3, "t": 0, "p": 0, "e": 0, "credits": 3,
+            "cia": 50, "ese": 50, "total_marks": 100}
+    course = {"course_code": "LW5001", "course_title": "Cyber Law", "semester": 5, "credits": 3,
+              "slot_id": "s1", "slot": "DSE 1", "minor_title": ""}
+    j = client.post("/department/api/prog_curriculum/BALLBH/validate",
+                    json={"semester_structure": [slot], "minors": [course]}).get_json()
+    bad = [i for i in j["issues"] if i.get("section") == "minors" and i.get("level") == "error"]
+    assert not bad, bad
+    # the slot is seen as having its course (no "has no courses yet")
+    assert not [i for i in j["issues"] if "has no courses yet" in i["message"]], j["issues"]
+
+
+def test_a_design_department_without_tracks_keeps_its_dse_streams(app, client):
+    from app.db import get_db
+    u, p = make_department(app, "DES", "Department of Design", "School of Design")
+    with app.app_context():
+        get_db().departments.update_one({"dept_code": "DES"}, {"$set": {"credit_rules": "flow", "programmes_master": [
+            {"programme_code": "BDESGN", "degree": "UG", "programme_name": "Bachelor of Design"}]}})
+    login(client, u, p)
+    stage, _ = _stage(client, "BDESGN")
+    if stage.get("slots", {}).get("label") == "DSE":
+        assert not stage["slots"].get("no_stream")
+        minors = next(s for s in stage["sections"] if s["key"] == "minors")
+        assert "minor_title" in [c["name"] for c in minors["columns"]]

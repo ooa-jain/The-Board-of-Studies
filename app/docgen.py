@@ -607,7 +607,7 @@ def _minors_table(doc, minors, width, order=(), word="Minor", plain=False):
 
     names = [str(x).strip() for x in order if str(x or "").strip()]
     for m in minors:
-        n = str(m.get("minor_title") or "").strip() or "Minor"
+        n = str(m.get("minor_title") or "").strip() or word
         if n not in names:
             names.append(n)
     k = len(names)
@@ -634,7 +634,7 @@ def _minors_table(doc, minors, width, order=(), word="Minor", plain=False):
         for j, h in enumerate(("Course Code", "COURSE TITLE")):
             _write(hr[1 + sl + 2 * i + j], h, bold=True, size=8.5, align=WD_ALIGN_PARAGRAPH.CENTER)
             paint(hr[1 + sl + 2 * i + j])
-    by = {n: [m for m in minors if (str(m.get("minor_title") or "").strip() or "Minor") == n] for n in names}
+    by = {n: [m for m in minors if (str(m.get("minor_title") or "").strip() or word) == n] for n in names}
     for s in _sems(minors):
         in_sem = [m for m in minors if _num(m.get("semester")) == s]
         groups = []

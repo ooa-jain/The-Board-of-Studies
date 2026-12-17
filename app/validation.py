@@ -972,6 +972,9 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
     if stage_key == "prog_curriculum" and ctx.get("track_mode"):
         from .schema import with_slots
         stage = with_slots(stage, ctx["track_mode"])
+    if stage_key == "prog_curriculum" and ctx.get("no_stream"):
+        from .schema import without_top_dse
+        stage = without_top_dse(stage)
     if stage_key == "prog_curriculum" and ctx.get("no_honours"):
         from .schema import without_honours
         stage = without_honours(stage)
@@ -1059,7 +1062,7 @@ def build_context(submission: dict, programme: dict | None = None, rules_doc: di
             from .schema import is_flow, is_pg
             dept = get_db().departments.find_one({"dept_code": submission.get("dept_code")},
                                                  {"credit_rules": 1, "school": 1, "faculty": 1, "dept_code": 1, "test_mode": 1,
-                                                  "track_mode": 1, "honours": 1}) \
+                                                  "track_mode": 1, "honours": 1, "dept_name": 1}) \
                 if submission.get("dept_code") else None
             ctx["flow"] = is_flow(dept) and not is_pg(deg)
             from .schema import has_tracks, track_mode
@@ -1068,6 +1071,8 @@ def build_context(submission: dict, programme: dict | None = None, rules_doc: di
             ctx["track_mode"] = track_mode(dept, programme) if not is_pg(deg) else None
             from .schema import honours_on
             ctx["no_honours"] = not honours_on(dept) and not is_pg(deg)
+            from .schema import no_top_dse
+            ctx["no_stream"] = no_top_dse(dept) and not is_pg(deg)     # Law and Allied Healthcare
         except Exception:
             ctx["flow"] = False
         ctx["track"] = U.get_track(deg)

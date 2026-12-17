@@ -601,7 +601,9 @@
     if (!SLOTS.tracks) {
       // each minor's (or DSE stream's) course for this slot
       const W = SLOTS.word || "Minor";
-      const minors = () => ((state.details || {}).minor_streams || []).map(x => String(x || "").trim()).filter(Boolean);
+      // Law and Allied Healthcare: no DSE stream, just each course's code and title
+      const NS = !!SLOTS.no_stream;
+      const minors = () => NS ? [] : ((state.details || {}).minor_streams || []).map(x => String(x || "").trim()).filter(Boolean);
       const draft = slotCourses(r).map(c => ({ minor: c.minor_title || "", code: c.course_code || "", title: c.course_title || "", fixed: true }));
       // a row ready for every minor of the programme
       minors().forEach(m => { if (!draft.some(d => d.minor.trim() === m)) draft.push({ minor: m, code: "", title: "", fixed: true }); });
@@ -609,11 +611,13 @@
       const dl = el("datalist");
       dl.id = "slot-minors";
       minors().forEach(m => dl.appendChild(el("option", null, m)));
-      body.appendChild(el("p", "slot-help",
-        `Each ${W.toLowerCase()}'s course in ${label}: its course code and title. Semester, L-T-P-E and credits are fixed — this row's.`));
+      body.appendChild(el("p", "slot-help", NS
+        ? `Each course offered in ${label}: its course code and title. Semester, L-T-P-E and credits are fixed — this row's.`
+        : `Each ${W.toLowerCase()}'s course in ${label}: its course code and title. Semester, L-T-P-E and credits are fixed — this row's.`));
       const t = el("table", "rt slot-table");
       const hr = el("tr");
-      ["#", `${W} *`, "Course code", "Course title *", ""].forEach(h => hr.appendChild(el("th", null, h)));
+      (NS ? ["#", "Course code", "Course title *", ""] : ["#", `${W} *`, "Course code", "Course title *", ""])
+        .forEach(h => hr.appendChild(el("th", null, h)));
       const thead = el("thead");
       thead.appendChild(hr);
       t.appendChild(thead);
@@ -632,8 +636,8 @@
             m = inp(d.minor, `${W} (e.g. Data Science)`, "slot-minor", v => { d.minor = v; });
             m.setAttribute("list", "slot-minors");
           }
-          [m, inp(d.code, "Course code", "slot-code", v => { d.code = v; }),
-           inp(d.title, "Course title", "slot-title", v => { d.title = v; })].forEach(x => {
+          [NS ? null : m, inp(d.code, "Course code", "slot-code", v => { d.code = v; }),
+           inp(d.title, "Course title", "slot-title", v => { d.title = v; })].filter(Boolean).forEach(x => {
             const td = el("td");
             td.appendChild(x);
             tr.appendChild(td);
@@ -646,7 +650,7 @@
       };
       draw();
       if (!ro) {
-        const add = el("button", "btn btn-ghost btn-sm", `+ Add a ${W.toLowerCase()}'s course`);
+        const add = el("button", "btn btn-ghost btn-sm", NS ? "+ Add a course" : `+ Add a ${W.toLowerCase()}'s course`);
         add.type = "button";
         add.addEventListener("click", () => {
           draft.push({ minor: "", code: "", title: "" });
@@ -658,18 +662,19 @@
       }
       save = () => {
         const keep = draft.filter(d => d.minor.trim() || d.code.trim() || d.title.trim());
-        if (keep.some(d => !d.minor.trim() || !d.title.trim())) {
-          window.alert(`Give each course its ${W.toLowerCase()} and its title, or remove the row.`);
+        if (keep.some(d => (!NS && !d.minor.trim()) || !d.title.trim())) {
+          window.alert(NS ? "Give each course its title, or remove the row."
+            : `Give each course its ${W.toLowerCase()} and its title, or remove the row.`);
           return false;
         }
         const all = rows(SLOTS.section);
         for (let k = all.length - 1; k >= 0; k--) if (all[k] && all[k].slot_id === r.slot_id) all.splice(k, 1);
-        keep.forEach(d => all.push({ minor_title: d.minor.trim(), course_code: d.code.trim(), course_title: d.title.trim(),
+        keep.forEach(d => all.push({ minor_title: NS ? "" : d.minor.trim(), course_code: d.code.trim(), course_title: d.title.trim(),
           semester: r.semester, credits: num(r.credits), slot_id: r.slot_id, slot: label }));
         // a minor named here for the first time joins Programme details › Minors
         if (!state.details || typeof state.details !== "object") state.details = {};
         const have = minors();
-        const fresh = keep.map(d => d.minor.trim()).filter((m, i, a) => !have.includes(m) && a.indexOf(m) === i);
+        const fresh = keep.map(d => d.minor.trim()).filter((m, i, a) => m && !have.includes(m) && a.indexOf(m) === i);
         if (fresh.length) state.details.minor_streams = have.concat(fresh);
         return true;
       };

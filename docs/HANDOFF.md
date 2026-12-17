@@ -142,6 +142,11 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Law and Allied Healthcare: no DSE stream** (Dec 2026). A DSE row's pop-up asks only course
+  code and title (`slots.no_stream`, set by `schema.without_top_dse`, which also drops the
+  `minor_title` column from "DSE — Annexure I"). Validation applies it too (`ctx["no_stream"]`;
+  the validation department lookup now loads `dept_name`, which `no_top_dse` needs). The Word
+  annexure heads a stream-less column "DSE". A design department's flow_plain keeps its streams.
 - **Query e-mails and the Office's reply; Departments School filter; BoS Portal links file** (Dec 2026).
   - **Queries (`app/queries.py`):** raising a query or bug mails the person who raised it ("your ticket
     is raised"; else the department's `hod_email`) and every address in `QUERY_MAIL_TO` (.env,

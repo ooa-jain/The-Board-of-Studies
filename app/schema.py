@@ -1590,7 +1590,9 @@ def no_top_dse(department) -> bool:
 
 
 def without_top_dse(stage: dict) -> dict:
-    """Programme details without the DSE streams box (kept, hidden)."""
+    """Law and Allied Healthcare: Programme details without the DSE streams
+    box (kept, hidden), and no DSE stream for a DSE row's courses — each is
+    just its course code and title."""
     import copy
     if not stage:
         return stage
@@ -1600,6 +1602,12 @@ def without_top_dse(stage: dict) -> dict:
             for f in sec.get("fields") or []:
                 if f.get("name") == "minor_streams":
                     f["hidden"] = True
+        if sec.get("key") == "minors" and s.get("slots", {}).get("section") == "minors":
+            sec["columns"] = [c for c in sec.get("columns", []) if c.get("name") != "minor_title"]
+            sec.pop("buckets_from", None)
+            sec.pop("bucket_field", None)
+    if isinstance(s.get("slots"), dict):
+        s["slots"] = {**s["slots"], "no_stream": True}
     return s
 
 
