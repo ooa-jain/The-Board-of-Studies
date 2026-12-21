@@ -6175,3 +6175,5 @@ table.rv-flash { animation: rv-flash-t 1.6s ease-out 1; }
   color: #fff; font-size: 11px; text-align: center; margin-left: 4px; }
 .q-comment-form .btn { align-self: flex-start; }
 .q-env-warn { margin: 6px 0 0; padding: 6px 10px 6px 26px; background: #fde8e6; color: #a33a2c; border-radius: 8px; font-size: 13px; }
+.q-addr-test { border: 1px solid #c8d3ea; background: #f2f5fc; color: #1d3a8a; border-radius: 99px; font-size: 11px;
+  padding: 0 8px; cursor: pointer; margin-left: 4px; }

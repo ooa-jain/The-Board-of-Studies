@@ -2787,7 +2787,7 @@ def queries():
         t["thread"] = thread(t)
     names = ["SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM",
              "SMTP_FALLBACK_HOST", "SMTP_FALLBACK_USER", "SMTP_FALLBACK_PASSWORD", "SMTP_FALLBACK_FROM",
-             "QUERY_MAIL_TO", "PUBLIC_URL"]
+             "PUBLIC_URL"]
     # which .env lines the portal has read (names only — never a value)
     present = {n: bool(c.get(n)) for n in names}
     import os
@@ -2932,6 +2932,9 @@ def query_test_mail():
     from .notify import deliver_mail, smtp_servers
     from .queries import mail_error, office_addresses
     to = office_addresses()
+    one = (request.form.get("email") or "").strip().lower()
+    if one:                           # the Test button beside one address: that address only
+        to = [a for a in to if a.lower() == one]
     if not to:
         me = get_db().users.find_one({"username": _actor()}, {"email": 1}) or {}
         to = [me["email"]] if "@" in str(me.get("email") or "") else []

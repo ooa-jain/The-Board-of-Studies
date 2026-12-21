@@ -6801,6 +6801,11 @@ html[data-theme="dark"] .q-env-warn {
   background: #301310;
   color: #de9187;
 }
+html[data-theme="dark"] .q-addr-test {
+  border: 1px solid #2d3954;
+  background: #0e162a;
+  color: #abbced;
+}
 
 /* ---- erp.css ---- */
 html[data-theme="dark"] body.erp {

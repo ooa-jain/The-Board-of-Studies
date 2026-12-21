@@ -399,3 +399,18 @@ def test_a_missing_mail_password_and_a_joined_line_are_named(app, client, monkey
     with app.app_context():
         with pytest.raises(RuntimeError, match="add SMTP_FALLBACK_PASSWORD"):
             deliver_mail(["x@example.com"], "s", "b")
+
+
+def test_the_test_button_beside_one_address_mails_only_it(app, client, monkeypatch):
+    from app import notify
+    _admin(app, client)
+    app.config.update(SMTP_HOST="smtp.example.com", SMTP_FROM="office@example.com", QUERY_MAIL_TO=[])
+    client.post("/admin/queries/mail-to", data={"email": "one@example.com"})
+    client.post("/admin/queries/mail-to", data={"email": "two@example.com"})
+    sent = []
+    monkeypatch.setattr(notify, "deliver_mail", lambda to, s, b, c=None: sent.append(to))
+    page = client.post("/admin/queries/test-mail", data={"email": "two@example.com"},
+                       follow_redirects=True).get_data(as_text=True)
+    assert sent == [["two@example.com"]] and "Test mail sent to two@example.com" in page
+    page = client.get("/admin/queries").get_data(as_text=True)
+    assert ">Test</button>" in page and "Send test mail to all" in page

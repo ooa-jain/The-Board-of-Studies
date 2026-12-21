@@ -30,6 +30,7 @@ SMTP_USER=your-mailbox@yourdomain
 SMTP_PASSWORD=the-mailbox-password
 SMTP_FROM=your-mailbox@yourdomain
 PUBLIC_URL=https://the-board-of-studies.juooa.cloud</pre>
+          <span class="small muted">The Office e-mail IDs are added below, not in .env.</span>
       {% endif %}
       {% if mail.warnings %}<ul class="q-env-warn">{% for w in mail.warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}
       <div class="q-env-check" aria-label="Mail settings the portal has read">
@@ -38,15 +39,17 @@ PUBLIC_URL=https://the-board-of-studies.juooa.cloud</pre>
     </div>
     {% if can('comments', 'edit') %}
     <form method="post" action="{{ url_for('admin.query_test_mail', show=show, dept=dept or None) }}">
-      <button class="btn btn-ghost btn-sm" type="submit">Send test mail</button>
+      <button class="btn btn-ghost btn-sm" type="submit">Send test mail to all</button>
     </form>{% endif %}
   </div>
   <div class="q-office">
-    <strong class="small">Office e-mail IDs — they get every query, bug report and department comment</strong>
+    <strong class="small">Office e-mail IDs — they get every query, bug report and department comment. Press Test beside one to check it gets mail.</strong>
     <div class="q-office-list">
       {% for a in mail.env_office %}<span class="q-addr" title="From .env (QUERY_MAIL_TO)">{{ a }} <span class="muted">· .env</span></span>{% endfor %}
       {% for a in mail.portal_office %}<span class="q-addr">{{ a }}
-        {% if can('comments', 'edit') %}<form method="post" action="{{ url_for('admin.query_mail_remove') }}" class="inline">
+        {% if can('comments', 'edit') %}<form method="post" action="{{ url_for('admin.query_test_mail', show=show, dept=dept or None) }}" class="inline">
+          <input type="hidden" name="email" value="{{ a }}"><button class="q-addr-test" type="submit" title="Send a test mail to {{ a }}">Test</button></form>
+        <form method="post" action="{{ url_for('admin.query_mail_remove') }}" class="inline">
           <input type="hidden" name="email" value="{{ a }}"><button class="q-addr-x" type="submit" aria-label="Remove {{ a }}">✕</button></form>{% endif %}</span>{% endfor %}
       {% if not mail.env_office and not mail.portal_office %}<span class="small muted">None yet — add one.</span>{% endif %}
     </div>
