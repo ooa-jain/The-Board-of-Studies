@@ -15,19 +15,46 @@
 
 {% block content %}
 <div class="card q-mail{{ ' is-off' if not mail.servers }}">
-  <div class="q-mail-text">
-    <strong>E-mail</strong>
-    {% if mail.servers %}
-      <span>Sent through {{ mail.servers|join(' (then ') }}{{ ')' * (mail.servers|length - 1) }}.</span>
-      <span>{{ mail.office }} Office address{{ 'es' if mail.office != 1 }} get each new ticket{% if not mail.office %} — add <code>QUERY_MAIL_TO</code> to .env{% endif %}.</span>
-    {% else %}
-      <span>Not set up on the server, so no ticket is mailed. Add <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASSWORD</code>, <code>SMTP_FROM</code> (or <code>SMTP_FALLBACK_*</code>) and <code>QUERY_MAIL_TO</code> to .env, then restart the portal.</span>
-    {% endif %}
+  <div class="q-mail-main">
+    <div class="q-mail-text">
+      <strong>E-mail</strong>
+      {% if mail.servers %}
+        <span>Sent through {{ mail.servers|join(', then ') }}.</span>
+      {% else %}
+        <span><b>Not set up on the server, so no mail goes out.</b> The portal reads the mail settings from
+          <code>/var/www/jain-bos-portal/.env</code> when it starts. Add these lines there (your own values),
+          then run <code>sudo systemctl restart jain-bos-portal</code> and press “Send test mail”.</span>
+<pre class="q-env">SMTP_HOST=smtp.hostinger.com
+SMTP_PORT=465
+SMTP_USER=your-mailbox@yourdomain
+SMTP_PASSWORD=the-mailbox-password
+SMTP_FROM=your-mailbox@yourdomain
+PUBLIC_URL=https://the-board-of-studies.juooa.cloud</pre>
+      {% endif %}
+      <div class="q-env-check" aria-label="Mail settings the portal has read">
+        {% for n, ok in mail.present.items() %}<span class="q-env-item is-{{ 'ok' if ok else 'missing' }}" title="{{ 'Set' if ok else 'Missing' }}">{{ '✓' if ok else '✕' }} {{ n }}</span>{% endfor %}
+      </div>
+    </div>
+    {% if can('comments', 'edit') %}
+    <form method="post" action="{{ url_for('admin.query_test_mail', show=show, dept=dept or None) }}">
+      <button class="btn btn-ghost btn-sm" type="submit">Send test mail</button>
+    </form>{% endif %}
   </div>
-  {% if can('comments', 'edit') %}
-  <form method="post" action="{{ url_for('admin.query_test_mail', show=show, dept=dept or None) }}">
-    <button class="btn btn-ghost btn-sm" type="submit">Send test mail</button>
-  </form>{% endif %}
+  <div class="q-office">
+    <strong class="small">Office e-mail IDs — they get every query, bug report and department comment</strong>
+    <div class="q-office-list">
+      {% for a in mail.env_office %}<span class="q-addr" title="From .env (QUERY_MAIL_TO)">{{ a }} <span class="muted">· .env</span></span>{% endfor %}
+      {% for a in mail.portal_office %}<span class="q-addr">{{ a }}
+        {% if can('comments', 'edit') %}<form method="post" action="{{ url_for('admin.query_mail_remove') }}" class="inline">
+          <input type="hidden" name="email" value="{{ a }}"><button class="q-addr-x" type="submit" aria-label="Remove {{ a }}">✕</button></form>{% endif %}</span>{% endfor %}
+      {% if not mail.env_office and not mail.portal_office %}<span class="small muted">None yet — add one.</span>{% endif %}
+    </div>
+    {% if can('comments', 'edit') %}
+    <form method="post" action="{{ url_for('admin.query_mail_add') }}" class="q-office-add">
+      <input type="email" name="email" required placeholder="name@jainuniversity.ac.in" aria-label="Office e-mail ID">
+      <button class="btn btn-sm" type="submit">Add</button>
+    </form>{% endif %}
+  </div>
 </div>
 
 <div class="q-bar">
@@ -63,8 +90,21 @@
           {% elif q.where %}<span class="sh-pill">Query</span> <span class="small muted">about {{ q.where }}</span><br>{% endif %}
         {% if q.subject %}<strong>{{ q.subject }}</strong><br>{% endif %}<span class="q-text">{{ q.text }}</span>
         {% if q.page %}<div class="small muted mono">{{ q.page }}</div>{% endif %}
-        {% if q.reply %}<div class="q-reply"><strong>Reply{% if q.resolved_by %} from {{ q.resolved_by }}{% endif %}:</strong> {{ q.reply }}
-          {% if q.reply_seen %}<span class="small muted">· read by the department</span>{% endif %}</div>{% endif %}</td>
+        {% for c in q.thread %}<div class="q-msg is-{{ c.by }}">
+          <div class="q-msg-who">{{ ('Office · ' ~ c.name) if c.by == 'office' else (c.name or q.dept_name) }}
+            <span class="muted">· {{ (c.at|ist).strftime('%d %b %y, %I:%M %p') if c.at }}</span></div>
+          <div class="q-msg-text">{{ c.text }}</div></div>{% endfor %}
+        {% if q.thread and q.reply_seen %}<div class="small muted">Read by the department</div>{% endif %}
+        {% if can('comments', 'edit') %}
+        <details class="q-resolve q-add-comment">
+          <summary class="btn btn-ghost btn-sm">Add comment</summary>
+          <form method="post" action="{{ url_for('admin.query_comment', qid=q._id) }}" class="q-resolve-form">
+            <label class="small" for="cm-{{ q._id }}">Comment to the department</label>
+            <textarea id="cm-{{ q._id }}" name="text" rows="2" maxlength="3000" required
+                      placeholder="They see it in the portal (My queries, the bell) and get it by e-mail."></textarea>
+            <button class="btn btn-sm" type="submit">Send comment</button>
+          </form>
+        </details>{% endif %}</td>
       <td>{% if q.screenshot %}<a href="{{ url_for('admin.query_screenshot', qid=q._id) }}" target="_blank" rel="noopener" class="q-shot">
           <img src="{{ url_for('admin.query_screenshot', qid=q._id) }}" alt="Screenshot for {{ q|tracker }}" loading="lazy"></a>{% else %}<span class="muted">—</span>{% endif %}</td>
       <td><span class="sh-pill is-{{ 'submitted' if q.status == 'resolved' else 'returned' }}">{{ 'Resolved' if q.status == 'resolved' else 'Open' }}</span>

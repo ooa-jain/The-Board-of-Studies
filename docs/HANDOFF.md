@@ -142,6 +142,17 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Query comments, Office mail IDs, mail check** (Dec 2026). Each ticket has `comments`
+  [{by office|department, name, text, at}] (`queries.add_comment`, `thread` also shows an old
+  `reply`); resolving with a reply adds an Office comment. Office comment → `reply_seen=False`
+  (department bell, home card, sidebar "My queries" count) and a mail to the department; department
+  comment → mail to the Office addresses and the Updates feed. Department page `dept.my_queries`
+  (`/department/queries`, opening it reads the Office comments) and `dept.my_query_comment`; admin
+  `query_comment`. Office addresses = `.env` QUERY_MAIL_TO + `settings.query_mail_to` set on Admin ›
+  Queries (`query_mail_add` / `query_mail_remove`, `queries.office_addresses`). The E-mail box lists
+  each SMTP_* / QUERY_MAIL_TO / PUBLIC_URL name as set or missing (never values) and shows the
+  `.env` lines to add when mail is off.
+
 - **Query tracker and mail status** (Dec 2026). Tickets are numbered `Q-0012-17DEC26`
   (`queries.ticket_no(n, prefix, at)`, IST day; older tickets shown the same way by the `tracker`
   filter). Each ticket keeps `mail` {status sent / failed / skipped, why, to}: `send_mail` notes

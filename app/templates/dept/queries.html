@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}My queries — {{ dept.dept_name }}{% endblock %}
+
+{% block header %}
+<div class="page-head">
+  <div class="wrap">
+    <div>
+      <div class="crumbs"><a href="{{ url_for('dept.dashboard') }}">Home</a> <span>›</span> My queries</div>
+      <h1>My queries</h1>
+      <p>Every query and bug report your department raised, with the Office of Academic Affairs' comments. Answer on a ticket and the Office gets it by e-mail.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+{% for q in items %}
+<section class="card q-ticket" id="q-{{ q._id }}">
+  <div class="q-ticket-head">
+    <strong class="mono">{{ q|tracker }}</strong>
+    <span class="sh-pill is-{{ 'submitted' if q.status == 'resolved' else 'returned' }}">{{ 'Resolved' if q.status == 'resolved' else 'Open' }}</span>
+    {% if q.kind == 'bug' %}<span class="sh-pill">Bug</span>{% elif q.where %}<span class="small muted">about {{ q.where }}</span>{% endif %}
+    <span class="small muted spacer-left">{{ (q.at|ist).strftime('%d %b %y, %I:%M %p') }}</span>
+  </div>
+  {% if q.subject %}<h3 class="q-ticket-subject">{{ q.subject }}</h3>{% endif %}
+  <div class="q-msg is-department">
+    <div class="q-msg-who">{{ q.name or dept.dept_name }} <span class="muted">· you</span></div>
+    <div class="q-msg-text">{{ q.text }}</div>
+  </div>
+  {% for c in q.thread %}
+  <div class="q-msg is-{{ c.by }}">
+    <div class="q-msg-who">{{ 'Office of Academic Affairs' if c.by == 'office' else (c.name or dept.dept_name) }}
+      <span class="muted">· {{ (c.at|ist).strftime('%d %b %y, %I:%M %p') if c.at }}</span></div>
+    <div class="q-msg-text">{{ c.text }}</div>
+  </div>
+  {% endfor %}
+  {% if not acting %}
+  <form method="post" action="{{ url_for('dept.my_query_comment', qid=q._id) }}" class="q-comment-form">
+    <label class="small" for="c-{{ q._id }}">Add a comment</label>
+    <textarea id="c-{{ q._id }}" name="text" rows="2" maxlength="3000" placeholder="Answer the Office, or add more detail."></textarea>
+    <button class="btn btn-sm" type="submit">Send comment</button>
+  </form>
+  {% endif %}
+</section>
+{% else %}
+<div class="card empty">No queries yet. Use the Query button in the menu to raise one.</div>
+{% endfor %}
+{% endblock %}

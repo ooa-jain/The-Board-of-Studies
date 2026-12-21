@@ -83,10 +83,11 @@
   <div class="oc-head"><span class="oc-icon">✉</span><strong>The Office of Academic Affairs answered {{ 'your query' if query_replies|length == 1 else query_replies|length ~ ' of your queries' }}</strong></div>
   <ul class="oc-list">
     {% for q in query_replies %}
-    <li><strong class="mono">{{ q|tracker }}</strong> {{ q.subject or q.text[:80] }} — <span class="small muted">resolved {{ (q.resolved_at|ist).strftime('%d %b %Y') }}</span>
+    <li><strong class="mono">{{ q|tracker }}</strong> {{ q.subject or q.text[:80] }} — <span class="small muted">{{ 'resolved' if q.status == 'resolved' else 'replied' }} {{ ((q.replied_at or q.resolved_at or q.at)|ist).strftime('%d %b %Y') }}</span>
       <p class="oc-text">{{ q.reply }}</p>
       <form method="post" action="{{ url_for('dept.query_reply_seen', qid=q._id) }}" style="display:inline">
-        <button class="btn btn-ghost btn-sm" type="submit">Got it</button></form></li>
+        <button class="btn btn-ghost btn-sm" type="submit">Got it</button></form>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('dept.my_queries') }}#q-{{ q._id }}">Answer / see all</a></li>
     {% endfor %}
   </ul>
 </div>

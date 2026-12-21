@@ -6761,6 +6761,42 @@ html[data-theme="dark"] .q-mailtag.is-failed {
   background: #301310;
   color: #de9187;
 }
+html[data-theme="dark"] .q-env {
+  background: #101425;
+  border: 1px solid #2e3542;
+}
+html[data-theme="dark"] .q-env-item.is-ok {
+  background: #143422;
+  color: #88ddaa;
+}
+html[data-theme="dark"] .q-env-item.is-missing {
+  background: #301310;
+  color: #de9187;
+}
+html[data-theme="dark"] .q-office {
+  border-top: 1px solid #2e3542;
+}
+html[data-theme="dark"] .q-addr {
+  border: 1px solid #2e3542;
+  background: #121519;
+}
+html[data-theme="dark"] .q-addr-x {
+  border: 0;
+  background: none;
+  color: #de9187;
+}
+html[data-theme="dark"] .q-msg {
+  border-left: 3px solid #4169d7;
+  background: #0e162a;
+}
+html[data-theme="dark"] .q-msg.is-department {
+  border-left-color: #b7791f;
+  background: #2d220f;
+}
+html[data-theme="dark"] .side-count {
+  background: #c0392b;
+  color: #ffffff;
+}
 
 /* ---- erp.css ---- */
 html[data-theme="dark"] body.erp {

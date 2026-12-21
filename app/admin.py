@@ -2781,11 +2781,78 @@ def queries():
                     for d in get_db().queries.find(scope_q(), {"dept_code": 1, "dept_name": 1})},
                    key=lambda x: str(x[1]))
     from .notify import smtp_servers
+    from .queries import portal_addresses, thread
     c = current_app.config
+    for t in items:
+        t["thread"] = thread(t)
+    names = ["SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM",
+             "SMTP_FALLBACK_HOST", "SMTP_FALLBACK_USER", "SMTP_FALLBACK_PASSWORD", "SMTP_FALLBACK_FROM",
+             "QUERY_MAIL_TO", "PUBLIC_URL"]
+    # which .env lines the portal has read (names only — never a value)
+    present = {n: bool(c.get(n)) for n in names}
     mail = {"servers": [f"{sv['host']}:{sv['port']}" for sv in smtp_servers()],
-            "office": len(c.get("QUERY_MAIL_TO") or []), "portal": bool(c.get("PUBLIC_URL"))}
+            "env_office": list(c.get("QUERY_MAIL_TO") or []), "portal_office": portal_addresses(),
+            "portal": bool(c.get("PUBLIC_URL")), "present": present}
     return render_template("admin/queries.html", items=items, show=show, counts=counts,
                            dept=dept, depts=depts, mail=mail)
+
+
+@bp.post("/queries/mail-to")
+@admin_required
+def query_mail_add():
+    """An Office address that gets every ticket and department comment."""
+    from .queries import EMAIL_RE, MAX_OFFICE_ADDRESSES, portal_addresses
+    addr = (request.form.get("email") or "").strip()
+    have = portal_addresses()
+    if not EMAIL_RE.match(addr):
+        flash("That doesn't look like an e-mail address.", "error")
+    elif addr.lower() in [a.lower() for a in have]:
+        flash(f"{addr} is already on the list.", "info")
+    elif len(have) >= MAX_OFFICE_ADDRESSES:
+        flash(f"At most {MAX_OFFICE_ADDRESSES} addresses.", "error")
+    else:
+        get_db().settings.update_one({"_id": "app"}, {"$set": {"query_mail_to": have + [addr]}}, upsert=True)
+        forget_cached()
+        audit(_actor(), "queries.mail_to_added", addr)
+        flash(f"{addr} will get every query and comment.", "success")
+    return redirect(request.referrer or url_for("admin.queries"))
+
+
+@bp.post("/queries/mail-to/remove")
+@admin_required
+def query_mail_remove():
+    from .queries import portal_addresses
+    addr = (request.form.get("email") or "").strip().lower()
+    have = portal_addresses()
+    keep = [a for a in have if a.lower() != addr]
+    if len(keep) != len(have):
+        get_db().settings.update_one({"_id": "app"}, {"$set": {"query_mail_to": keep}}, upsert=True)
+        forget_cached()
+        audit(_actor(), "queries.mail_to_removed", addr)
+        flash("Removed.", "success")
+    return redirect(request.referrer or url_for("admin.queries"))
+
+
+@bp.post("/queries/<qid>/comment")
+@admin_required
+def query_comment(qid):
+    """The Office comments on a ticket: the department sees it and gets it by mail."""
+    from bson import ObjectId
+    from .queries import add_comment
+    try:
+        oid = ObjectId(qid)
+    except Exception:
+        abort(400)
+    if not get_db().queries.find_one({"_id": oid, **scope_q()}, {"_id": 1}):
+        abort(404)
+    text = request.form.get("text", "")
+    if len(text.strip()) < 2:
+        flash("Write the comment first.", "error")
+    elif add_comment(oid, "office", _actor(), text):
+        get_db().queries.update_one({"_id": oid}, {"$set": {"office_seen": True}})
+        audit(_actor(), "query.commented", qid)
+        flash("Comment sent to the department.", "success")
+    return redirect(request.referrer or url_for("admin.queries"))
 
 
 def _query_filter():
@@ -2854,9 +2921,8 @@ def query_test_mail():
     """Send one test mail now, to the Office's query addresses (or the admin's
     own), and say exactly what the mail server answered."""
     from .notify import deliver_mail, smtp_servers
-    from .queries import mail_error
-    c = current_app.config
-    to = list(c.get("QUERY_MAIL_TO") or [])
+    from .queries import mail_error, office_addresses
+    to = office_addresses()
     if not to:
         me = get_db().users.find_one({"username": _actor()}, {"email": 1}) or {}
         to = [me["email"]] if "@" in str(me.get("email") or "") else []
@@ -2864,7 +2930,7 @@ def query_test_mail():
         flash("Email is not set up on the server: add SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and "
               "SMTP_FROM (or SMTP_FALLBACK_*) to .env, then restart the portal.", "error")
     elif not to:
-        flash("No address to send to: add QUERY_MAIL_TO to .env, then restart the portal.", "error")
+        flash("No address to send to: add an Office e-mail address on this page first.", "error")
     else:
         try:
             deliver_mail(to, "BoS Portal: test mail", "This is a test mail from the BoS Academic Portal's "

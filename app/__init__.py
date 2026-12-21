@@ -145,7 +145,7 @@ def create_app(config_object=Config):
                 dept_nav = [{"key": s["key"], "title": s["title"], "status": s["status"]}
                             for s in stage_board(sub)]
                 query_replies = database.get_db().queries.count_documents(
-                    {"dept_code": user["dept_code"], "status": "resolved", "reply_seen": False})
+                    {"dept_code": user["dept_code"], "reply_seen": False})
             except Exception:
                 dept_nav = None
         # what is new: the pop-up on the next visits and the ✨ icon (app/news.py)

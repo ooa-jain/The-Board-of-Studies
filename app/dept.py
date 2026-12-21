@@ -363,6 +363,52 @@ def query_raise():
     return jsonify(ok=True, ticket=t["ticket"])
 
 
+@bp.route("/queries")
+@department_required
+def my_queries():
+    """The department's tickets, each with its conversation with the Office."""
+    from .queries import thread
+    dept = _dept()
+    items = list(get_db().queries.find({"dept_code": dept["dept_code"]}).sort("at", -1).limit(200))
+    for q in items:
+        q["thread"] = thread(q)
+    page = render_template("dept/queries.html", dept=dept, items=items, acting=acting())
+    if not acting():                  # opening it reads the Office's comments
+        get_db().queries.update_many({"dept_code": dept["dept_code"], "reply_seen": False},
+                                     {"$set": {"reply_seen": True}})
+    return page
+
+
+@bp.post("/queries/<qid>/comment")
+@department_required
+def my_query_comment(qid):
+    """The department answers on its ticket's thread."""
+    from bson import ObjectId
+    from .queries import add_comment
+    if acting():
+        flash("The Office can't comment as the department — comment from Admin › Queries.", "error")
+        return redirect(url_for("dept.my_queries"))
+    try:
+        oid = ObjectId(qid)
+    except Exception:
+        abort(404)
+    dept, me = _dept(), _me()
+    if not get_db().queries.find_one({"_id": oid, "dept_code": dept["dept_code"]}, {"_id": 1}):
+        abort(404)
+    text = request.form.get("text", "")
+    if len(text.strip()) < 2:
+        flash("Write your comment first.", "error")
+    else:
+        person = me.get("person") or {}
+        t = add_comment(oid, "department", person.get("name") or dept.get("dept_name", ""), text)
+        if t:
+            notify_record(dept, "query", text=f"Comment on {t['ticket']}: {text.strip()[:80]}",
+                          actor=me["username"], person=person.get("name", ""))
+            audit(me["username"], "query.commented", f"{dept['dept_code']} {t['ticket']}")
+            flash("Comment sent to the Office of Academic Affairs.", "success")
+    return redirect(url_for("dept.my_queries") + f"#q-{qid}")
+
+
 @bp.post("/query/<qid>/seen")
 @department_required
 def query_reply_seen(qid):

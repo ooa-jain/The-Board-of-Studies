@@ -17,6 +17,7 @@ Without SMTP set up nothing is mailed; the tickets work the same.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from pymongo import ReturnDocument
@@ -125,11 +126,16 @@ def set_status(ticket_id, status: str, by: str, extra_q: dict | None = None, rep
     change = {"status": status}
     reply = (reply or "").strip()[:MAX_TEXT]
     if status == "resolved":
-        change.update(resolved_at=now(), resolved_by=by, reply=reply, reply_seen=not reply)
-    res = get_db().queries.update_one({"_id": ticket_id, **(extra_q or {})},
-                                      {"$set": change} if status == "resolved"
-                                      else {"$set": change, "$unset": {"resolved_at": "", "resolved_by": "",
-                                                                         "reply_seen": ""}})
+        change.update(resolved_at=now(), resolved_by=by, reply_seen=not reply)
+        if reply:
+            change.update(reply=reply, replied_at=change["resolved_at"])
+    if status == "resolved":
+        upd = {"$set": change}
+        if reply:
+            upd["$push"] = {"comments": {"by": "office", "name": by, "text": reply, "at": change["resolved_at"]}}
+    else:
+        upd = {"$set": change, "$unset": {"resolved_at": "", "resolved_by": ""}}
+    res = get_db().queries.update_one({"_id": ticket_id, **(extra_q or {})}, upd)
     if res.modified_count and status == "resolved":
         doc = get_db().queries.find_one({"_id": ticket_id})
         if doc:
@@ -168,6 +174,18 @@ def mails_for(ticket: dict, what: str, office: list[str], portal: str = "") -> l
                         f"From: {ticket.get('name') or '—'} {('<' + ticket['email'] + '>') if ticket.get('email') else ''}\n"
                         f"Subject: {about}\n\n{ticket.get('text', '')}"
                         + (f"\n\nOpen the Queries page: {portal}/admin/queries" if portal else "") + sign))
+    elif what == "comment" and ticket.get("_last_comment"):
+        c = ticket["_last_comment"]
+        if c.get("by") == "office" and mine:
+            out.append(([mine], f"BoS Portal: new comment on your {kind} {no}",
+                        f"Dear {ticket.get('name') or dept},\n\nThe Office of Academic Affairs commented on your "
+                        f"{kind} {no} ({about}):\n\n{c.get('text', '')}"
+                        + (f"\n\nSee and answer it in the portal: {portal}/department/queries" if portal else "")
+                        + sign))
+        elif c.get("by") == "department" and office:
+            out.append((list(office), f"BoS Portal: {dept} commented on {kind} {no}",
+                        f"{c.get('name') or dept} ({dept}) commented on {kind} {no} ({about}):\n\n{c.get('text', '')}"
+                        + (f"\n\nOpen the Queries page: {portal}/admin/queries" if portal else "") + sign))
     elif what == "resolved" and mine:
         reply = (ticket.get("reply") or "").strip()
         out.append(([mine], f"BoS Portal: your {kind} {no} is resolved",
@@ -192,7 +210,7 @@ def send_mail(ticket: dict, what: str) -> None:
     if not smtp_servers(c):
         _note(ticket, what, "skipped", "Email is not set up on the server (.env)")
         return
-    mails = mails_for(ticket, what, c.get("QUERY_MAIL_TO") or [], c.get("PUBLIC_URL") or "")
+    mails = mails_for(ticket, what, office_addresses(c), c.get("PUBLIC_URL") or "")
     if not mails:
         _note(ticket, what, "skipped", "No e-mail address to send to")
         return
@@ -231,9 +249,58 @@ def _deliver(app, ticket_id, what, mails) -> None:
 
 
 def unseen_replies(dept_code: str) -> list[dict]:
-    """The Office's replies to this department's tickets it has not yet read."""
-    return list(get_db().queries.find({"dept_code": dept_code, "status": "resolved", "reply_seen": False})
-                .sort("resolved_at", -1))
+    """The Office's replies and comments on this department's tickets it has not yet read."""
+    return list(get_db().queries.find({"dept_code": dept_code, "reply_seen": False}).sort("at", -1))
+
+
+EMAIL_RE = re.compile(r"^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$")
+MAX_OFFICE_ADDRESSES = 20
+
+
+def portal_addresses() -> list[str]:
+    """The Office's addresses set on the Queries page (they get every ticket)."""
+    from .db import settings
+    return [a for a in (settings().get("query_mail_to") or []) if isinstance(a, str)]
+
+
+def office_addresses(config=None) -> list[str]:
+    """Who gets every ticket: QUERY_MAIL_TO in .env and the addresses set in the portal."""
+    if config is None:
+        from flask import current_app
+        config = current_app.config
+    out = []
+    for a in list(config.get("QUERY_MAIL_TO") or []) + portal_addresses():
+        if a.strip().lower() not in [x.lower() for x in out]:
+            out.append(a.strip())
+    return out
+
+
+def add_comment(ticket_id, by: str, name: str, text: str) -> dict | None:
+    """A comment on a ticket's thread, by the Office or the department; the
+    other side sees it in the portal and gets it by mail."""
+    text = (text or "").strip()[:MAX_TEXT]
+    if by not in ("office", "department") or not text:
+        return None
+    c = {"by": by, "name": (name or "")[:120], "text": text, "at": now()}
+    change = {"$push": {"comments": c}}
+    if by == "office":
+        change["$set"] = {"reply": text, "replied_at": c["at"], "reply_seen": False}
+    else:
+        change["$set"] = {"office_seen": False}
+    doc = get_db().queries.find_one_and_update({"_id": ticket_id}, change, return_document=ReturnDocument.AFTER)
+    if doc:
+        send_mail({**doc, "_last_comment": c}, "comment")
+    return doc
+
+
+def thread(ticket: dict) -> list[dict]:
+    """A ticket's conversation, oldest first: its comments, and a reply given
+    when it was resolved before comments existed."""
+    out = [c for c in (ticket.get("comments") or []) if isinstance(c, dict)]
+    if ticket.get("reply") and not any(c.get("by") == "office" and c.get("text") == ticket["reply"] for c in out):
+        out.insert(0, {"by": "office", "name": ticket.get("resolved_by", ""), "text": ticket["reply"],
+                       "at": ticket.get("resolved_at") or ticket.get("at")})
+    return out
 
 
 def mark_reply_seen(ticket_id, dept_code: str) -> bool:

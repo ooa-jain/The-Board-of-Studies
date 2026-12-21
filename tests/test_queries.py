@@ -210,7 +210,7 @@ def test_the_office_s_reply_reaches_the_department(app, client):
     login(client, u, p)
     page = client.get("/department/").get_data(as_text=True)
     assert 'id="query-replies"' in page and "Four credits each." in page and "Q-0001" in page
-    assert "#query-replies" in page
+    assert "/department/queries" in page          # the bell opens My queries
     client.post(f"/department/query/{t['_id']}/seen")
     page = client.get("/department/").get_data(as_text=True)
     assert 'id="query-replies"' not in page
@@ -316,3 +316,65 @@ def test_the_tracker_filters_by_department_and_exports(app, client):
     rows = list(ws.values)
     assert rows[0][:3] == ("Tracker no", "Kind", "Department") and len(rows) == 2
     assert rows[1][0].startswith("Q-") and rows[1][0].count("-") == 2 and rows[1][9] == "Physics one"
+
+
+def test_the_mail_box_names_what_is_missing_without_values(app, client):
+    _admin(app, client)
+    app.config.update(SMTP_HOST="", SMTP_FALLBACK_HOST="", SMTP_PASSWORD="s3cret-value")
+    page = client.get("/admin/queries").get_data(as_text=True)
+    assert "is-missing" in page and "SMTP_HOST" in page and "/var/www/jain-bos-portal/.env" in page
+    assert "s3cret-value" not in page
+
+
+def test_office_addresses_set_in_the_portal(app, client):
+    from app.queries import mails_for, office_addresses
+    _admin(app, client)
+    app.config["QUERY_MAIL_TO"] = ["env@example.com"]
+    client.post("/admin/queries/mail-to", data={"email": "not-an-address"})
+    client.post("/admin/queries/mail-to", data={"email": "office@jainuniversity.ac.in"})
+    client.post("/admin/queries/mail-to", data={"email": "ENV@example.com"})
+    with app.test_request_context():
+        got = office_addresses()
+        assert got == ["env@example.com", "office@jainuniversity.ac.in"]
+        t = {"ticket": "Q-0001", "dept_name": "D", "text": "hello", "email": "x@example.com"}
+        assert mails_for(t, "raised", got)[1][0] == got
+    page = client.get("/admin/queries").get_data(as_text=True)
+    assert "office@jainuniversity.ac.in" in page
+    client.post("/admin/queries/mail-to/remove", data={"email": "office@jainuniversity.ac.in"})
+    with app.test_request_context():
+        assert office_addresses() == ["env@example.com"]
+
+
+def test_the_office_and_the_department_comment_on_a_ticket(app, client, monkeypatch):
+    from app import notify
+    from app.db import get_db
+    u, p = make_department(app)
+    login(client, u, p)
+    client.post("/department/query", json={"subject": "Minors", "stage": "Curriculum", "text": "How many minors?"})
+    sent = []
+    _mail_app(app, SMTP_HOST="smtp.example.com", SMTP_FROM="office@example.com", QUERY_MAIL_TO=["office@example.com"])
+    monkeypatch.setattr(notify, "deliver_mail", lambda to, s, b, c=None: sent.append((to, s, b)))
+    with app.app_context():
+        t = get_db().queries.find_one()
+    _admin(app, client)
+    client.post(f"/admin/queries/{t['_id']}/comment", data={"text": "Two minors, please."})
+    assert any("comment on your query" in s and "Two minors, please." in b for _, s, b in sent)
+    page = client.get("/admin/queries").get_data(as_text=True)
+    assert "Two minors, please." in page and "Add comment" in page
+
+    client.get("/logout")
+    login(client, u, p)
+    home = client.get("/department/").get_data(as_text=True)
+    assert "Two minors, please." in home
+    mine = client.get("/department/queries").get_data(as_text=True)
+    assert "Two minors, please." in mine and "How many minors?" in mine and "Send comment" in mine
+    with app.app_context():
+        assert get_db().queries.find_one()["reply_seen"] is True
+    sent.clear()
+    client.post(f"/department/queries/{t['_id']}/comment", data={"text": "Thanks, and the credits?"})
+    assert sent and sent[0][0] == ["office@example.com"] and "commented on query" in sent[0][1]
+    with app.app_context():
+        doc = get_db().queries.find_one()
+        assert [c["by"] for c in doc["comments"]] == ["office", "department"]
+    _admin(app, client)
+    assert "Thanks, and the credits?" in client.get("/admin/queries").get_data(as_text=True)
