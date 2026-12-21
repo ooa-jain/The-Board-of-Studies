@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Link expired{% endblock %}
+{% block body %}
+<main id="main-content" class="share-page desk-page">
+  <header class="share-bar">
+    <img class="share-logo" alt="JAIN" src="{{ url_for('static', filename='img/jain-logo.png') }}" width="110">
+    <div class="share-title"><strong>Queries desk · Office of Academic Affairs</strong></div>
+  </header>
+  <div class="desk-wrap">
+    <div class="card desk-expired">
+      <h1>This link no longer works</h1>
+      <p>Queries desk links work for 30 days, and only while your address is on the Office's query mail list.
+        Open the link in your latest query mail, or ask the Office of Academic Affairs to add your address again.</p>
+    </div>
+  </div>
+</main>
+{% endblock %}

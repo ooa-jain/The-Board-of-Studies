@@ -153,8 +153,47 @@ def _department_email(ticket: dict) -> str:
     return email if "@" in email else ""
 
 
+DESK_DAYS = 30
+
+
+def _desk_signer():
+    from flask import current_app
+    from itsdangerous import URLSafeTimedSerializer
+    return URLSafeTimedSerializer(current_app.config["SECRET_KEY"], salt="query-desk-v1")
+
+
+def desk_token(email: str) -> str:
+    """The Office address's own link to the Queries desk (app/desk.py)."""
+    return _desk_signer().dumps(email.strip().lower())
+
+
+def desk_email(token: str) -> str | None:
+    """Whose desk link this is — None when it is forged, older than
+    DESK_DAYS, or the address is no longer one of the Office's."""
+    from itsdangerous import BadSignature
+    try:
+        email = _desk_signer().loads(token, max_age=DESK_DAYS * 86400)
+    except BadSignature:
+        return None
+    if not isinstance(email, str) or email not in [a.lower() for a in office_addresses()]:
+        return None
+    return email
+
+
+def desk_url(email: str, portal: str, ticket: dict | None = None) -> str:
+    """The link an Office mail carries: that address's desk, at the ticket."""
+    if not portal:
+        return ""
+    try:
+        url = f"{portal}/desk/{desk_token(email)}"
+    except RuntimeError:                  # no app (a unit test of the wording)
+        return f"{portal}/admin/queries"
+    return url + (f"#q-{ticket['_id']}" if ticket and ticket.get("_id") else "")
+
+
 def mails_for(ticket: dict, what: str, office: list[str], portal: str = "") -> list[tuple[list[str], str, str]]:
-    """The mails a ticket sends: (to, subject, body) each."""
+    """The mails a ticket sends: (to, subject, body) each. Each Office
+    address gets its own mail, with its own link to the Queries desk."""
     kind = "bug report" if ticket.get("kind") == "bug" else "query"
     no, dept = tracker(ticket), ticket.get("dept_name") or ticket.get("dept_code", "")
     about = (ticket.get("subject") or "").strip() or (ticket.get("text") or "")[:80]
@@ -167,13 +206,14 @@ def mails_for(ticket: dict, what: str, office: list[str], portal: str = "") -> l
                         f"Dear {ticket.get('name') or dept},\n\nYour {kind} has been raised as ticket {no}. "
                         f"The Office of Academic Affairs will look into it and reply in the portal.\n\n"
                         f"Subject: {about}\n\n{ticket.get('text', '')}" + sign))
-        if office:
-            out.append((list(office), f"BoS Portal: new {kind} {no} from {dept}",
+        for a in office:
+            link = desk_url(a, portal, ticket)
+            out.append(([a], f"BoS Portal: new {kind} {no} from {dept}",
                         f"{dept} raised {kind} {no}"
                         + (f" about {ticket['where']}" if ticket.get("where") else "") + ".\n\n"
                         f"From: {ticket.get('name') or '—'} {('<' + ticket['email'] + '>') if ticket.get('email') else ''}\n"
                         f"Subject: {about}\n\n{ticket.get('text', '')}"
-                        + (f"\n\nOpen the Queries page: {portal}/admin/queries" if portal else "") + sign))
+                        + (f"\n\nOpen the Queries desk: {link}" if link else "") + _desk_note(link) + sign))
     elif what == "comment" and ticket.get("_last_comment"):
         c = ticket["_last_comment"]
         if c.get("by") == "office" and mine:
@@ -182,16 +222,33 @@ def mails_for(ticket: dict, what: str, office: list[str], portal: str = "") -> l
                         f"{kind} {no} ({about}):\n\n{c.get('text', '')}"
                         + (f"\n\nSee and answer it in the portal: {portal}/department/queries" if portal else "")
                         + sign))
-        elif c.get("by") == "department" and office:
-            out.append((list(office), f"BoS Portal: {dept} commented on {kind} {no}",
-                        f"{c.get('name') or dept} ({dept}) commented on {kind} {no} ({about}):\n\n{c.get('text', '')}"
-                        + (f"\n\nOpen the Queries page: {portal}/admin/queries" if portal else "") + sign))
-    elif what == "resolved" and mine:
+        elif c.get("by") == "department":
+            for a in office:
+                link = desk_url(a, portal, ticket)
+                out.append(([a], f"BoS Portal: {dept} commented on {kind} {no}",
+                            f"{c.get('name') or dept} ({dept}) commented on {kind} {no} ({about}):\n\n{c.get('text', '')}"
+                            + (f"\n\nOpen the Queries desk: {link}" if link else "") + _desk_note(link) + sign))
+    elif what == "resolved":
         reply = (ticket.get("reply") or "").strip()
-        out.append(([mine], f"BoS Portal: your {kind} {no} is resolved",
-                    f"Dear {ticket.get('name') or dept},\n\nYour {kind} {no} ({about}) has been resolved."
-                    + (f"\n\nReply from the Office of Academic Affairs:\n{reply}" if reply else "") + sign))
+        if mine:
+            out.append(([mine], f"BoS Portal: your {kind} {no} is resolved",
+                        f"Dear {ticket.get('name') or dept},\n\nYour {kind} {no} ({about}) has been resolved."
+                        + (f"\n\nReply from the Office of Academic Affairs:\n{reply}" if reply else "") + sign))
+        by = ticket.get("resolved_by") or "the Office"
+        for a in office:
+            link = desk_url(a, portal, ticket)
+            out.append(([a], f"BoS Portal: {kind} {no} from {dept} is resolved",
+                        f"{kind.capitalize()} {no} from {dept} ({about}) was marked resolved by {by}."
+                        + (f"\n\nReply:\n{reply}" if reply else "")
+                        + (f"\n\nOpen the Queries desk: {link}" if link else "") + _desk_note(link) + sign))
     return out
+
+
+def _desk_note(link: str) -> str:
+    if "/desk/" not in link:
+        return ""
+    return (f"\n\nThis link is yours: it opens every query without signing in, so you can comment and "
+            f"mark them resolved. It works for {DESK_DAYS} days; each new mail brings a fresh one.")
 
 
 def send_mail(ticket: dict, what: str) -> None:

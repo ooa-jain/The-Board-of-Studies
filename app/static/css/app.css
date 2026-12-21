@@ -6177,3 +6177,13 @@ table.rv-flash { animation: rv-flash-t 1.6s ease-out 1; }
 .q-env-warn { margin: 6px 0 0; padding: 6px 10px 6px 26px; background: #fde8e6; color: #a33a2c; border-radius: 8px; font-size: 13px; }
 .q-addr-test { border: 1px solid #c8d3ea; background: #f2f5fc; color: #1d3a8a; border-radius: 99px; font-size: 11px;
   padding: 0 8px; cursor: pointer; margin-left: 4px; }
+
+/* ---------------------------------------------------- the Office's Queries desk (mail link, no sign-in) */
+.desk-wrap { width: min(980px, 100%); margin: 0 auto; padding: 20px 16px 40px; }
+.desk-note { margin: 0 0 14px; }
+.desk-from { margin: 4px 0 6px; color: #4a5568; }
+.desk-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; margin-top: 12px; }
+.desk-actions .q-comment-form { flex: 1 1 340px; }
+.desk-expired { max-width: 560px; margin: 40px auto; }
+.desk-expired h1 { font-size: 1.3rem; margin: 0 0 10px; }
+.desk-page .q-shot img { max-width: 260px; margin: 8px 0; border-radius: 6px; border: 1px solid #dde2ea; }

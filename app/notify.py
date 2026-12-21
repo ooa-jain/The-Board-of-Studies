@@ -268,6 +268,57 @@ def smtp_ready():
     return bool(smtp_servers())
 
 
+LOGO_CID = "jain-logo"
+_URL_LINE = None
+
+
+def html_body(subject: str, body: str) -> str:
+    """The mail as a branded page: the JAIN logo, the text, and every line
+    that ends in a portal link shown as a button."""
+    import html
+    import re
+    global _URL_LINE
+    _URL_LINE = _URL_LINE or re.compile(r"^(.*?):?\s*(https?://\S+)\s*$")
+    parts, sign = [], ""
+    text = (body or "").replace("\r\n", "\n")
+    if "\n\n— " in text:                    # the signature goes in the footer
+        text, sign = text.rsplit("\n\n— ", 1)
+    for para in text.split("\n\n"):
+        lines = para.split("\n")
+        m = _URL_LINE.match(lines[-1]) if len(lines) == 1 else None
+        if m:
+            label = (m.group(1) or "Open in the portal").strip().rstrip(":")
+            parts.append(f'<p style="margin:22px 0"><a href="{html.escape(m.group(2))}" style="background:#0b3d91;'
+                         f'color:#ffffff;text-decoration:none;padding:11px 20px;border-radius:6px;font-weight:600;'
+                         f'display:inline-block">{html.escape(label)}</a></p>')
+        else:
+            parts.append('<p style="margin:0 0 14px;line-height:1.55">'
+                         + "<br>".join(html.escape(x) for x in lines) + "</p>")
+    foot = "<br>".join(html.escape(x) for x in sign.split("\n")) if sign else "BoS Academic Portal"
+    return f"""<!doctype html><html><body style="margin:0;background:#f2f4f8;font-family:Segoe UI,Arial,sans-serif;color:#1d2433">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f4f8;padding:24px 0"><tr><td align="center">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:10px;overflow:hidden;border:1px solid #dde3ee">
+<tr><td style="padding:18px 28px;border-bottom:4px solid #0b3d91"><img src="cid:{LOGO_CID}" alt="JAIN (Deemed-to-be University)" width="150" style="display:block;border:0"></td></tr>
+<tr><td style="padding:24px 28px 6px"><h1 style="margin:0 0 16px;font-size:19px;line-height:1.35;color:#0b3d91">{html.escape(_title(subject))}</h1>
+{"".join(parts)}</td></tr>
+<tr><td style="padding:16px 28px;background:#f7f9fc;color:#5b6577;font-size:12px;line-height:1.5">{foot}</td></tr>
+</table></td></tr></table></body></html>"""
+
+
+def _title(subject: str) -> str:
+    t = subject.split(": ", 1)[-1] if subject.startswith("BoS Portal") else subject
+    return t[:1].upper() + t[1:]
+
+
+def add_html(msg: EmailMessage, subject: str, body: str) -> None:
+    """Add the branded HTML version, with the logo inside the mail."""
+    from pathlib import Path
+    msg.add_alternative(html_body(subject, body), subtype="html")
+    logo = Path(__file__).parent / "static" / "img" / "jain-logo.png"
+    if logo.exists():
+        msg.get_payload()[1].add_related(logo.read_bytes(), "image", "png", cid=f"<{LOGO_CID}>")
+
+
 def deliver_mail(to, subject, body, c=None) -> None:
     """Send one mail through the first server that takes it; raises the
     last error when none does."""
@@ -284,6 +335,7 @@ def deliver_mail(to, subject, body, c=None) -> None:
             msg = EmailMessage()
             msg["Subject"], msg["From"], msg["To"] = subject, sv["from"], ", ".join(to)
             msg.set_content(body)
+            add_html(msg, subject, body)
             cls = smtplib.SMTP_SSL if sv["ssl"] else smtplib.SMTP
             with cls(sv["host"], sv["port"], timeout=20) as s:
                 if not sv["ssl"]:

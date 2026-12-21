@@ -142,6 +142,15 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Queries desk, branded mails, demo query** (Dec 2026). Each Office address (Admin › Queries
+  E-mail, or `QUERY_MAIL_TO`) now gets its own mail with its own link to `/desk/<token>`
+  (`app/desk.py`, templates `desk/`): every query, Open/Resolved/All, department filter, comment,
+  resolve/reopen, screenshots — no sign-in, nothing else in the admin. The token is
+  `queries.desk_token(email)` (`URLSafeTimedSerializer`, salt `query-desk-v1`); `desk_email` refuses it
+  after `DESK_DAYS` (30) or once the address is off the list (410 page). The Office is also mailed when
+  a ticket is resolved. `notify.deliver_mail` adds an HTML part (`html_body`/`add_html`): JAIN logo as
+  an inline CID image, a line ending in a URL becomes a button. "Send demo query" (`query_demo_mail`)
+  mails each address a sample query with its real desk link. Needs `PUBLIC_URL` in `.env` for links.
 - **Query comments, Office mail IDs, mail check** (Dec 2026). Each ticket has `comments`
   [{by office|department, name, text, at}] (`queries.add_comment`, `thread` also shows an old
   `reply`); resolving with a reply adds an Office comment. Office comment → `reply_seen=False`

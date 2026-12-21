@@ -182,14 +182,16 @@ def test_the_mails_a_ticket_sends(app):
          "name": "Asha", "email": "asha@example.edu"}
     office = ["office1@example.edu", "office2@example.edu"]
     raised = mails_for(t, "raised", office, "https://portal.example")
-    assert [m[0] for m in raised] == [["asha@example.edu"], office]
+    assert [m[0] for m in raised] == [["asha@example.edu"], [office[0]], [office[1]]]
     assert "Q-0007 is raised" in raised[0][1] and "new query Q-0007 from Department of Commerce" in raised[1][1]
     assert "https://portal.example/admin/queries" in raised[1][2]
     done = mails_for({**t, "reply": "Four credits."}, "resolved", office)
     assert done[0][0] == ["asha@example.edu"] and "Four credits." in done[0][2]
+    # the Office hears about a resolved ticket too
+    assert [m[0] for m in done[1:]] == [[office[0]], [office[1]]] and "is resolved" in done[1][1]
     # nobody to write to: no mail to the department, the Office still gets it
     with app.app_context():
-        assert [m[0] for m in mails_for({**t, "email": ""}, "raised", office)] == [office]
+        assert [m[0] for m in mails_for({**t, "email": ""}, "raised", office)] == [[office[0]], [office[1]]]
 
 
 def test_the_office_s_reply_reaches_the_department(app, client):
@@ -337,7 +339,7 @@ def test_office_addresses_set_in_the_portal(app, client):
         got = office_addresses()
         assert got == ["env@example.com", "office@jainuniversity.ac.in"]
         t = {"ticket": "Q-0001", "dept_name": "D", "text": "hello", "email": "x@example.com"}
-        assert mails_for(t, "raised", got)[1][0] == got
+        assert [m[0] for m in mails_for(t, "raised", got)[1:]] == [[a] for a in got]
     page = client.get("/admin/queries").get_data(as_text=True)
     assert "office@jainuniversity.ac.in" in page
     client.post("/admin/queries/mail-to/remove", data={"email": "office@jainuniversity.ac.in"})
@@ -414,3 +416,85 @@ def test_the_test_button_beside_one_address_mails_only_it(app, client, monkeypat
     assert sent == [["two@example.com"]] and "Test mail sent to two@example.com" in page
     page = client.get("/admin/queries").get_data(as_text=True)
     assert ">Test</button>" in page and "Send test mail to all" in page
+
+
+def _desk_link(app, email):
+    from app.queries import desk_token
+    with app.test_request_context():
+        return "/desk/" + desk_token(email)
+
+
+def test_each_office_address_gets_its_own_desk_link(app, client, monkeypatch):
+    """The Office's query mails link to the Queries desk: every query, with
+    comment and resolve, without signing in — for that address only."""
+    from app import notify
+    from app.db import get_db
+    u, p = make_department(app)
+    login(client, u, p)
+    sent = []
+    _mail_app(app, SMTP_HOST="smtp.example.com", SMTP_FROM="office@example.com", PUBLIC_URL="https://portal.example",
+              QUERY_MAIL_TO=["one@example.com", "two@example.com"])
+    monkeypatch.setattr(notify, "deliver_mail", lambda to, s, b, c=None: sent.append((to, s, b)))
+    client.post("/department/query", json={"subject": "Minor credits", "stage": "Curriculum",
+                                           "text": "How many credits for the minor?"})
+    office = {to[0]: b for to, s, b in sent if to[0].endswith("@example.com") and "new query" in s}
+    assert set(office) == {"one@example.com", "two@example.com"}
+    link1 = office["one@example.com"].split("Open the Queries desk: https://portal.example")[1].split()[0]
+    assert "/desk/" in link1 and link1 not in office["two@example.com"]
+
+    client.get("/logout")                           # no sign-in needed
+    page = client.get(link1.split("#")[0]).get_data(as_text=True)
+    assert "Queries desk" in page and "How many credits for the minor?" in page and "one@example.com" in page
+    with app.app_context():
+        t = get_db().queries.find_one()
+    base = link1.split("#")[0]
+    sent.clear()
+    client.post(f"{base}/{t['_id']}/comment", data={"text": "Two minors, please."})
+    assert any("comment on your query" in s for _, s, _b in sent)
+    sent.clear()
+    client.post(f"{base}/{t['_id']}/status", data={"status": "resolved", "reply": "Done."})
+    with app.app_context():
+        t = get_db().queries.find_one()
+    assert t["status"] == "resolved" and t["resolved_by"] == "one@example.com"
+    assert any(to == ["two@example.com"] and "is resolved" in s for to, s, _b in sent)
+    # nothing else in the admin opens
+    assert client.get("/admin/queries").status_code in (302, 401, 403)
+
+
+def test_a_desk_link_stops_when_forged_old_or_removed(app, client, monkeypatch):
+    from app import queries
+    app.config["QUERY_MAIL_TO"] = ["one@example.com"]
+    good = _desk_link(app, "one@example.com")
+    assert client.get(good).status_code == 200
+    assert client.get(good + "x").status_code == 410
+    assert client.get(_desk_link(app, "stranger@example.com")).status_code == 410
+    monkeypatch.setattr(queries, "DESK_DAYS", -1)       # older than allowed
+    assert client.get(good).status_code == 410
+    monkeypatch.setattr(queries, "DESK_DAYS", 30)
+    app.config["QUERY_MAIL_TO"] = []                    # address removed
+    assert client.get(good).status_code == 410
+
+
+def test_office_mails_are_html_with_the_logo():
+    from email.message import EmailMessage
+    from app.notify import add_html
+    m = EmailMessage()
+    body = "Dept raised query Q-1.\n\nOpen the Queries desk: https://p.example/desk/abc\n\n— BoS Academic Portal"
+    m.set_content(body)
+    add_html(m, "BoS Portal: new query", body)
+    html = m.get_body(("html",)).get_content()
+    assert 'src="cid:jain-logo"' in html and 'href="https://p.example/desk/abc"' in html
+    assert ">Open the Queries desk</a>" in html
+    assert any(p.get_content_type() == "image/png" for p in m.walk())
+
+
+def test_the_demo_query_mail(app, client, monkeypatch):
+    from app import notify
+    _admin(app, client)
+    sent = []
+    app.config.update(SMTP_HOST="smtp.example.com", SMTP_FROM="office@example.com",
+                      PUBLIC_URL="https://portal.example", QUERY_MAIL_TO=["one@example.com"])
+    monkeypatch.setattr(notify, "deliver_mail", lambda to, s, b, c=None: sent.append((to, s, b)))
+    r = client.post("/admin/queries/demo-mail", follow_redirects=True)
+    assert "Demo query mail sent to one@example.com" in r.get_data(as_text=True)
+    assert sent[0][0] == ["one@example.com"] and "(demo)" in sent[0][1] and "/desk/" in sent[0][2]

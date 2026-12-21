@@ -40,10 +40,13 @@ PUBLIC_URL=https://the-board-of-studies.juooa.cloud</pre>
     {% if can('comments', 'edit') %}
     <form method="post" action="{{ url_for('admin.query_test_mail', show=show, dept=dept or None) }}">
       <button class="btn btn-ghost btn-sm" type="submit">Send test mail to all</button>
+    </form>
+    <form method="post" action="{{ url_for('admin.query_demo_mail', show=show, dept=dept or None) }}">
+      <button class="btn btn-ghost btn-sm" type="submit" title="A sample query mail, exactly like a real one, with each address's own Queries desk link">Send demo query</button>
     </form>{% endif %}
   </div>
   <div class="q-office">
-    <strong class="small">Office e-mail IDs — they get every query, bug report and department comment. Press Test beside one to check it gets mail.</strong>
+    <strong class="small">Office e-mail IDs — they get every query, bug report, department comment and resolved ticket. Each mail carries that address's own link to the Queries desk, where they can see every query, comment and mark it resolved without signing in (30 days; removing the address stops it). Press Test beside one to check it gets mail.</strong>
     <div class="q-office-list">
       {% for a in mail.env_office %}<span class="q-addr" title="From .env (QUERY_MAIL_TO)">{{ a }} <span class="muted">· .env</span></span>{% endfor %}
       {% for a in mail.portal_office %}<span class="q-addr">{{ a }}

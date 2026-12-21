@@ -2954,6 +2954,41 @@ def query_test_mail():
                             dept=request.args.get("dept") or None))
 
 
+@bp.post("/queries/demo-mail")
+@admin_required
+def query_demo_mail():
+    """Send each Office address a sample query mail, exactly like a real one
+    (its own Queries desk link included), so they see what will arrive."""
+    from .notify import deliver_mail, smtp_servers
+    from .queries import mail_error, mails_for, office_addresses
+    to = office_addresses()
+    back = redirect(url_for("admin.queries", show=request.args.get("show", "open"),
+                            dept=request.args.get("dept") or None))
+    if not smtp_servers():
+        flash("Email is not set up on the server: add the SMTP settings to .env, then restart the portal.", "error")
+        return back
+    if not to:
+        flash("No Office address yet: add one on this page first.", "error")
+        return back
+    sample = {"ticket": "Q-DEMO", "kind": "academics", "dept_code": "", "dept_name": "Department of Commerce (demo)",
+              "campus": "", "subject": "Demo — credits for a minor", "where": "Curriculum",
+              "text": "This is a demo query, sent from Admin › Queries so you can see how a query mail looks. "
+                      "No department raised it, and nothing needs to be done.",
+              "name": "Demo department user", "email": ""}
+    sent, failed = [], []
+    for addr, subject, body in mails_for(sample, "raised", to, current_app.config.get("PUBLIC_URL") or ""):
+        try:
+            deliver_mail(addr, subject.replace("BoS Portal:", "BoS Portal (demo):", 1), body)
+            sent += addr
+        except Exception as e:
+            failed.append(f"{', '.join(addr)}: {mail_error(e)}")
+    if sent:
+        flash("Demo query mail sent to " + ", ".join(sent) + ".", "success")
+    if failed:
+        flash("The mail server refused it — " + "; ".join(failed), "error")
+    return back
+
+
 @bp.route("/queries/<qid>/screenshot")
 @admin_required
 def query_screenshot(qid):

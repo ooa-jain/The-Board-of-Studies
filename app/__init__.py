@@ -43,6 +43,8 @@ def create_app(config_object=Config):
     app.register_blueprint(dept_bp, url_prefix="/department")
     from .share import bp as share_bp
     app.register_blueprint(share_bp, url_prefix="/share")
+    from .desk import bp as desk_bp               # the Office's query mail links
+    app.register_blueprint(desk_bp, url_prefix="/desk")
     from .sso import bp as sso_bp                 # one login for the Office's other portals
     app.register_blueprint(sso_bp)
 

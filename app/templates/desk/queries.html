@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Queries desk{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block body %}
+<main id="main-content" class="share-page desk-page">
+  <header class="share-bar">
+    <img class="share-logo" alt="JAIN" src="{{ url_for('static', filename='img/jain-logo.png') }}" width="110">
+    <div class="share-title">
+      <strong>Queries desk · Office of Academic Affairs</strong>
+      <span>Signed in by your mail link as {{ email }}</span>
+    </div>
+  </header>
+
+  <div class="desk-wrap">
+    {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}
+    <div class="flash-stack" role="alert" aria-live="polite">
+      {% for category, message in messages %}
+      <div class="alert alert-{{ category }}"><span class="alert-icon" aria-hidden="true">{{ '!' if category == 'error' else '✓' }}</span><div>{{ message }}</div></div>
+      {% endfor %}
+    </div>{% endif %}{% endwith %}
+
+    <p class="small muted desk-note">Every query and bug report the departments raised. Comment on a ticket or mark it resolved —
+      the department sees it in the portal and gets it by e-mail. This link is yours alone: it works for {{ days }} days
+      and stops if your address is removed from the Office's list. Each new query mail brings a fresh link.</p>
+
+    <div class="q-bar">
+      <nav class="q-tabs" aria-label="Show">
+        {% for key, label in [('open', 'Open'), ('resolved', 'Resolved'), ('all', 'All')] %}
+        <a href="{{ url_for('desk.desk', token=token, show=key, dept=dept or None) }}" class="{{ 'is-on' if show == key }}"{% if show == key %} aria-current="page"{% endif %}>{{ label }} <span>{{ counts[key] }}</span></a>
+        {% endfor %}
+      </nav>
+      <form method="get" class="q-filter">
+        <input type="hidden" name="show" value="{{ show }}">
+        <label class="small" for="q-dept">Department</label>
+        <select id="q-dept" name="dept" onchange="this.form.submit()">
+          <option value="">All departments</option>
+          {% for code, name in depts %}<option value="{{ code }}"{{ ' selected' if code == dept }}>{{ name }}</option>{% endfor %}
+        </select>
+        <noscript><button class="btn btn-ghost btn-sm">Show</button></noscript>
+      </form>
+    </div>
+
+    {% for q in items %}
+    {% set qs = {'show': show, 'dept': dept or None} %}
+    <section class="card q-ticket" id="q-{{ q._id }}">
+      <div class="q-ticket-head">
+        <strong class="mono">{{ q|tracker }}</strong>
+        <span class="sh-pill is-{{ 'submitted' if q.status == 'resolved' else 'returned' }}">{{ 'Resolved' if q.status == 'resolved' else 'Open' }}</span>
+        {% if q.kind == 'bug' %}<span class="sh-pill">Bug</span>{% endif %}
+        {% if q.where %}<span class="small muted">{{ 'in' if q.kind == 'bug' else 'about' }} {{ q.where }}</span>{% endif %}
+        <span class="small muted spacer-left">{{ (q.at|ist).strftime('%d %b %y, %I:%M %p') }}</span>
+      </div>
+      <div class="small desk-from"><strong>{{ q.dept_name or q.dept_code }}</strong>{% if q.campus %} · {{ q.campus }}{% endif %}
+        · {{ q.name or '—' }}{% if q.email %} · <a href="mailto:{{ q.email }}">{{ q.email }}</a>{% endif %}</div>
+      {% if q.subject %}<h3 class="q-ticket-subject">{{ q.subject }}</h3>{% endif %}
+      <div class="q-msg is-department">
+        <div class="q-msg-who">{{ q.name or q.dept_name }}</div>
+        <div class="q-msg-text">{{ q.text }}</div>
+      </div>
+      {% if q.screenshot %}<a class="q-shot" href="{{ url_for('desk.screenshot', token=token, qid=q._id) }}" target="_blank" rel="noopener">
+        <img src="{{ url_for('desk.screenshot', token=token, qid=q._id) }}" alt="Screenshot for {{ q|tracker }}" loading="lazy"></a>{% endif %}
+      {% for c in q.thread %}
+      <div class="q-msg is-{{ c.by }}">
+        <div class="q-msg-who">{{ ('Office · ' ~ c.name) if c.by == 'office' else (c.name or q.dept_name) }}
+          <span class="muted">· {{ (c.at|ist).strftime('%d %b %y, %I:%M %p') if c.at }}</span></div>
+        <div class="q-msg-text">{{ c.text }}</div>
+      </div>
+      {% endfor %}
+      {% if q.status == 'resolved' %}
+      <div class="desk-actions">
+        <span class="small muted">Resolved{% if q.resolved_by %} by {{ q.resolved_by }}{% endif %}{% if q.resolved_at %} on {{ (q.resolved_at|ist).strftime('%d %b %y') }}{% endif %}</span>
+        <form method="post" action="{{ url_for('desk.comment', token=token, qid=q._id, **qs) }}" class="q-comment-form">
+          <label class="small" for="c-{{ q._id }}">Add a comment</label>
+          <textarea id="c-{{ q._id }}" name="text" rows="2" maxlength="3000" required></textarea>
+          <button class="btn btn-sm" type="submit">Send comment</button>
+        </form>
+        <form method="post" action="{{ url_for('desk.status', token=token, qid=q._id, **qs) }}">
+          <input type="hidden" name="status" value="open">
+          <button class="btn btn-ghost btn-sm">Reopen</button>
+        </form>
+      </div>
+      {% else %}
+      <div class="desk-actions">
+        <form method="post" action="{{ url_for('desk.comment', token=token, qid=q._id, **qs) }}" class="q-comment-form">
+          <label class="small" for="c-{{ q._id }}">Comment to the department</label>
+          <textarea id="c-{{ q._id }}" name="text" rows="2" maxlength="3000" required placeholder="They see it in the portal and get it by e-mail."></textarea>
+          <button class="btn btn-sm" type="submit">Send comment</button>
+        </form>
+        <details class="q-resolve">
+          <summary class="btn btn-sm">Mark resolved</summary>
+          <form method="post" action="{{ url_for('desk.status', token=token, qid=q._id, **qs) }}" class="q-resolve-form">
+            <input type="hidden" name="status" value="resolved">
+            <label class="small" for="r-{{ q._id }}">Reply to the department (optional)</label>
+            <textarea id="r-{{ q._id }}" name="reply" rows="3" maxlength="3000"></textarea>
+            <button class="btn btn-sm" type="submit">Resolve</button>
+          </form>
+        </details>
+      </div>
+      {% endif %}
+    </section>
+    {% else %}
+    <div class="card empty">{{ 'No open queries.' if show == 'open' else 'No queries here.' }}</div>
+    {% endfor %}
+  </div>
+</main>
+{% endblock %}

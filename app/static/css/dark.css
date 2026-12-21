@@ -6806,6 +6806,12 @@ html[data-theme="dark"] .q-addr-test {
   background: #0e162a;
   color: #abbced;
 }
+html[data-theme="dark"] .desk-from {
+  color: #b1b8c7;
+}
+html[data-theme="dark"] .desk-page .q-shot img {
+  border: 1px solid #2d3648;
+}
 
 /* ---- erp.css ---- */
 html[data-theme="dark"] body.erp {

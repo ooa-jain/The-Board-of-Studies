@@ -84,6 +84,7 @@ ENDPOINTS = {
     "comments_json": ("comments", "view"),
     "queries": ("comments", "view"), "query_status": ("comments", "edit"),
     "query_export": ("comments", "view"), "query_test_mail": ("comments", "edit"),
+    "query_demo_mail": ("comments", "edit"),
     "query_mail_add": ("comments", "edit"), "query_mail_remove": ("comments", "edit"),
     "query_comment": ("comments", "edit"),
     "query_screenshot": ("comments", "view"),
