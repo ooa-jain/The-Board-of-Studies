@@ -31,6 +31,7 @@ SMTP_PASSWORD=the-mailbox-password
 SMTP_FROM=your-mailbox@yourdomain
 PUBLIC_URL=https://the-board-of-studies.juooa.cloud</pre>
       {% endif %}
+      {% if mail.warnings %}<ul class="q-env-warn">{% for w in mail.warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}
       <div class="q-env-check" aria-label="Mail settings the portal has read">
         {% for n, ok in mail.present.items() %}<span class="q-env-item is-{{ 'ok' if ok else 'missing' }}" title="{{ 'Set' if ok else 'Missing' }}">{{ '✓' if ok else '✕' }} {{ n }}</span>{% endfor %}
       </div>

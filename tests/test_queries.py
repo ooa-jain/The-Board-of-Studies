@@ -378,3 +378,24 @@ def test_the_office_and_the_department_comment_on_a_ticket(app, client, monkeypa
         assert [c["by"] for c in doc["comments"]] == ["office", "department"]
     _admin(app, client)
     assert "Thanks, and the credits?" in client.get("/admin/queries").get_data(as_text=True)
+
+
+def test_a_missing_mail_password_and_a_joined_line_are_named(app, client, monkeypatch):
+    import smtplib
+    import pytest
+    from app.notify import deliver_mail
+    _admin(app, client)
+    app.config.update(SMTP_HOST="", SMTP_FALLBACK_HOST="smtp.example.com", SMTP_FALLBACK_PORT=465,
+                      SMTP_FALLBACK_USER="office@example.com", SMTP_FALLBACK_PASSWORD="",
+                      SMTP_FALLBACK_FROM="office@example.com")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-abc QUERY_MAIL_TO=a@example.com")
+    page = client.get("/admin/queries").get_data(as_text=True)
+    assert "SMTP_FALLBACK_PASSWORD is missing" in page and "runs into another setting" in page
+    assert "sk-test-abc" not in page
+
+    def no_connect(*a, **k):
+        raise AssertionError("should not connect without a password")
+    monkeypatch.setattr(smtplib, "SMTP_SSL", no_connect)
+    with app.app_context():
+        with pytest.raises(RuntimeError, match="add SMTP_FALLBACK_PASSWORD"):
+            deliver_mail(["x@example.com"], "s", "b")

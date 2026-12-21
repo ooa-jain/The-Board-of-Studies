@@ -6174,3 +6174,4 @@ table.rv-flash { animation: rv-flash-t 1.6s ease-out 1; }
 .side-count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 99px; background: #c0392b;
   color: #fff; font-size: 11px; text-align: center; margin-left: 4px; }
 .q-comment-form .btn { align-self: flex-start; }
+.q-env-warn { margin: 6px 0 0; padding: 6px 10px 6px 26px; background: #fde8e6; color: #a33a2c; border-radius: 8px; font-size: 13px; }

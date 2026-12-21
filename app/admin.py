@@ -2790,7 +2790,16 @@ def queries():
              "QUERY_MAIL_TO", "PUBLIC_URL"]
     # which .env lines the portal has read (names only — never a value)
     present = {n: bool(c.get(n)) for n in names}
-    mail = {"servers": [f"{sv['host']}:{sv['port']}" for sv in smtp_servers()],
+    import os
+    warnings = []
+    for user, pw in (("SMTP_USER", "SMTP_PASSWORD"), ("SMTP_FALLBACK_USER", "SMTP_FALLBACK_PASSWORD")):
+        if c.get(user) and not c.get(pw):
+            warnings.append(f"{user} is set but {pw} is missing — the mail server will refuse the login.")
+    raw = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    if raw and (len(raw.split()) > 1 or "=" in raw):
+        warnings.append("ANTHROPIC_API_KEY runs into another setting on the same line in .env "
+                        "(e.g. QUERY_MAIL_TO) — put each setting on its own line.")
+    mail = {"servers": [f"{sv['host']}:{sv['port']}" for sv in smtp_servers()], "warnings": warnings,
             "env_office": list(c.get("QUERY_MAIL_TO") or []), "portal_office": portal_addresses(),
             "portal": bool(c.get("PUBLIC_URL")), "present": present}
     return render_template("admin/queries.html", items=items, show=show, counts=counts,

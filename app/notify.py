@@ -255,12 +255,12 @@ def smtp_servers(c=None) -> list[dict]:
     if c.get("SMTP_HOST") and c.get("SMTP_FROM"):
         out.append({"host": c["SMTP_HOST"], "port": c.get("SMTP_PORT") or 587, "user": c.get("SMTP_USER"),
                     "password": c.get("SMTP_PASSWORD") or "", "from": c["SMTP_FROM"],
-                    "ssl": bool(c.get("SMTP_SSL")) or c.get("SMTP_PORT") == 465})
+                    "ssl": bool(c.get("SMTP_SSL")) or c.get("SMTP_PORT") == 465, "pw_name": "SMTP_PASSWORD"})
     if c.get("SMTP_FALLBACK_HOST") and c.get("SMTP_FALLBACK_FROM"):
         port = c.get("SMTP_FALLBACK_PORT") or 465
         out.append({"host": c["SMTP_FALLBACK_HOST"], "port": port, "user": c.get("SMTP_FALLBACK_USER"),
                     "password": c.get("SMTP_FALLBACK_PASSWORD") or "", "from": c["SMTP_FALLBACK_FROM"],
-                    "ssl": port == 465})
+                    "ssl": port == 465, "pw_name": "SMTP_FALLBACK_PASSWORD"})
     return out
 
 
@@ -278,6 +278,9 @@ def deliver_mail(to, subject, body, c=None) -> None:
     last = None
     for sv in servers:
         try:
+            if sv["user"] and not sv["password"]:
+                raise RuntimeError(f"No password for {sv['user']} on {sv['host']} — add "
+                                   f"{sv.get('pw_name', 'SMTP_PASSWORD')} to .env and restart the portal.")
             msg = EmailMessage()
             msg["Subject"], msg["From"], msg["To"] = subject, sv["from"], ", ".join(to)
             msg.set_content(body)
