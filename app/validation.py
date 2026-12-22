@@ -958,6 +958,11 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
     if flow:
         from .schema import flow_stage
         stage = flow_stage(stage)
+    # an FET department's earlier batch: the current batch's course categories
+    as_current = bool(ctx.get("batch_flow")) and bool(stage.get("existing_batch"))
+    if as_current:
+        from .schema import batch_flow_stage
+        stage = batch_flow_stage(stage)
     from .schema import LAW_UG, with_semesters
     if stage_key == "prog_curriculum" and deg == LAW_UG:
         stage = with_semesters(stage, 10)        # a Law UG programme: semesters 1 to 10
@@ -985,7 +990,7 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
         b = next((x for x in programme_batches({"degree_level": deg} if deg else None)
                   if x["key"] == stage_key), None)
         if b and batch_has_slots(b["semesters"]):
-            stage = with_batch_slots(stage, "pg" if is_pg(deg) else "ugc")
+            stage = with_batch_slots(stage, "pg" if is_pg(deg) else "flow_plain" if as_current else "ugc")
     if stage.get("slots"):
         # whose slot rows these are: the department's mode, or a PG programme's own
         ctx["slot_mode"] = stage["slots"].get("mode")
@@ -996,7 +1001,7 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
     if stage_key == "prog_curriculum":
         data = category_groups(data, deg, flow=flow)
     elif stage.get("existing_batch"):
-        data = category_groups(data, deg, "batch_courses")
+        data = category_groups(data, deg, "batch_courses", flow=as_current)
 
     for section in stage.get("sections", []):
         sk = section["key"]
@@ -1059,12 +1064,13 @@ def build_context(submission: dict, programme: dict | None = None, rules_doc: di
         # a "No UGC" department's UG programme: one flow, no UGC Table 2
         try:
             from .db import get_db
-            from .schema import is_flow, is_pg
+            from .schema import batch_flow, is_flow, is_pg
             dept = get_db().departments.find_one({"dept_code": submission.get("dept_code")},
                                                  {"credit_rules": 1, "school": 1, "faculty": 1, "dept_code": 1, "test_mode": 1,
                                                   "track_mode": 1, "honours": 1, "dept_name": 1}) \
                 if submission.get("dept_code") else None
             ctx["flow"] = is_flow(dept) and not is_pg(deg)
+            ctx["batch_flow"] = batch_flow(dept, deg)
             from .schema import has_tracks, track_mode
             # Tracks and Sub-tracks: a BCA programme's only
             ctx["tracks"] = has_tracks(dept, programme) and not is_pg(deg)

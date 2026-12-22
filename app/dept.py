@@ -733,7 +733,10 @@ def stage(stage_key, programme_code=None):
         cur = programme_stage_state(sub, programme["programme_code"], "prog_curriculum").get("data") or {}
         # a PG programme's courses are in the PG Course Matrix's categories
         from .schema import is_pg
-        pg = is_pg((cur.get("details") or {}).get("degree_level") or programme.get("degree_level"))
+        course_deg = (cur.get("details") or {}).get("degree_level") or programme.get("degree_level")
+        pg = is_pg(course_deg)
+        from .schema import batch_flow
+        own_groups = batch_flow(dept, course_deg)          # FET: PCC, BSC … are shown as chosen
         own = (data.get("batch_courses") or []) if stage_def.get("existing_batch") and isinstance(data, dict) else []
         # the programme structure's own courses, code → title, to match an
         # earlier batch's course to the current one of the same name
@@ -746,7 +749,7 @@ def stage(stage_key, programme_code=None):
                 if code.upper() not in course_map:
                     course_map[code.upper()] = {"semester": r.get("semester"),
                                                 "group": course_category(r.get("nep_category"), r.get("credits"),
-                                                                         pg=pg),
+                                                                         flow=own_groups, pg=pg),
                                                 "title": title}
         # the DSE basket's courses (the test department): grouped by track
         from .workflow import basket_courses
@@ -765,7 +768,7 @@ def stage(stage_key, programme_code=None):
                     if code.upper() not in course_map:
                         course_map[code.upper()] = {"semester": slot.get("semester"),
                                                     "group": course_category(slot.get("nep_category"),
-                                                                             slot.get("credits"), pg=pg),
+                                                                             slot.get("credits"), flow=own_groups, pg=pg),
                                                     "title": title, "track": label}
         # back to where the course link was clicked: the programme structure,
         # or an earlier batch's curriculum (its course list)
@@ -839,6 +842,11 @@ def stage(stage_key, programme_code=None):
     page_stage = relax(page_stage)
     if stage_def.get("existing_batch"):
         page_stage = _batch_semesters(page_stage, programme)
+    # an FET department's earlier batch: the current batch's course categories
+    from .schema import batch_flow, batch_flow_stage
+    as_current = bool(stage_def.get("existing_batch")) and batch_flow(dept, deg)
+    if as_current:
+        page_stage = batch_flow_stage(page_stage)
     # a "No UGC" department: a UG structure is one flow, semesters 1 to 8
     from .schema import LAW_UG as LAW_UG_DEG, flow_rows, flow_stage, has_tracks, is_flow, with_semesters
     flow = stage_key == "prog_curriculum" and is_flow(dept) and page_stage.get("level") != "PG"
@@ -878,7 +886,7 @@ def stage(stage_key, programme_code=None):
         from .schema import batch_has_slots, is_pg, with_batch_slots
         b = next((x for x in programme_batches(programme) if x["key"] == stage_key), None)
         if b and batch_has_slots(b["semesters"]):
-            page_stage = with_batch_slots(page_stage, "pg" if is_pg(deg) else "ugc")
+            page_stage = with_batch_slots(page_stage, "pg" if is_pg(deg) else "flow_plain" if as_current else "ugc")
     if stage_key == "prog_curriculum" and page_stage.get("level") != "PG":
         page_stage = with_slots(page_stage, mode)
         from .schema import no_top_dse, without_top_dse
@@ -893,7 +901,7 @@ def stage(stage_key, programme_code=None):
         if flow:
             data = flow_rows(data)
     elif stage_def.get("existing_batch"):
-        data = category_groups(data, deg, "batch_courses")
+        data = category_groups(data, deg, "batch_courses", flow=as_current)
     elif stage_key == "prog_syllabus" and programme and isinstance(data, dict):
         # each course's revision answers, as typed before on the Course Revision page
         from .workflow import adopt_revision

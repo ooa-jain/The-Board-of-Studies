@@ -1876,8 +1876,9 @@ def batch_has_slots(semesters) -> bool:
 def with_batch_slots(stage: dict, mode: str) -> dict:
     """An earlier batch's course list with the bucket rows of the current
     batch: a Minor Stream row (mode "ugc"; a PG programme's Specialisation
-    Elective, mode "pg") becomes Minor 1, 2 … with its courses in a pop-up,
-    listed in the batch's own Annexure I."""
+    Elective, mode "pg"; an FET programme's DSE, mode "flow_plain") becomes
+    Minor 1, 2 … with its courses in a pop-up, listed in the batch's own
+    Annexure I."""
     import copy
     if not stage or not stage.get("existing_batch") or stage.get("slots"):
         return stage
@@ -1886,7 +1887,7 @@ def with_batch_slots(stage: dict, mode: str) -> dict:
     s = copy.deepcopy(stage)
     s["slots"] = {**kind, "mode": mode, "from": "batch_courses"}
     annex = copy.deepcopy(next(x for x in PROGRAMME_CURRICULUM["sections"] if x["key"] == "minors"))
-    word = "Specialisation Electives" if mode == "pg" else "Minor / Honours"
+    word = {"pg": "Specialisation Electives", "flow_plain": "DSE"}.get(mode, "Minor / Honours")
     annex.update({
         "title": f"{word} — Annexure I · Batch of {label}",
         "help": (f"Filled from the course list above: choose “{kind['category']}” as a row's course category, "
@@ -1897,6 +1898,8 @@ def with_batch_slots(stage: dict, mode: str) -> dict:
     for c in annex["columns"]:
         if c["name"] == "minor_title" and mode == "pg":
             c["label"], c["help"] = "Stream", "The stream this course is offered in, typed in its pop-up."
+        if c["name"] == "minor_title" and mode == "flow_plain":
+            c["label"], c["help"] = "DSE stream", "The DSE stream this course is offered in, typed in its pop-up."
         if c["name"] == "semester" and mode == "pg":
             c["max"], c["choices"] = 4, [1, 2, 3, 4]
     at = next((i for i, c in enumerate(annex["columns"]) if c["name"] == "semester"), 0)
@@ -1991,6 +1994,35 @@ def flow_stage(stage: dict) -> dict:
         elif sec["key"] == "credit_distribution":
             sec["help"] = "Worked out from the programme structure."
             sec["rules"] = [r for r in sec.get("rules", []) if not r.startswith("ugc_")]
+    return s
+
+
+def batch_flow(department, degree_level) -> bool:
+    """Do a programme's earlier batches take the No UGC categories (CC, PCC,
+    BSC, ESC, DSE …), as its current batch does? An Engineering (FET)
+    department's UG programmes, while the department is No UGC. The Office
+    chose FET only: Law, Allied Healthcare and Design keep the UGC list."""
+    return is_fet(department) and is_flow(department) and not is_pg(degree_level)
+
+
+def batch_flow_stage(stage: dict) -> dict:
+    """An earlier batch with its current batch's course categories: taken from
+    flow_stage itself, so the two lists can never differ."""
+    import copy
+    if not stage or not stage.get("existing_batch"):
+        return stage
+    now_ = next(sec for sec in flow_stage(STAGE_BY_KEY["prog_curriculum"])["sections"]
+                if sec["key"] == "semester_structure")
+    cat = next(c for c in now_["columns"] if c["name"] == "nep_category")
+    s = copy.deepcopy(stage)
+    s["flow"] = True
+    for sec in s["sections"]:
+        if sec["key"] == "batch_courses":
+            for c in sec["columns"]:
+                if c["name"] == "nep_category":
+                    c["options"], c["option_labels"] = list(cat["options"]), dict(cat["option_labels"])
+            # no credit rule, as on the current batch
+            sec["rules"] = [r for r in sec.get("rules", []) if r != "ltpe_credit_arithmetic"]
     return s
 
 

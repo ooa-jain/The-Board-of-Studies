@@ -1411,11 +1411,12 @@ def batch_curriculum_docx(db, dept_code, year, programme_code, part):
     if not rec:
         return None
     _dept, prog, cur, _ = rec
-    from .schema import category_groups, is_pg
+    from .schema import batch_flow, category_groups, is_pg
     from .workflow import in_semesters
     data, sems, batch = _earlier(db, dept_code, year, prog, part)
     deg = (cur.get("details") or {}).get("degree_level") or prog.get("degree_level")
-    data = category_groups(data, deg, "batch_courses")
+    flow = batch_flow(_dept, deg)                 # FET: the current batch's own categories
+    data = category_groups(data, deg, "batch_courses", flow=flow)
     rows = [r for r in in_semesters(data.get("batch_courses"), sems) if _num(r.get("semester")) is not None]
     name, spec, _ = _title_line(prog, cur)
     # a BCA programme's tracks for this batch
@@ -1436,10 +1437,10 @@ def batch_curriculum_docx(db, dept_code, year, programme_code, part):
         _page_break(doc)
         _pg_semester_tables(doc, rows, width)
     else:
-        _classification_table(doc, rows, width)
+        _classification_table(doc, rows, width, flow=flow)
         _page_break(doc)
         _para(doc, "Programme Structure", bold=True, size=13, color=NAVY, after=6)
-        _structure_table(doc, rows, width)
+        _structure_table(doc, rows, width, flow=flow)
         doc.add_paragraph()
         _summary_table(doc, rows, width)
         from .schema import basket_title, has_tracks
@@ -1451,12 +1452,12 @@ def batch_curriculum_docx(db, dept_code, year, programme_code, part):
             _dse_basket_table(doc, basket, width, own.get("dse_tracks") or (), title=basket_title(_dept, prog))
     # a batch of Sem 3–4: its Minors' (a PG programme's Specialisation Electives') courses — Annexure I
     from .schema import slot_rows
-    ids = {sid for sid, _l, _r in slot_rows(data.get("batch_courses") or [], "pg" if is_pg(deg) else "ugc")}
+    ids = {sid for sid, _l, _r in slot_rows(data.get("batch_courses") or [], "pg" if is_pg(deg) else "flow_plain" if flow else "ugc")}
     minors = [m for m in (data.get("minors") or []) if isinstance(m, dict) and m.get("slot_id") in ids
               and (m.get("course_code") or m.get("course_title"))]
     if rows and minors:
         _page_break(doc)
-        word = "Specialisation Electives" if is_pg(deg) else "Minor"
+        word = "Specialisation Electives" if is_pg(deg) else "DSE" if flow else "Minor"
         _minors_table(doc, minors, width, word=word, plain=is_pg(deg))
     doc.core_properties.title = _title(f"{name} — Curriculum, {batch}")
     return _save(doc)

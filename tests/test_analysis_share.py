@@ -276,3 +276,13 @@ def test_the_total_number_of_departments_is_not_on_the_report(app, client):
     assert '<span class="ad-kpi-l">In progress</span><b>1</b>' in pages[1] and "1 department has started" in pages[1]
     assert '<div class="cx-sval"><b>6%</b></div>' in pages[1]             # 1 of the 17
     assert "of 17" in client.get("/admin/").get_data(as_text=True)          # Home keeps its counts
+
+
+def test_every_analysis_download_leaves_the_loading_screen_off():
+    """A download never opens a page, so the loading screen would stay up."""
+    import re
+    from pathlib import Path
+    pages = Path(__file__).parent.parent / "app" / "templates"
+    for name in ("admin/analysis_report.html", "share/analysis.html"):
+        links = re.findall(r"<a\b[^>]*analysis_pdf[^>]*>", (pages / name).read_text(encoding="utf-8"))
+        assert links and all("data-no-loader" in a for a in links), name

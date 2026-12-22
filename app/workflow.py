@@ -650,7 +650,7 @@ def apply_defaults(stage_key, data, programme=None, flow=False):
     if stage_key == "prog_curriculum":
         data = category_groups(data, deg, flow=flow)
     elif stage.get("existing_batch"):
-        data = category_groups(data, deg, "batch_courses")
+        data = category_groups(data, deg, "batch_courses", flow=flow)
 
     def read(ref):
         sec, name = ref.split(".", 1)
@@ -685,12 +685,16 @@ def apply_defaults(stage_key, data, programme=None, flow=False):
 
 
 def _flow_for(submission, stage_key, programme):
-    """Is this a No UGC department's UG Curriculum?"""
-    if stage_key != "prog_curriculum" or not programme:
+    """Is this a No UGC department's UG Curriculum (or an FET department's
+    earlier batch), which keeps its own course categories?"""
+    earlier = bool((STAGE_BY_KEY.get(stage_key) or {}).get("existing_batch"))
+    if not programme or not (earlier or stage_key == "prog_curriculum"):
         return False
-    from .schema import is_flow, is_pg
+    from .schema import batch_flow, is_flow, is_pg
     dept = get_db().departments.find_one({"dept_code": submission.get("dept_code")},
                                          {"credit_rules": 1, "school": 1, "faculty": 1})
+    if earlier:
+        return batch_flow(dept, programme.get("degree_level"))
     return is_flow(dept) and not is_pg(programme.get("degree_level"))
 
 

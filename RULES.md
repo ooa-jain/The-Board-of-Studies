@@ -1,0 +1,99 @@
+# Rules — mistakes found, and how not to repeat them
+
+Read this before changing anything. When a mistake is found and fixed, add it here in the same change:
+what went wrong, the rule, and the test that guards it. Never put passwords, keys, email addresses or
+share links in this file.
+
+## 1. Course categories and batches
+
+**1.1 Every FET batch has the same category list.**
+- What went wrong: in Engineering (FET) the current batch had CC, PCC, BSC, ESC, DSE …, but the earlier batches
+  still had Major, Minor, Multi-Disciplinary.
+- Rule: an earlier batch takes its list from the current batch (`batch_flow_stage` in `app/schema.py`). Never type
+  the list a second time. A change to the current batch must be checked on every earlier batch.
+- Test: `test_fet_batches.py::test_every_fet_batch_offers_the_current_batch_s_categories`
+
+**1.2 Never change what a department saved.**
+- What went wrong: a course saved as PCC or BSC in an earlier batch became Major when the page was opened or checked.
+- Rule: whatever reads categories (page, check, submit, Word file, report) must be told the department's rule
+  (`flow=`). Test the save by opening, checking, submitting and downloading.
+- Test: `test_fet_batches.py::test_a_category_saved_on_a_fet_batch_stays_as_chosen`
+
+**1.3 This is for FET only.**
+- Rule: Law, Allied Healthcare and Design keep the old list in their earlier batches, as the Office chose
+  (December 2026). PG programmes and FET departments set to the UGC rule are not changed either. `batch_flow` is the
+  one place that decides it.
+- Test: `test_fet_batches.py::test_other_departments_earlier_batches_are_as_they_were`
+
+**1.4 Earlier batches have elective buckets too.**
+- What went wrong: Minor buckets were added to the current batch only.
+- Rule: a new feature in the Curriculum must be checked on the earlier batches.
+- Test: `test_earlier_batches.py::test_the_earlier_batch_of_semesters_3_and_4_has_the_minor_buckets`
+
+## 2. FET programmes
+
+**2.1 A B.Tech is always 4 years.**
+- What went wrong: it showed as 3 years when only semesters 1 to 6 were filled.
+- Test: `test_fet_name.py::test_a_btech_is_always_four_years`
+
+**2.2 No "Honours with Research" in FET.** Other faculties keep it.
+- Test: `test_fet_name.py::test_fet_name_has_no_honours_with_research`
+
+**2.3 Programme names come from the University's present list.**
+- What went wrong: ECE's VLSI programme had its old name.
+- Test: `test_fet_name.py::test_ece_catalogue_names_vlsi_technology`
+
+## 3. Analysis report, share link and PDF
+
+**3.1 No total number of departments, on the page or in the PDF.** Show percentages.
+- What went wrong: it was removed from the page but stayed in the PDF. Check both every time.
+- Test: `test_analysis_share.py::test_the_total_number_of_departments_is_not_on_the_report`
+
+**3.2 Short findings and positive words.** Say "Yet to fill", never "nothing filed". Say "FET Campus" on the report.
+- Test: `test_analysis_share.py::test_the_report_is_short_and_says_what_is_to_come`
+
+**3.3 "And 12 more" must open the full list.**
+- Test: `test_analysis_share.py::test_more_departments_yet_to_fill_open_as_a_list`
+
+**3.4 Ask Bangalore, Kochi or both before sharing; a link shows only the place it was made for.**
+- Test: `test_analysis_share.py::test_it_asks_which_place_before_sharing`
+- Test: `test_analysis_share.py::test_a_link_for_kochi_keeps_to_kochi`
+
+**3.5 A download must not leave the loading screen on.** Put `data-no-loader` on the link.
+- Test: `test_analysis_share.py::test_every_analysis_download_leaves_the_loading_screen_off`
+
+**3.6 Look at the PDF and the phone view.** Words were cut in the middle in PDF headings, and phone tables had no
+headings (every cell needs `data-label`). Check by eye.
+
+**3.7 Leave out blank groups.** A department with no campus once made the finding "— trails at 0%".
+
+## 4. Queries and mail
+
+**4.1 When mail fails, say why, without showing any password.**
+- What went wrong: mails were not going and nobody could see the reason (the mailbox password was refused).
+- Test: `test_queries.py::test_the_test_mail_says_what_the_server_answered`
+- Test: `test_queries.py::test_the_mail_box_names_what_is_missing_without_values`
+
+**4.2 A mail link to the query page must stop when it is old, forged or its address is removed.**
+- Test: `test_queries.py::test_a_desk_link_stops_when_forged_old_or_removed`
+
+## 5. Secrets
+
+- Passwords and keys live only in the server's `.env`. Never in the code, tests, documents, commits or chat.
+- If one is shared by mistake, change it on the server.
+
+## 6. Code
+
+- `none` is a reserved word in Jinja: do not use it as a macro argument or a loop variable.
+- A new admin page must be added to `access.ENDPOINTS`.
+- After a CSS change, run `python3 tools/make_dark_css.py`.
+- Look at the indentation after adding lines inside an `if`: lines below can move into the wrong block.
+- When words on a page change, change the tests that read them in the same commit.
+
+## 7. Finishing a change
+
+1. Run the nearest tests, then the full suite. Never skip or remove a test to make it pass.
+2. Open the page in a browser as the person who uses it, on a computer and on a phone.
+3. If a form changed, check: current batch, each earlier batch, UG, PG, FET, Law, Design, UGC.
+4. Add a line to `docs/HANDOFF.md` §6, and any new mistake to this file.
+5. Push to the working branch and to `main`, then give the deploy commands.

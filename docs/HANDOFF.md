@@ -1,7 +1,7 @@
 # BoS Academic Portal — handoff
 
 Everything another assistant (or developer) needs to carry on with this
-project. Read this first, then `README.md`.
+project. Read this first, then `RULES.md` (mistakes not to repeat) and `README.md`.
 
 ## 1. What it is
 
@@ -142,6 +142,12 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **FET: one category list for every batch; RULES.md** (Dec 2026). An FET (No UGC) UG programme's earlier batches
+  take the current batch's course categories: `schema.batch_flow` decides, `batch_flow_stage` copies the list from
+  `flow_stage`. `flow=` is passed wherever `batch_courses` is read (page, validation, submit, Word, report), so
+  PCC / BSC … stay as chosen. With no tracks, DSE rows are buckets (`with_batch_slots(…, "flow_plain")`). Law,
+  Allied Healthcare and Design are unchanged (the Office chose FET only). `RULES.md` lists the mistakes found, each
+  with its test; `CLAUDE.md` loads it.
 - **Analysis: no total number of departments** (Dec 2026). The report, share link and PDF show percentages in
   its place (`stage_bars(share=True)`); Home keeps its counts.
 - **Analysis: short findings, positive words, FET Campus** (Dec 2026). The report says "Yet to fill", "Being
