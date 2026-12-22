@@ -17,7 +17,7 @@
     {% if places %}
     <nav class="q-tabs ar-choose ar-noprint" aria-label="Report for">
       {% for c in places %}
-      <a href="{{ url_for('share.analysis', token=token, place=c.place) }}" class="{{ 'is-on' if c.place == place }}"{% if c.place == place %} aria-current="page"{% endif %}>{{ c.place or 'Both' }} <span>{{ c.n }}</span></a>
+      <a href="{{ url_for('share.analysis', token=token, place=c.place) }}" class="{{ 'is-on' if c.place == place }}"{% if c.place == place %} aria-current="page"{% endif %}>{{ c.place or 'Both' }}</a>
       {% endfor %}
     </nav>
     {% endif %}

@@ -30,7 +30,7 @@ def test_the_analysis_says_what_the_numbers_mean(app, client):
     _admin(app, client)
     page = client.get("/admin/analysis/report").get_data(as_text=True)
     assert "Key findings" in page and "Print / Save as PDF" in page
-    assert "Overall, 0% of the Board of Studies work is completed." in page
+    assert "Overall," not in page                             # the Progress box says it
     assert "2 departments yet to fill" in page
     for words in ("Stage by stage", "Programmes", "By campus", "By school", "Departments, ranked"):
         assert words in page, words

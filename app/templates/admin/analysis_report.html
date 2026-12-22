@@ -21,7 +21,7 @@
   {% if places %}
   <nav class="q-tabs ar-choose ar-noprint" aria-label="Analysis of">
     {% for c in places %}
-    <a href="{{ url_for('admin.set_place', to=c.place or '', next=url_for('admin.analysis_report')) }}" class="{{ 'is-on' if c.place == place }}"{% if c.place == place %} aria-current="page"{% endif %}>{{ c.place or 'Both' }} <span>{{ c.n }}</span></a>
+    <a href="{{ url_for('admin.set_place', to=c.place or '', next=url_for('admin.analysis_report')) }}" class="{{ 'is-on' if c.place == place }}"{% if c.place == place %} aria-current="page"{% endif %}>{{ c.place or 'Both' }}</a>
     {% endfor %}
   </nav>
   {% endif %}
@@ -57,7 +57,7 @@
     <form method="post" action="{{ url_for('admin.analysis_share') }}">
       {% for c in unshared %}
       <button name="place" value="{{ c.place or 'both' }}"><b>{{ c.place or 'Both' }}</b>
-        <small>{{ c.n }} department{{ 's' if c.n != 1 }} · {{ 'they see ' ~ c.place ~ ' only' if c.place else 'they can switch between the two places' }}</small></button>
+        <small>{{ 'They see ' ~ c.place ~ ' only' if c.place else 'They can switch between the two places' }}</small></button>
       {% endfor %}
     </form>
     <button class="btn btn-ghost btn-sm" type="button" onclick="this.closest('dialog').close()">Cancel</button>

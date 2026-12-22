@@ -4,6 +4,7 @@
 {% set t = pic.totals %}
 {% set n = t.departments %}
   {# ---------------------------------------------------------- findings -#}
+  {% if findings %}
   <section class="ad-card ar-findings">
     <div class="ad-card-head"><h2>Key findings</h2></div>
     <ol>
@@ -23,16 +24,17 @@
       {% endfor %}
     </ol>
   </section>
+  {% endif %}
 
   {# ------------------------------------------------------------- tiles -#}
   <section class="ad-kpis" aria-label="Totals">
     <div class="ad-kpi"><span class="ad-kpi-l">Progress</span><b>{{ t.percent }}%</b>
       <span class="ad-meter"><i style="width:{{ t.percent }}%"></i></span>
       <small>{{ (100 - t.percent) ~ '% yet to finish' if t.percent < 100 else 'All finished' }}</small></div>
-    <div class="ad-kpi"><span class="ad-kpi-l">Departments completed</span><b>{{ pic.fill.complete|length }}<em>/{{ n }}</em></b>
-      <small>{{ pic.fill.in_progress|length }} in progress · {{ t.returned }} being corrected</small></div>
+    <div class="ad-kpi"><span class="ad-kpi-l">In progress</span><b>{{ pic.fill.in_progress|length }}</b>
+      <small>{{ t.returned }} being corrected</small></div>
     <div class="ad-kpi"><span class="ad-kpi-l">Yet to fill</span><b>{{ pic.fill.not_started|length }}</b>
-      <small>{% if shared %}of {{ n }} departments{% else %}{{ t.never_in }} yet to sign in{% if t.no_login %} · {{ t.no_login }} no login{% endif %}{% endif %}</small></div>
+      <small>{% if shared %}departments{% else %}{{ t.never_in }} yet to sign in{% if t.no_login %} · {{ t.no_login }} no login{% endif %}{% endif %}</small></div>
     <div class="ad-kpi"><span class="ad-kpi-l">Programmes completed</span><b>{{ pic.programmes.complete }}<em>/{{ pic.programmes.total }}</em></b>
       <small>{{ pic.programmes.started }} started</small></div>
     <div class="ad-kpi"><span class="ad-kpi-l">Documents uploaded</span><b>{{ pic.files }}</b>
@@ -46,9 +48,9 @@
     <div class="ar-places">
       {% for p in by_place %}
       <div class="ar-place">
-        <h3>{{ p.name }} <span>{{ p.departments }} department{{ 's' if p.departments != 1 }}</span></h3>
+        <h3>{{ p.name }}</h3>
         <span class="ad-meter"><i style="width:{{ p.percent }}%"></i></span>
-        <small><b>{{ p.percent }}%</b> of stages completed · {{ p.done }} of {{ p.total }}</small>
+        <small><b>{{ p.percent }}%</b> completed</small>
         <dl>
           <div class="is-complete"><dt>Completed</dt><dd>{{ p.complete }}</dd></div>
           <div class="is-in_progress"><dt>In progress</dt><dd>{{ p.in_progress }}</dd></div>
@@ -64,7 +66,7 @@
   {# ----------------------------------------------------- who is filling -#}
   <section class="ad-card" id="filling">
     <div class="ad-card-head"><h2>Who has started filling</h2>
-      <span class="ad-sub">{{ pic.fill.complete|length + pic.fill.in_progress|length }} of {{ n }} departments have started</span></div>
+      <span class="ad-sub">{% set begun = pic.fill.complete|length + pic.fill.in_progress|length %}{{ begun }} department{{ 's have' if begun != 1 else ' has' }} started</span></div>
     <div class="ar-fill">
       {% for key, word, empty in [('complete', 'Completed', 'None yet.'), ('in_progress', 'In progress', 'None at the moment.'),
                                  ('not_started', 'Yet to fill', 'Every department has started.')] %}
@@ -83,9 +85,9 @@
 
   <div class="ar-grid">
     <section class="ad-card">
-      <div class="ad-card-head"><h2>Stage by stage</h2><span class="ad-sub">all {{ n }} departments</span></div>
+      <div class="ad-card-head"><h2>Stage by stage</h2><span class="ad-sub">share of departments completed</span></div>
       {{ cx.status_legend('Being corrected', 'Yet to fill') }}
-      {{ cx.stage_bars(pic.stages, n, 'Being corrected', 'Yet to fill') }}
+      {{ cx.stage_bars(pic.stages, n, 'Being corrected', 'Yet to fill', share=True) }}
     </section>
 
     <section class="ad-card">

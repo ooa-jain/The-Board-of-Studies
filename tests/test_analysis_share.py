@@ -32,7 +32,7 @@ def _column(page, key):
 def test_it_says_who_has_started_and_who_has_not(app, client):
     _two(app, client)
     page = client.get("/admin/analysis/report").get_data(as_text=True)
-    assert "1 of 2 departments have started" in page
+    assert "1 department has started" in page
     assert "Department of English" in _column(page, "not_started")
     assert "Department of English" not in _column(page, "in_progress")
     assert "1/4 stages" in _column(page, "in_progress")
@@ -64,7 +64,7 @@ def test_the_link_keeps_to_the_departments_it_was_made_for(app, client):
         get_db().analysis_shares.update_one({}, {"$set": {"codes": ["ENG"]}})
     client.get("/logout")
     page = client.get(link).get_data(as_text=True)
-    assert "Department of English" in page and "0 of 1 departments have started" in page
+    assert "Department of English" in page and "0 departments have started" in page
 
 
 def test_team_only_share_links_ask_for_a_sign_in(app, client):
@@ -120,11 +120,11 @@ def test_the_analysis_of_one_place_or_both(app, client):
     page = client.get("/admin/analysis/report").get_data(as_text=True)
     assert blr in page and koc in page and "Bangalore and Kochi" in page
     kochi = page.split('id="places"')[1].split("</section>")[0].split("<h3>Kochi")[1]
-    assert "1 department" in kochi and "0%" in kochi and "<dt>Yet to fill</dt><dd>1</dd>" in kochi
+    assert "0%</b> completed" in kochi and "<dt>Yet to fill</dt><dd>1</dd>" in kochi
     _choose(client, "Kochi")
     page = client.get("/admin/analysis/report").get_data(as_text=True)
     assert koc in page and blr not in page and "| Kochi |" in page and 'id="places"' not in page
-    assert "Both <span>2</span>" in page                       # the way back
+    assert ">Both</a>" in page                       # the way back
     r = client.get("/admin/analysis/report.pdf")
     text = _pdf_text(r)
     assert "Report-Kochi-" in r.headers["Content-Disposition"]
@@ -253,3 +253,25 @@ def test_more_departments_yet_to_fill_open_as_a_list(app, client):
         for i, name in enumerate(names):
             assert f'<a href="#dept-S{i}">{name}</a>' in more and f'id="dept-S{i}"' in page
     assert "and 2 more." in _pdf_text(client.get(link + "/pdf"))
+
+
+def test_the_total_number_of_departments_is_not_on_the_report(app, client):
+    from app.db import get_db
+    u, p = make_department(app)
+    for i in range(16):
+        make_department(app, code=f"T{i}", name=f"Department of Topic {chr(65 + i)}")
+    with app.app_context():
+        get_db().departments.update_one({"dept_code": "T0"}, {"$set": {"place": "Kochi", "campus": "Kochi Campus"}})
+    login(client, u, p)
+    client.post("/department/api/dept_info/submit", json=DEPT_INFO_OK)
+    _admin(app, client)
+    link = _link(client)
+    pages = [client.get(x).get_data(as_text=True) for x in ("/admin/analysis/report", link)]
+    text = _pdf_text(client.get(link + "/pdf"))
+    for shown in pages + [text]:
+        for total in ("17 dep", "of 17", "/17", "Overall,", "Departments completed"):
+            assert total not in shown, total
+        assert "16 departments yet to fill" in shown
+    assert '<span class="ad-kpi-l">In progress</span><b>1</b>' in pages[1] and "1 department has started" in pages[1]
+    assert '<div class="cx-sval"><b>6%</b></div>' in pages[1]             # 1 of the 17
+    assert "of 17" in client.get("/admin/").get_data(as_text=True)          # Home keeps its counts

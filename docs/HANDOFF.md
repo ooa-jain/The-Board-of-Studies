@@ -142,6 +142,8 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Analysis: no total number of departments** (Dec 2026). The report, share link and PDF show percentages in
+  its place (`stage_bars(share=True)`); Home keeps its counts.
 - **Analysis: short findings, positive words, FET Campus** (Dec 2026). The report says "Yet to fill", "Being
   corrected", "Yet to sign in" (`REPORT_STATES`, `STATUS_WORDS`, the chart macros' arguments); Home keeps its own
   words. `_picture(report=True)` shows Jain Global Campus as "FET Campus" there only; records are untouched.

@@ -65,26 +65,27 @@ def build(ctx) -> io.BytesIO:
             Paragraph(f"Office of Academic Affairs · as of {when}", SMALL), Spacer(1, 10)]
 
     # the counts, as four boxes
-    boxes = [(n, "Departments", "#0f2a5c")] + [(len(fill[k]), w, c) for k, w, c in GROUPS]
+    boxes = [(f"{t['percent']}%", "Progress", "#0f2a5c")] + [(len(fill[k]), w, c) for k, w, c in GROUPS]
     big = lambda v, c: Paragraph(str(v), _style("big", fontName="Helvetica-Bold", fontSize=20, leading=24,
                                                 textColor=colors.HexColor(c)))
     tiles = Table([[big(v, c) for v, _, c in boxes], [_p(w, SMALL) for _, w, _ in boxes]], colWidths=[WIDTH / 4] * 4)
     tiles.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), .7, LINE), ("LINEAFTER", (0, 0), (-2, -1), .7, LINE),
                                ("LEFTPADDING", (0, 0), (-1, -1), 10), ("BOTTOMPADDING", (0, 1), (-1, 1), 8)]))
     out += [tiles, Spacer(1, 4),
-            Paragraph(f"Progress {t['percent']}% · " + (f"{100 - t['percent']}% yet to finish · " if t["percent"] < 100 else "")
+            Paragraph((f"{100 - t['percent']}% yet to finish · " if t["percent"] < 100 else "")
                       +
                       f"{pic['programmes']['complete']} of {pic['programmes']['total']} programmes completed, "
                       f"{pic['programmes']['started']} started", SMALL)]
 
     if ctx["by_place"]:
         out.append(Paragraph(escape(where), H2))
-        out.append(_table(["Place", "Departments", "Completed", "In progress", "Yet to fill", "Stages", "Programmes"],
-                          [[p["name"], p["departments"], p["complete"], p["in_progress"], p["not_started"],
-                            f"{p['done']}/{p['total']} ({p['percent']}%)", f"{p['prog_done']}/{p['prog_total']}"]
-                           for p in ctx["by_place"]], [.16, .14, .13, .13, .14, .16, .14]))
+        out.append(_table(["Place", "Progress", "Completed", "In progress", "Yet to fill", "Programmes"],
+                          [[p["name"], f"{p['percent']}%", p["complete"], p["in_progress"], p["not_started"],
+                            f"{p['prog_done']}/{p['prog_total']}"]
+                           for p in ctx["by_place"]], [.2, .16, .16, .16, .16, .16]))
 
-    out.append(Paragraph("Key findings", H2))
+    if ctx["findings"]:
+        out.append(Paragraph("Key findings", H2))
     out += [Paragraph(f"{i}. {escape(f)}", _style("f", leftIndent=12, firstLineIndent=-12, spaceAfter=3))
             for i, f in enumerate(ctx["findings"], 1)]
 
@@ -105,9 +106,9 @@ def build(ctx) -> io.BytesIO:
                                for i, r in enumerate(rows, 1)], [.06, .31, .18, .13, .13, .19]))
 
     out.append(Paragraph("Stage by stage", H2))
-    out.append(_table(["Stage", "Completed", "In progress", "Being corrected", "Yet to fill"],
-                      [[f"{s['n']}. {s['title']}", s["submitted"], s["in_progress"], s["returned"], s["not_started"]]
-                       for s in pic["stages"]], [.4, .15, .15, .15, .15]))
+    out.append(_table(["Stage", "Progress", "Completed", "In progress", "Being corrected", "Yet to fill"],
+                      [[f"{s['n']}. {s['title']}", f"{round(s['submitted'] * 100 / (n or 1))}%", s["submitted"], s["in_progress"], s["returned"], s["not_started"]]
+                       for s in pic["stages"]], [.3, .13, .13, .14, .16, .14]))
     for title, key in (("By campus", "by_campus"), ("By school", "by_school")):
         if pic[key]:
             out.append(Paragraph(title, H2))

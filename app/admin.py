@@ -204,9 +204,8 @@ def _findings(pic):
     n = t["departments"]
     if not n:
         return ["No departments yet — import them to begin."]
-    out.append(f"Overall, {t['percent']}% of the Board of Studies work is completed.")
     if t["complete"]:
-        out.append(f"{t['complete']} of {n} departments have completed every stage.")
+        out.append(f"{t['complete']} department{'s have' if t['complete'] != 1 else ' has'} completed every stage.")
     idle = [r["dept"]["dept_name"] for r in rows if r["fill"] == "not_started"]
     if idle:
         names = ", ".join(idle[:4]) + (f" and {len(idle) - 4} more" if len(idle) > 4 else "")

@@ -14,26 +14,28 @@
 </div>
 {%- endmacro %}
 
-{# Each stage, across every department: one stacked bar. #}
-{% macro stage_bars(stages, n, back='Sent back', todo='Not started') -%}
+{# Each stage, across every department: one stacked bar. share: percentages
+   only, without how many departments there are. #}
+{% macro stage_bars(stages, n, back='Sent back', todo='Not started', share=False) -%}
+{% set pc = 100 / (n or 1) %}
 <div class="cx-stages" role="list">
   {% for s in stages %}
   {% set parts = [('done', s.submitted, 'Completed'), ('prog', s.in_progress, 'In progress'),
                   ('back', s.returned, back)] %}
   <div class="cx-srow" role="listitem"
-       aria-label="{{ s.title }}: {{ s.submitted }} completed, {{ s.in_progress }} in progress, {{ s.returned }} {{ back|lower }}, {{ s.not_started }} {{ todo|lower }}, of {{ n }}">
+       aria-label="{% if share %}{{ s.title }}: {{ (s.submitted * pc)|round|int }}% completed, {{ (s.in_progress * pc)|round|int }}% in progress, {{ (s.returned * pc)|round|int }}% {{ back|lower }}, {{ (s.not_started * pc)|round|int }}% {{ todo|lower }}{% else %}{{ s.title }}: {{ s.submitted }} completed, {{ s.in_progress }} in progress, {{ s.returned }} {{ back|lower }}, {{ s.not_started }} {{ todo|lower }}, of {{ n }}{% endif %}">
     <div class="cx-slabel"><span class="cx-sn">{{ s.n }}</span>{{ s.title }}</div>
     <div class="cx-track">
       {% for cls, v, word in parts if v %}
       <span class="cx-seg s-{{ cls }}" style="width:{{ (v * 100 / (n or 1))|round(2) }}%" tabindex="0"
-            data-tip="{{ v }}|{{ word }} · {{ s.title }}|{{ (v * 100 / (n or 1))|round|int }}% of {{ n }} departments"></span>
+            data-tip="{{ v }}|{{ word }} · {{ s.title }}|{{ (v * 100 / (n or 1))|round|int }}% of {{ n ~ ' ' if not share }}departments"></span>
       {% endfor %}
       {% if s.not_started %}
       <span class="cx-seg s-none" style="width:{{ (s.not_started * 100 / (n or 1))|round(2) }}%" tabindex="0"
-            data-tip="{{ s.not_started }}|{{ todo }} · {{ s.title }}|{{ (s.not_started * 100 / (n or 1))|round|int }}% of {{ n }} departments"></span>
+            data-tip="{{ s.not_started }}|{{ todo }} · {{ s.title }}|{{ (s.not_started * 100 / (n or 1))|round|int }}% of {{ n ~ ' ' if not share }}departments"></span>
       {% endif %}
     </div>
-    <div class="cx-sval"><b>{{ s.submitted }}</b>/{{ n }}</div>
+    <div class="cx-sval">{% if share %}<b>{{ (s.submitted * pc)|round|int }}%</b>{% else %}<b>{{ s.submitted }}</b>/{{ n }}{% endif %}</div>
   </div>
   {% endfor %}
 </div>
