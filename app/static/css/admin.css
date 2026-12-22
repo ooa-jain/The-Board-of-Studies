@@ -202,8 +202,18 @@ a.ad-kpi:hover { border-color: #c9d1dd; box-shadow: 0 6px 16px -12px rgba(16, 24
 .ar-place dl .is-not_started { border-top-color: #9aa3b2; }
 .ar-place dt { font-size: 11.5px; line-height: 1.3; color: var(--ad-muted); }
 .ar-place dd { margin: 2px 0 0; font-size: 20px; font-weight: 700; color: var(--ad-ink); }
-.ar-share { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.ar-share > div { flex: 1 1 300px; }
+.ar-share-head, .ar-share-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ar-share-head > div { flex: 1 1 300px; }
+.ar-share-row { margin-top: 12px; }
+.ar-share-row > b { flex: 0 0 76px; font-size: 13px; color: var(--ad-navy); }
+.ar-ask { width: min(420px, calc(100vw - 32px)); padding: 22px; border: 1px solid var(--ad-line); border-radius: 10px; background: #fff; color: var(--ad-ink); }
+.ar-ask::backdrop { background: rgba(15, 23, 42, .45); }
+.ar-ask h2 { margin: 0 0 14px; font-size: 18px; color: var(--ad-navy); }
+.ar-ask form { display: grid; gap: 10px; margin: 0 0 16px; }
+.ar-ask form button { display: block; width: 100%; padding: 13px 16px; border: 1px solid var(--ad-line); border-radius: 8px; background: #fff; color: var(--ad-ink); font: inherit; text-align: left; cursor: pointer; }
+.ar-ask form button:hover, .ar-ask form button:focus-visible { border-color: var(--ad-navy); background: var(--ad-soft); }
+.ar-ask form b { display: block; font-size: 15px; color: var(--ad-navy); }
+.ar-ask form small { font-size: 12.5px; color: var(--ad-muted); }
 .ar-share h2 { margin: 0; font-size: 15px; color: var(--ad-navy); }
 .ar-share p { margin: 3px 0 0; font-size: 13px; color: var(--ad-muted); }
 .ar-share-link { flex: 1 1 260px; min-width: 0; padding: 8px 10px; border: 1px solid var(--ad-line); border-radius: 6px; font-size: 12.5px; background: var(--ad-soft); color: var(--ad-ink); }

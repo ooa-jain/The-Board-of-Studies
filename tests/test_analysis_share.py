@@ -18,10 +18,11 @@ def _two(app, client):
     _admin(app, client)
 
 
-def _link(client):
-    client.post("/admin/analysis/share")
+def _link(client, place="both"):
+    client.post("/admin/analysis/share", data={"place": place})
     page = client.get("/admin/analysis/report").get_data(as_text=True)
-    return "/share/a/" + re.search(r"/share/a/([\w-]+)", page).group(1)
+    row = f"<b>{place.capitalize()}</b>"
+    return "/share/a/" + re.search(r"/share/a/([\w-]+)", page.split(row)[1] if row in page.split('id="share"')[1].split("<dialog")[0] else page).group(1)
 
 
 def _column(page, key):
@@ -149,8 +150,7 @@ def test_a_link_for_kochi_keeps_to_kochi(app, client):
     from app.db import get_db
     blr, koc = _places(app, client)
     both = _link(client)
-    _choose(client, "Kochi")
-    link = _link(client)
+    link = _link(client, "Kochi")
     assert link != both
     client.get("/logout")
     for q in ("", "?place=Bangalore"):
@@ -173,7 +173,7 @@ def test_a_link_kept_the_older_way_still_opens_and_stops(app, client):
     assert koc in page and blr not in page
     _choose(client, "Kochi")
     assert "/share/a/older" in client.get("/admin/analysis/report").get_data(as_text=True)
-    client.post("/admin/analysis/share", data={"stop": "1"})
+    client.post("/admin/analysis/share", data={"stop": "1", "place": "Kochi"})
     assert client.get("/share/a/older").status_code == 404
 
 
@@ -198,3 +198,21 @@ def test_the_shared_report_gives_every_department_in_full(app, client):
     assert "Not started" in eng
     text = _pdf_text(client.get(link + "/pdf"))
     assert "Department details" in text and "(BCMREG)" in text and "Curriculum" in text
+
+
+def test_it_asks_which_place_before_sharing(app, client):
+    from app.db import get_db
+    _places(app, client)
+    page = client.get("/admin/analysis/report").get_data(as_text=True)
+    ask = page.split('id="share-ask"')[1].split("</dialog>")[0]
+    assert all(f'value="{v}"' in ask for v in ("both", "Bangalore", "Kochi"))
+    r = client.post("/admin/analysis/share", follow_redirects=True)          # nothing chosen: nothing made
+    assert "Choose what to share" in r.get_data(as_text=True)
+    with app.app_context():
+        assert get_db().analysis_shares.count_documents({}) == 0
+    both, kochi = _link(client), _link(client, "Kochi")
+    assert both != kochi
+    ask = client.get("/admin/analysis/report").get_data(as_text=True).split('id="share-ask"')[1].split("</dialog>")[0]
+    assert 'value="Bangalore"' in ask and 'value="Kochi"' not in ask        # only what has no link yet
+    client.post("/admin/analysis/share", data={"stop": "1", "place": "Kochi"})
+    assert client.get(kochi).status_code == 404 and client.get(both).status_code == 200

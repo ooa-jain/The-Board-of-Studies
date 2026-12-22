@@ -8548,6 +8548,36 @@ html[data-theme="dark"] .ar-place dt {
 html[data-theme="dark"] .ar-place dd {
   color: #cad2e1;
 }
+html[data-theme="dark"] .ar-share-row > b {
+  color: #a6c1f2;
+}
+html[data-theme="dark"] .ar-ask {
+  border: 1px solid #2e3542;
+  background: #121519;
+  color: #cad2e1;
+}
+html[data-theme="dark"] .ar-ask::backdrop {
+  background: rgba(56, 86, 158, 0.45);
+}
+html[data-theme="dark"] .ar-ask h2 {
+  color: #a6c1f2;
+}
+html[data-theme="dark"] .ar-ask form button {
+  border: 1px solid #2e3542;
+  background: #121519;
+  color: #cad2e1;
+}
+html[data-theme="dark"] .ar-ask form button:hover,
+html[data-theme="dark"] .ar-ask form button:focus-visible {
+  border-color: #3874e1;
+  background: #181b21;
+}
+html[data-theme="dark"] .ar-ask form b {
+  color: #a6c1f2;
+}
+html[data-theme="dark"] .ar-ask form small {
+  color: #aab1bf;
+}
 html[data-theme="dark"] .ar-share h2 {
   color: #a6c1f2;
 }

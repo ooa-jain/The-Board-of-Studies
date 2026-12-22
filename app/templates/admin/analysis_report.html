@@ -26,23 +26,43 @@
   </nav>
   {% endif %}
 
-  {% if share or can('overview', 'edit') %}
+  {% set may_share = can('overview', 'edit') %}
+  {% if links or may_share %}
   <section class="ad-card ar-share ar-noprint" id="share">
-    <div><h2>Share this report{% if place %} for {{ place }}{% endif %}</h2>
-      <p>{% if share %}Anyone with this link sees the report as it stands when they open it, without signing in.{% if places %} {{ 'They see ' ~ place ~ ' only.' if place else 'They can choose Bangalore, Kochi or both.' }}{% endif %}
-        {% else %}Make a link that opens this report without signing in. It always shows the latest numbers.{% endif %}</p></div>
-    {% if share %}
-    <input class="ar-share-link" readonly value="{{ link }}" aria-label="Share link" onfocus="this.select()">
-    <button class="btn btn-sm" type="button" data-copy="{{ link }}" data-copy-label="Copied">Copy link</button>
-    <a class="btn btn-ghost btn-sm" href="{{ link }}" target="_blank" rel="noopener">Open</a>
-    {% endif %}
-    {% if can('overview', 'edit') %}
-    <form method="post" action="{{ url_for('admin.analysis_share') }}">
-      {% if share %}<input type="hidden" name="stop" value="1">
-      <button class="btn btn-ghost btn-sm" onclick="return confirm('Stop this link? Anyone who has it will no longer see the report.')">Stop link</button>
-      {% else %}<button class="btn btn-sm">Create share link</button>{% endif %}
-    </form>{% endif %}
+    <div class="ar-share-head">
+      <div><h2>Share this report</h2>
+        <p>Anyone with a link sees the latest numbers, without signing in.</p></div>
+      {% if may_share and unshared %}
+        {% if places %}<button class="btn btn-sm" type="button" onclick="document.getElementById('share-ask').showModal()">Create share link</button>
+        {% else %}<form method="post" action="{{ url_for('admin.analysis_share') }}"><button class="btn btn-sm">Create share link</button></form>{% endif %}
+      {% endif %}
+    </div>
+    {% for l in links %}
+    <div class="ar-share-row">
+      {% if places %}<b>{{ l.place or 'Both' }}</b>{% endif %}
+      <input class="ar-share-link" readonly value="{{ l.url }}" aria-label="Share link{% if places %} for {{ l.place or 'both' }}{% endif %}" onfocus="this.select()">
+      <button class="btn btn-sm" type="button" data-copy="{{ l.url }}" data-copy-label="Copied">Copy link</button>
+      <a class="btn btn-ghost btn-sm" href="{{ l.url }}" target="_blank" rel="noopener">Open</a>
+      {% if may_share %}
+      <form method="post" action="{{ url_for('admin.analysis_share') }}">
+        <input type="hidden" name="stop" value="1"><input type="hidden" name="place" value="{{ l.place or 'both' }}">
+        <button class="btn btn-ghost btn-sm" onclick="return confirm('Stop this link? Anyone who has it will no longer see the report.')">Stop link</button>
+      </form>{% endif %}
+    </div>
+    {% endfor %}
   </section>
+  {% if may_share and places and unshared %}
+  <dialog class="ar-ask" id="share-ask" aria-labelledby="share-ask-t">
+    <h2 id="share-ask-t">What do you want to share?</h2>
+    <form method="post" action="{{ url_for('admin.analysis_share') }}">
+      {% for c in unshared %}
+      <button name="place" value="{{ c.place or 'both' }}"><b>{{ c.place or 'Both' }}</b>
+        <small>{{ c.n }} department{{ 's' if c.n != 1 }} · {{ 'they see ' ~ c.place ~ ' only' if c.place else 'they can switch between the two places' }}</small></button>
+      {% endfor %}
+    </form>
+    <button class="btn btn-ghost btn-sm" type="button" onclick="this.closest('dialog').close()">Cancel</button>
+  </dialog>
+  {% endif %}
   {% endif %}
 
   {% include "admin/_analysis_body.html" %}

@@ -342,10 +342,15 @@ def analysis_report():
     """Analysis in one click: everything on one page, in charts and in
     sentences, ready to print or save as PDF."""
     ctx = _analysis_here()
-    share = get_db().analysis_shares.find_one(_share_match(ctx["year"]))
-    link = share and ((current_app.config.get("PUBLIC_URL") or request.host_url).rstrip("/")
-                      + url_for("share.analysis", token=share["token"]))
-    return render_template("admin/analysis_report.html", share=share, link=link, **ctx)
+    base = (current_app.config.get("PUBLIC_URL") or request.host_url).rstrip("/")
+    links, unshared = [], []
+    for c in ctx["places"] or [{"place": None, "n": len(ctx["pic"]["rows"])}]:
+        rec = get_db().analysis_shares.find_one(_share_match(ctx["year"], c["place"]))
+        if rec:
+            links.append({**c, "url": base + url_for("share.analysis", token=rec["token"])})
+        else:
+            unshared.append(c)
+    return render_template("admin/analysis_report.html", links=links, unshared=unshared, **ctx)
 
 
 def _analysis_here():
@@ -423,37 +428,45 @@ def analysis_context(year, shared=False, place=None, codes=None):
             "place": place, "places": _place_choices(codes), "by_place": [] if place else _by_place(pic["rows"])}
 
 
-def _share_key(year):
-    """The share link of this reading: the year, the place chosen, and the
-    departments the person may see (None: all)."""
+def _share_match(year, place):
+    """The share link of a place (None: both) for the departments this person
+    may see — also one made when a place was kept as the list of its
+    departments, so that it can still be copied and stopped."""
+    from .access import codes_in_place
     codes = current_scope()
-    return {"year": year, "place": current_place(), "codes": None if codes is None else sorted(codes)}
-
-
-def _share_match(year):
-    """This reading's link — also one made when a place was kept as the list
-    of its departments, so that it can still be copied and stopped."""
-    key, codes = _share_key(year), view_scope()
-    return {"year": year, "$or": [{"place": key["place"], "codes": key["codes"]},
-                                  {"place": None, "codes": None if codes is None else sorted(codes)}]}
+    within = codes
+    if place:
+        within = codes_in_place(place) if codes is None else codes & codes_in_place(place)
+    as_list = lambda c: None if c is None else sorted(c)
+    return {"year": year, "$or": [{"place": place, "codes": as_list(codes)}, {"place": None, "codes": as_list(within)}]}
 
 
 @bp.post("/analysis/share")
 @admin_required
 def analysis_share():
-    """Make the analysis's share link, or stop it: a stopped link opens
-    nothing, and the next one made is a different link."""
+    """Make a share link of the analysis for the place asked for (Bangalore,
+    Kochi or both), or stop it: a stopped link opens nothing, and the next one
+    made is a different link."""
     import secrets
-    db, key, match = get_db(), _share_key(_year()), _share_match(_year())
+    db, year, codes = get_db(), _year(), current_scope()
+    asked = request.form.get("place") or ""
+    places = [c["place"] for c in _place_choices(codes)]
+    place = asked if asked in places else None
+    back = redirect(url_for("admin.analysis_report") + "#share")
+    if places and asked != "both" and not place:
+        flash("Choose what to share: Bangalore, Kochi or both.", "error")
+        return back
+    match, name = _share_match(year, place), f"{place or 'both places'}" if places else "this report"
     if request.form.get("stop"):
         db.analysis_shares.delete_many(match)
-        audit(_actor(), "analysis.share.stop", None, {"year": key["year"]})
-        flash("The share link is stopped. Anyone who opens it now sees nothing.", "success")
+        audit(_actor(), "analysis.share.stop", None, {"year": year, "place": place})
+        flash(f"The share link for {name} is stopped. Anyone who opens it now sees nothing.", "success")
     elif not db.analysis_shares.find_one(match):
-        db.analysis_shares.insert_one({**key, "token": secrets.token_urlsafe(24), "by": _actor(), "at": now()})
-        audit(_actor(), "analysis.share.create", None, {"year": key["year"]})
-        flash("Share link ready. Copy it and send it to anyone who should see this report.", "success")
-    return redirect(url_for("admin.analysis_report") + "#share")
+        db.analysis_shares.insert_one({"year": year, "place": place, "codes": None if codes is None else sorted(codes),
+                                       "token": secrets.token_urlsafe(24), "by": _actor(), "at": now()})
+        audit(_actor(), "analysis.share.create", None, {"year": year, "place": place})
+        flash(f"Share link for {name} is ready. Copy it and send it to anyone who should see it.", "success")
+    return back
 
 
 @bp.route("/analysis/report.pdf")

@@ -150,6 +150,7 @@ Status values: open, draft, submitted, returned, locked, approved.
   with the top bar). `analysis_context(place, codes)` adds `places` (the buttons) and `by_place` (the
   side-by-side card and PDF table). `analysis_shares` records keep `place`: a link made on Both takes
   `?place=`; one made for a place keeps to it. Older records (a list of codes, no `place`) still open.
+  **Create share link** asks which place first; each place keeps its own link, listed in the Share box.
 - **Analysis report: who has started, share link, PDF** (Dec 2026). `/admin/analysis/report` lists the
   departments completed / in progress / not started (`admin._filling`, told from the work, not from
   sign-ins). "Create share link" keeps a random token in `analysis_shares` {token, year, codes, by, at};
