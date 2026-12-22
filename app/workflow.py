@@ -444,17 +444,20 @@ def progress(submission: dict):
             "percent": round(done * 100 / len(STAGES)) if STAGES else 0}
 
 
-def curriculum_degree(data, catalogue_degree=""):
+def curriculum_degree(data, catalogue_degree="", department=None):
     """A programme's degree: as its Curriculum names it — or, for a UG
     programme whose Curriculum does not (or names only the worked-out one),
-    from its structure: semesters 7–8 make it 4-year, else 3-year."""
-    from .schema import ug_degree
+    from its structure: semesters 7–8 make it 4-year, else 3-year. An
+    Engineering (FET) department's UG programme is a B.Tech: always 4-year."""
+    from .schema import FET_UG_DEGREE, is_fet, ug_degree
     details = (data or {}).get("details") if isinstance((data or {}).get("details"), dict) else {}
     deg = str(details.get("degree_level") or "")
     if deg and not details.get("_degree_auto"):
         return deg
     if _DEGREE_LEVEL.get(catalogue_degree):           # a PG programme of the catalogue
         return deg or _DEGREE_LEVEL[catalogue_degree]
+    if department is not None and is_fet(department) and not deg.startswith("PG"):
+        return FET_UG_DEGREE
     rows = (data or {}).get("semester_structure") or []
     return ug_degree(rows) if rows else deg
 
@@ -475,7 +478,7 @@ def programmes_of(submission: dict, department: dict | None = None):
         details = curric.get("details") or {}
         row = {"programme_code": code, "programme_name": p.get("programme_name") or code,
                "degree": p.get("degree", ""), "category": p.get("category", "")}
-        row["degree_level"] = curriculum_degree(curric, p.get("degree"))
+        row["degree_level"] = curriculum_degree(curric, p.get("degree"), department or {})
         from .schema import LAW_UG, is_law_ug
         if is_law_ug({**p, "degree_level": row["degree_level"]}):
             row["degree_level"] = LAW_UG          # Law: 10 semesters
@@ -488,7 +491,7 @@ def programmes_of(submission: dict, department: dict | None = None):
                 and (p.get("degree") or "UG") == "UG":
             # FET: B.Tech carries no (Honours with Research)
             row.update(degree_tag="", display_name=strip_degree_tag(row["programme_name"]),
-                       degree_label=degree_label(row["degree_level"]), no_degree_tag=True)
+                       degree_label=degree_label(row["degree_level"]), no_degree_tag=True, fet_ug=True)
         years = degree_years(row["degree_level"])
         row["duration_years"] = years
         row["semesters"] = years * 2 if years else None
@@ -614,15 +617,19 @@ def apply_defaults(stage_key, data, programme=None, flow=False):
     specialisation ("derive_from"), stand in for any box left empty. Applied
     when checking and submitting, so leaving a box empty means accepting it.
     A PG programme's Curriculum takes the PG wording and course groups."""
-    from .schema import for_level, category_groups, ug_degree
+    from .schema import FET_UG_DEGREE, for_level, category_groups, is_fet, ug_degree
     data = dict(data or {})
     if stage_key == "prog_curriculum":
-        # a UG programme's degree is not asked: unless it has one, its structure says
+        # a UG programme's degree is not asked: unless it has one, its structure
+        # says — a B.Tech (FET UG) is always 4-year
         details = dict(data.get("details") or {}) if isinstance(data.get("details"), dict) else {}
         named = str(details.get("degree_level") or "")
+        fet = bool((programme or {}).get("fet_ug")) or (
+            (programme or {}).get("level") != "PG" and is_fet(_batch_department()))
         if not flow and (programme or {}).get("level") != "PG" and not named.startswith("PG") \
-                and (not named or details.get("_degree_auto")) and data.get("semester_structure"):
-            details.update(degree_level=ug_degree(data.get("semester_structure")), _degree_auto=True)
+                and (not named or details.get("_degree_auto")) and (data.get("semester_structure") or fet):
+            details.update(degree_level=FET_UG_DEGREE if fet else ug_degree(data.get("semester_structure")),
+                           _degree_auto=True)
             data["details"] = details
     deg = ((data.get("details") or {}) if isinstance(data.get("details"), dict) else {}).get("degree_level") \
         or (programme or {}).get("degree_level")

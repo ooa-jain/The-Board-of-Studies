@@ -49,3 +49,60 @@ def test_other_departments_keep_it(app, client):
     login(client, *_setup(app, fet=False))
     h1, body = _h1(client, "/department/stage/prog_curriculum/BCMREG")
     assert "(Honours with Research)" in h1
+
+
+ROWS_1_TO_6 = [{"semester": n, "course_code": f"C{n}", "course_title": f"Course {n}"} for n in range(1, 7)]
+
+
+def _rows_only(app, fet):
+    """A programme whose Curriculum so far has courses in semesters 1–6 only."""
+    from app.db import get_db, settings
+    from app.workflow import save_draft
+    u, p = make_department(app, "COM", "Department of Commerce", "School of Commerce")
+    with app.app_context():
+        if fet:
+            get_db().departments.update_one({"dept_code": "COM"},
+                                            {"$set": {"faculty": "Faculty of Engineering and Technology"}})
+        year = settings().get("academic_year") or app.config["ACADEMIC_YEAR"]
+        save_draft("COM", year, "prog_curriculum", {"semester_structure": ROWS_1_TO_6}, "BCMREG")
+    return u, p, year
+
+
+def _row(app, year):
+    from app.db import get_db
+    from app.workflow import get_or_create_submission, programmes_of
+    with app.app_context():
+        d = get_db().departments.find_one({"dept_code": "COM"})
+        return next(r for r in programmes_of(get_or_create_submission("COM", year), d)
+                    if r["programme_code"] == "BCMREG")
+
+
+def test_a_btech_is_always_four_years(app, client):
+    """Q-0013: a B.Tech with semesters 1–6 filled so far (or none) is 4 years, not 3."""
+    u, p, year = _rows_only(app, fet=True)
+    r = _row(app, year)
+    assert r["degree_level"] == HWR and r["duration_years"] == 4 and r["semesters"] == 8
+    assert r["degree_label"] == "UG - 4 Year"
+    login(client, u, p)
+    body = client.get("/department/stage/prog_curriculum/BCMREG").get_data(as_text=True)
+    assert "UG - 4 Year" in body and "UG - 3 Year</div>" not in body
+    from app.workflow import apply_defaults
+    with app.test_request_context():
+        from app.workflow import use_department
+        use_department({"faculty": "Faculty of Engineering and Technology"})
+        filed = apply_defaults("prog_curriculum", {"semester_structure": ROWS_1_TO_6}, {"level": "UG"})
+    assert filed["details"]["degree_level"] == HWR
+
+
+def test_other_ug_programmes_still_follow_their_semesters(app):
+    _, _, year = _rows_only(app, fet=False)
+    r = _row(app, year)
+    assert r["degree_level"] == "UG - 3 Year" and r["duration_years"] == 3
+
+
+def test_ece_catalogue_names_vlsi_technology():
+    import json
+    from pathlib import Path
+    rows = json.loads((Path(__file__).resolve().parents[1] / "app/data/programmes.json").read_text())
+    vd = next(r for r in rows if r["programme_code"] == "BTECVD")
+    assert vd["programme_name"].endswith("with specialisation in VLSI Technology")

@@ -1338,6 +1338,10 @@ def is_fet(department) -> bool:
     return "engineering and technology" in where
 
 
+# a B.Tech (FET UG) programme: always four years, eight semesters
+FET_UG_DEGREE = "UG - 4 Year (Honours with Research)"
+
+
 def strip_degree_tag(name) -> str:
     """A programme name without its (3 Years) / (Honours …) ending."""
     name = _DEGREE_SUFFIX.sub("", str(name or "").strip())
