@@ -187,14 +187,14 @@ def test_the_shared_report_gives_every_department_in_full(app, client):
     link = _link(client)
     client.get("/logout")
     page = client.get(link).get_data(as_text=True)
-    com = page.split('id="details"')[1].split('<details class="ar-dept">')
+    com = page.split('id="details"')[1].split('<details class="ar-dept"')
     com = next(x for x in com if "<b>Department of Commerce</b>" in x)
     assert "Department Information" in com and "Pre-BoS" in com and "Completed" in com
     row = com.split("<small>BCMREG</small>")[1].split("</tr>")[0]
     assert 'data-label="Courses">2</td>' in row and 'data-label="Credits">7</td>' in row and "In progress" in row and "Yet to fill" in row
     assert "Batch 20" in com
     # a department that has saved nothing still lists its programmes
-    eng = next(x for x in page.split('<details class="ar-dept">') if "<b>Department of English</b>" in x)
+    eng = next(x for x in page.split('<details class="ar-dept"') if "<b>Department of English</b>" in x)
     assert "Yet to fill" in eng
     text = _pdf_text(client.get(link + "/pdf"))
     assert "Department details" in text and "(BCMREG)" in text and "Curriculum" in text
@@ -238,3 +238,18 @@ def test_the_report_is_short_and_says_what_is_to_come(app, client):
     with app.app_context():
         assert get_db().departments.find_one({"dept_code": "ENG"})["campus"] == "Jain Global Campus - Kanakapura"
     assert "Not started" in client.get("/admin/").get_data(as_text=True)        # Home keeps its words
+
+
+def test_more_departments_yet_to_fill_open_as_a_list(app, client):
+    names = [f"Department of Subject {i}" for i in range(6)]
+    for i, name in enumerate(names):
+        make_department(app, code=f"S{i}", name=name)
+    _admin(app, client)
+    link = _link(client)
+    for url in ("/admin/analysis/report", link):
+        page = client.get(url).get_data(as_text=True)
+        more = page.split('class="ar-more"')[1].split("</details>")[0]
+        assert "and 2 more</span>" in more
+        for i, name in enumerate(names):
+            assert f'<a href="#dept-S{i}">{name}</a>' in more and f'id="dept-S{i}"' in page
+    assert "and 2 more." in _pdf_text(client.get(link + "/pdf"))

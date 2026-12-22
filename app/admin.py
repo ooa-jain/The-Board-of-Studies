@@ -204,7 +204,7 @@ def _findings(pic):
     n = t["departments"]
     if not n:
         return ["No departments yet — import them to begin."]
-    out.append(f"{t['percent']}% completed.")
+    out.append(f"Overall, {t['percent']}% of the Board of Studies work is completed.")
     if t["complete"]:
         out.append(f"{t['complete']} of {n} departments have completed every stage.")
     idle = [r["dept"]["dept_name"] for r in rows if r["fill"] == "not_started"]
@@ -412,6 +412,7 @@ def analysis_context(year, shared=False, place=None, codes=None):
     for rows in pic["fill"].values():
         rows.sort(key=lambda r: (-r["percent"], r["dept"].get("dept_name", "")))
     return {"year": year, "pic": pic, "ranked": ranked, "findings": _findings(pic), "made": now(),
+            "to_fill": [r for r in pic["rows"] if r["fill"] == "not_started"],
             "details": _details(pic["rows"], year),
             "place": place, "places": _place_choices(codes), "by_place": [] if place else _by_place(pic["rows"])}
 

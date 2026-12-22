@@ -7,7 +7,20 @@
   <section class="ad-card ar-findings">
     <div class="ad-card-head"><h2>Key findings</h2></div>
     <ol>
-      {% for f in findings %}<li>{{ f }}</li>{% endfor %}
+      {% for f in findings %}
+      {% if ' yet to fill: ' in f and to_fill|length > 4 %}
+      {# "12 more" opens every department yet to fill; each leads to its details #}
+      {% set more = 'and ' ~ (to_fill|length - 4) ~ ' more' %}
+      <li><details class="ar-more">
+        <summary>{{ f.split(more)[0] }}<span class="ar-more-b">{{ more }}</span></summary>
+        <ul>
+          {% for r in to_fill %}
+          <li><a href="#dept-{{ r.dept.dept_code }}">{{ r.dept.dept_name }}</a>
+            <small>{{ r.dept.school or '—' }} · {{ r.dept.campus or '—' }} · {{ r.programmes|length }} programme{{ 's' if r.programmes|length != 1 }}</small></li>
+          {% endfor %}
+        </ul></details></li>
+      {% else %}<li>{{ f }}</li>{% endif %}
+      {% endfor %}
     </ol>
   </section>
 
@@ -148,7 +161,7 @@
       <button class="btn btn-ghost btn-sm ar-noprint" type="button" id="ar-all" aria-pressed="false">Open all</button></div>
     {% for d in details %}
     {% set r = d.row %}
-    <details class="ar-dept">
+    <details class="ar-dept" id="dept-{{ r.dept.dept_code }}">
       <summary>
         <span class="ar-dept-n"><b>{{ r.dept.dept_name }}</b>
           <small>{{ r.dept.dept_code }} · {{ r.dept.school or '—' }} · {{ r.dept.campus or '—' }}</small></span>
@@ -185,6 +198,14 @@
         b.textContent = open ? "Close all" : "Open all"; b.setAttribute("aria-pressed", open);
       }
       b.addEventListener("click", function () { set(b.getAttribute("aria-pressed") !== "true"); });
+      // a department's name in the findings opens its details
+      document.querySelectorAll('.ar-more a[href^="#dept-"]').forEach(function (a) {
+        a.addEventListener("click", function (e) {
+          var d = document.getElementById(a.getAttribute("href").slice(1));
+          if (!d) return;
+          e.preventDefault(); d.open = true; d.scrollIntoView({ block: "start" }); d.querySelector("summary").focus({ preventScroll: true });
+        });
+      });
       window.addEventListener("beforeprint", function () { set(true); });     // paper cannot be opened
     })();
   </script>

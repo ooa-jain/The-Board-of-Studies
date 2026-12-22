@@ -8475,6 +8475,20 @@ html[data-theme="dark"] .ar-fill-c li {
 html[data-theme="dark"] .ar-fill-c li small {
   color: #aab1bf;
 }
+html[data-theme="dark"] .ar-more-b {
+  color: #a6baf2;
+  text-decoration: underline;
+}
+html[data-theme="dark"] .ar-more ul {
+  border: 1px solid #2e3542;
+  background: #181b21;
+}
+html[data-theme="dark"] .ar-more li a {
+  color: #a6c1f2;
+}
+html[data-theme="dark"] .ar-more li small {
+  color: #aab1bf;
+}
 html[data-theme="dark"] .ar-dept {
   border: 1px solid #2e3542;
 }
