@@ -272,6 +272,7 @@ def test_the_total_number_of_departments_is_not_on_the_report(app, client):
         for total in ("17 dep", "of 17", "/17", "Overall,", "Departments completed"):
             assert total not in shown, total
         assert "16 departments yet to fill" in shown
+    assert "Pre-BoS 0% 0% 0% 100%" in text
     assert '<span class="ad-kpi-l">In progress</span><b>1</b>' in pages[1] and "1 department has started" in pages[1]
     assert '<div class="cx-sval"><b>6%</b></div>' in pages[1]             # 1 of the 17
     assert "of 17" in client.get("/admin/").get_data(as_text=True)          # Home keeps its counts
