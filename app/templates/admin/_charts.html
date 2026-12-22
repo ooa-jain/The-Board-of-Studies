@@ -5,23 +5,23 @@
 
 {# Status colours, as everywhere on the portal: completed, in progress, sent
    back — and not started as the grey track they sit on. #}
-{% macro status_legend() -%}
+{% macro status_legend(back='Sent back', todo='Not started') -%}
 <div class="cx-legend" aria-hidden="true">
   <span><i class="cx-key k-done"></i>Completed</span>
   <span><i class="cx-key k-prog"></i>In progress</span>
-  <span><i class="cx-key k-back"></i>Sent back</span>
-  <span><i class="cx-key k-none"></i>Not started</span>
+  <span><i class="cx-key k-back"></i>{{ back }}</span>
+  <span><i class="cx-key k-none"></i>{{ todo }}</span>
 </div>
 {%- endmacro %}
 
 {# Each stage, across every department: one stacked bar. #}
-{% macro stage_bars(stages, n) -%}
+{% macro stage_bars(stages, n, back='Sent back', todo='Not started') -%}
 <div class="cx-stages" role="list">
   {% for s in stages %}
   {% set parts = [('done', s.submitted, 'Completed'), ('prog', s.in_progress, 'In progress'),
-                  ('back', s.returned, 'Sent back')] %}
+                  ('back', s.returned, back)] %}
   <div class="cx-srow" role="listitem"
-       aria-label="{{ s.title }}: {{ s.submitted }} completed, {{ s.in_progress }} in progress, {{ s.returned }} sent back, {{ s.not_started }} not started, of {{ n }}">
+       aria-label="{{ s.title }}: {{ s.submitted }} completed, {{ s.in_progress }} in progress, {{ s.returned }} {{ back|lower }}, {{ s.not_started }} {{ todo|lower }}, of {{ n }}">
     <div class="cx-slabel"><span class="cx-sn">{{ s.n }}</span>{{ s.title }}</div>
     <div class="cx-track">
       {% for cls, v, word in parts if v %}
@@ -30,7 +30,7 @@
       {% endfor %}
       {% if s.not_started %}
       <span class="cx-seg s-none" style="width:{{ (s.not_started * 100 / (n or 1))|round(2) }}%" tabindex="0"
-            data-tip="{{ s.not_started }}|Not started · {{ s.title }}|{{ (s.not_started * 100 / (n or 1))|round|int }}% of {{ n }} departments"></span>
+            data-tip="{{ s.not_started }}|{{ todo }} · {{ s.title }}|{{ (s.not_started * 100 / (n or 1))|round|int }}% of {{ n }} departments"></span>
       {% endif %}
     </div>
     <div class="cx-sval"><b>{{ s.submitted }}</b>/{{ n }}</div>

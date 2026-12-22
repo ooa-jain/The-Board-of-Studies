@@ -119,14 +119,21 @@ def _filling(r):
     return "not_started"
 
 
-def _picture(db, year):
+def _picture(db, year, report=False):
     """The whole institution in one reading — for the home and for the
-    one-click analysis, so the two can never disagree."""
+    one-click analysis, so the two can never disagree. The report calls the
+    Global Campus the FET Campus (the records keep the official name)."""
     departments = list(db.departments.find({"active": True, **scope_q()})
                        .sort([("place", 1), ("campus", 1), ("dept_name", 1)]))
     subs = {s["dept_code"]: s for s in db.submissions.find({"academic_year": year, **scope_q()})}
     users = {u.get("dept_code"): u for u in db.users.find({"role": "department", **scope_q()})}
+    from .access import place_of
     from .workflow import programme_progress
+    if report:
+        for d in departments:
+            d["place"] = place_of(d)                 # told from the campus as recorded
+            if "jain global campus" in (d.get("campus") or "").lower():
+                d["campus"] = "FET Campus"
     rows = []
     for d in departments:
         sub = subs.get(d["dept_code"])
@@ -197,33 +204,18 @@ def _findings(pic):
     n = t["departments"]
     if not n:
         return ["No departments yet — import them to begin."]
-    out.append(f"{t['percent']}% of all stages are completed — {t['stages_done']} of {t['stages_total']} "
-               f"across {n} department{'s' if n != 1 else ''}.")
+    out.append(f"{t['percent']}% completed.")
     if t["complete"]:
         out.append(f"{t['complete']} of {n} departments have completed every stage.")
     idle = [r["dept"]["dept_name"] for r in rows if r["fill"] == "not_started"]
     if idle:
         names = ", ".join(idle[:4]) + (f" and {len(idle) - 4} more" if len(idle) > 4 else "")
-        out.append(f"{len(idle)} department{'s have' if len(idle) != 1 else ' has'} filed nothing yet: {names}.")
+        out.append(f"{len(idle)} department{'s' if len(idle) != 1 else ''} yet to fill: {names}.")
     if t["returned"]:
-        out.append(f"{t['returned']} department{'s have' if t['returned'] != 1 else ' has'} a stage sent back for correction.")
-    stages = pic["stages"]
-    if stages:
-        slow = min(stages, key=lambda s: (s["submitted"], -s["n"]))
-        fast = max(stages, key=lambda s: (s["submitted"], -s["n"]))
-        if fast["submitted"] != slow["submitted"]:
-            out.append(f"Slowest stage: {slow['title']} — {slow['submitted']} of {n} completed. "
-                       f"Furthest along: {fast['title']} — {fast['submitted']} of {n}.")
-        elif not fast["submitted"]:
-            busy = max(s["in_progress"] for s in stages)
-            out.append("No stage has been completed by any department yet"
-                       + (f"; {busy} department{'s are' if busy != 1 else ' is'} filling stages now." if busy else "."))
+        out.append(f"{t['returned']} department{'s have' if t['returned'] != 1 else ' has'} a stage being corrected.")
     lead = max(rows, key=_ahead)
     if lead["fill"] != "not_started":
-        progs = len(lead["programmes"])
-        started = sum(1 for p in lead["programmes"] if p["started"])
-        out.append(f"Furthest ahead: {lead['dept']['dept_name']} — {lead['done']} of {lead['total']} stages completed"
-                   + (f", {lead['prog_done']} of {progs} programmes completed ({started} started)." if progs else "."))
+        out.append(f"Furthest ahead: {lead['dept']['dept_name']}.")
     pr = pic["programmes"]
     if pr["total"]:
         lv = " · ".join(f"{x['level']} {x['complete']} of {x['total']}" for x in pr["levels"])
@@ -233,12 +225,7 @@ def _findings(pic):
                    f"across {pr['revised']} programme{'s' if pr['revised'] != 1 else ''}.")
     camp = [c for c in pic["by_campus"] if c["name"] != "—"]          # a department with no campus set
     if len(camp) > 1 and camp[0]["percent"] != camp[-1]["percent"]:
-        out.append(f"By campus, {camp[0]['name']} leads at {camp[0]['percent']}%; "
-                   f"{camp[-1]['name']} trails at {camp[-1]['percent']}%.")
-    a = pic["attention"]
-    if a["total"]:
-        out.append(f"Needs attention: {a['bad_files']} file{'s' if a['bad_files'] != 1 else ''} to check, "
-                   f"{a['returned']} sent back, {a['comments']} open comment{'s' if a['comments'] != 1 else ''}.")
+        out.append(f"By campus, {camp[0]['name']} leads at {camp[0]['percent']}%.")
     return out
 
 
@@ -377,7 +364,9 @@ def _by_place(rows):
     return out if len(out) > 1 else []
 
 
-STATUS_WORDS = {"submitted": "Completed", "draft": "In progress", "returned": "Sent back"}     # else Not started
+STATUS_WORDS = {"submitted": "Completed", "draft": "In progress", "returned": "Being corrected"}     # else Yet to fill
+# the report is read outside the Office: it says what is still to come
+REPORT_STATES = {"returned": "Being corrected", "not_started": "Yet to fill", "never_in": "Yet to sign in"}
 
 
 def _details(rows, year):
@@ -393,10 +382,10 @@ def _details(rows, year):
             for x in p["parts"]:
                 heads.setdefault(x["key"], x["label"])
         out.append({"row": r, "files": files.get(r["dept"]["dept_code"], 0), "heads": list(heads.values()),
-                    "stages": [{"title": s["title"], "status": s["status"], "word": STATUS_WORDS.get(s["status"], "Not started"),
+                    "stages": [{"title": s["title"], "status": s["status"], "word": STATUS_WORDS.get(s["status"], "Yet to fill"),
                                 "at": s["submitted_at"] if s["status"] == "submitted" else None} for s in r["board"]],
                     "programmes": [{**p, "cells": [
-                        next(({"status": x["status"], "word": STATUS_WORDS.get(x["status"], "Not started")}
+                        next(({"status": x["status"], "word": STATUS_WORDS.get(x["status"], "Yet to fill")}
                               for x in p["parts"] if x["key"] == k), None) for k in heads]}
                         for p in r["programmes"]]})
     return out
@@ -415,11 +404,10 @@ def _place_choices(codes):
 def analysis_context(year, shared=False, place=None, codes=None):
     """What the analysis page, its share link and its PDF all show: one place
     or both. `codes`: every department the reader may choose among (None:
-    all). A shared copy leaves out what is the Office's own: files to check,
-    open comments."""
-    pic = _picture(get_db(), year)
-    if shared:
-        pic["attention"] = {**pic["attention"], "total": 0}
+    all). `shared`: read from a share link, not by the Office."""
+    pic = _picture(get_db(), year, report=True)
+    for r in pic["rows"]:
+        r["label"] = REPORT_STATES.get(r["state"], r["label"])
     ranked = sorted(pic["rows"], key=lambda r: tuple(-x for x in _ahead(r)) + (r["dept"].get("dept_name", ""),))
     for rows in pic["fill"].values():
         rows.sort(key=lambda r: (-r["percent"], r["dept"].get("dept_name", "")))

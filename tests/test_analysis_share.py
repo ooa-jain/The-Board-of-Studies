@@ -87,7 +87,7 @@ def test_the_pdf(app, client):
         r = client.get(url)
         assert r.mimetype == "application/pdf" and ".pdf" in r.headers["Content-Disposition"]
         text = "".join(p.get_textpage().get_text_range() for p in pypdfium2.PdfDocument(r.data))
-        assert "progress report" in text and "Department of English" in text and "Not started" in text
+        assert "progress report" in text and "Department of English" in text and "Yet to fill" in text
 
 
 # ---- Bangalore, Kochi or both
@@ -120,7 +120,7 @@ def test_the_analysis_of_one_place_or_both(app, client):
     page = client.get("/admin/analysis/report").get_data(as_text=True)
     assert blr in page and koc in page and "Bangalore and Kochi" in page
     kochi = page.split('id="places"')[1].split("</section>")[0].split("<h3>Kochi")[1]
-    assert "1 department" in kochi and "0%" in kochi and "<dt>Not started</dt><dd>1</dd>" in kochi
+    assert "1 department" in kochi and "0%" in kochi and "<dt>Yet to fill</dt><dd>1</dd>" in kochi
     _choose(client, "Kochi")
     page = client.get("/admin/analysis/report").get_data(as_text=True)
     assert koc in page and blr not in page and "| Kochi |" in page and 'id="places"' not in page
@@ -191,11 +191,11 @@ def test_the_shared_report_gives_every_department_in_full(app, client):
     com = next(x for x in com if "<b>Department of Commerce</b>" in x)
     assert "Department Information" in com and "Pre-BoS" in com and "Completed" in com
     row = com.split("<small>BCMREG</small>")[1].split("</tr>")[0]
-    assert 'data-label="Courses">2</td>' in row and 'data-label="Credits">7</td>' in row and "In progress" in row and "Not started" in row
+    assert 'data-label="Courses">2</td>' in row and 'data-label="Credits">7</td>' in row and "In progress" in row and "Yet to fill" in row
     assert "Batch 20" in com
     # a department that has saved nothing still lists its programmes
     eng = next(x for x in page.split('<details class="ar-dept">') if "<b>Department of English</b>" in x)
-    assert "Not started" in eng
+    assert "Yet to fill" in eng
     text = _pdf_text(client.get(link + "/pdf"))
     assert "Department details" in text and "(BCMREG)" in text and "Curriculum" in text
 
@@ -216,3 +216,25 @@ def test_it_asks_which_place_before_sharing(app, client):
     assert 'value="Bangalore"' in ask and 'value="Kochi"' not in ask        # only what has no link yet
     client.post("/admin/analysis/share", data={"stop": "1", "place": "Kochi"})
     assert client.get(kochi).status_code == 404 and client.get(both).status_code == 200
+
+
+def test_the_report_is_short_and_says_what_is_to_come(app, client):
+    from app.db import get_db
+    _two(app, client)
+    with app.app_context():
+        get_db().departments.update_one({"dept_code": "ENG"}, {"$set": {"campus": "Jain Global Campus - Kanakapura"}})
+    link = _link(client)
+    pages = [client.get(u).get_data(as_text=True) for u in ("/admin/analysis/report", link)]
+    for page in pages:
+        first = page.split('class="ad-kpi"')[1]
+        assert "Progress" in first and "% yet to finish" in first and " of " not in first
+        assert "Furthest ahead: Department of Commerce." in page and "1 department yet to fill: Department of English." in page
+        # the two spellings of the campus are one row, by its short name
+        assert page.count('title="FET Campus"') == 1 and "Global Campus" not in page
+    for text in pages + [_pdf_text(client.get(link + "/pdf"))]:
+        body = text.split("Key findings")[1].lower()
+        for word in ("filed nothing", "slowest", "trails", "needs attention", "not started", "sent back", "never signed"):
+            assert word not in body, word
+    with app.app_context():
+        assert get_db().departments.find_one({"dept_code": "ENG"})["campus"] == "Jain Global Campus - Kanakapura"
+    assert "Not started" in client.get("/admin/").get_data(as_text=True)        # Home keeps its words

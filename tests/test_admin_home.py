@@ -30,8 +30,8 @@ def test_the_analysis_says_what_the_numbers_mean(app, client):
     _admin(app, client)
     page = client.get("/admin/analysis/report").get_data(as_text=True)
     assert "Key findings" in page and "Print / Save as PDF" in page
-    assert "0% of all stages are completed" in page
-    assert "2 departments have filed nothing yet" in page
+    assert "0% completed." in page
+    assert "2 departments yet to fill" in page
     for words in ("Stage by stage", "Programmes", "By campus", "By school", "Departments, ranked"):
         assert words in page, words
     # one way in: from Home, not repeated on every Overview tab

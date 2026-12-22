@@ -142,6 +142,10 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Analysis: short findings, positive words, FET Campus** (Dec 2026). The report says "Yet to fill", "Being
+  corrected", "Yet to sign in" (`REPORT_STATES`, `STATUS_WORDS`, the chart macros' arguments); Home keeps its own
+  words. `_picture(report=True)` shows Jain Global Campus as "FET Campus" there only; records are untouched.
+  `_findings` is also what Data Flow shows (its first four).
 - **Analysis: department details** (Dec 2026). `admin._details` puts every department's stages (with the
   date submitted), documents and programmes part by part on the report, its share link and its PDF.
   `programme_progress` now also returns `parts`, courses, credits, syllabi, and lists the catalogue's

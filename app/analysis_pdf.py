@@ -17,7 +17,7 @@ from reportlab.platypus import Image, PageBreak, Paragraph, SimpleDocTemplate, S
 NAVY, INK, MUTED = colors.HexColor("#0f2a5c"), colors.HexColor("#1d2433"), colors.HexColor("#5b6577")
 LINE, HEAD = colors.HexColor("#d9dfe9"), colors.HexColor("#e9eef7")
 GROUPS = [("complete", "Completed", "#15803d"), ("in_progress", "In progress", "#1d4ed8"),
-          ("not_started", "Not started", "#5b6577")]
+          ("not_started", "Yet to fill", "#5b6577")]
 WIDTH = A4[0] - 32 * mm
 
 
@@ -72,13 +72,14 @@ def build(ctx) -> io.BytesIO:
     tiles.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), .7, LINE), ("LINEAFTER", (0, 0), (-2, -1), .7, LINE),
                                ("LEFTPADDING", (0, 0), (-1, -1), 10), ("BOTTOMPADDING", (0, 1), (-1, 1), 8)]))
     out += [tiles, Spacer(1, 4),
-            Paragraph(f"{t['stages_done']} of {t['stages_total']} stages completed ({t['percent']}%) · "
+            Paragraph(f"Progress {t['percent']}% · " + (f"{100 - t['percent']}% yet to finish · " if t["percent"] < 100 else "")
+                      +
                       f"{pic['programmes']['complete']} of {pic['programmes']['total']} programmes completed, "
                       f"{pic['programmes']['started']} started", SMALL)]
 
     if ctx["by_place"]:
         out.append(Paragraph(escape(where), H2))
-        out.append(_table(["Place", "Departments", "Completed", "In progress", "Not started", "Stages", "Programmes"],
+        out.append(_table(["Place", "Departments", "Completed", "In progress", "Yet to fill", "Stages", "Programmes"],
                           [[p["name"], p["departments"], p["complete"], p["in_progress"], p["not_started"],
                             f"{p['done']}/{p['total']} ({p['percent']}%)", f"{p['prog_done']}/{p['prog_total']}"]
                            for p in ctx["by_place"]], [.16, .14, .13, .13, .14, .16, .14]))
@@ -104,7 +105,7 @@ def build(ctx) -> io.BytesIO:
                                for i, r in enumerate(rows, 1)], [.06, .31, .18, .13, .13, .19]))
 
     out.append(Paragraph("Stage by stage", H2))
-    out.append(_table(["Stage", "Completed", "In progress", "Sent back", "Not started"],
+    out.append(_table(["Stage", "Completed", "In progress", "Being corrected", "Yet to fill"],
                       [[f"{s['n']}. {s['title']}", s["submitted"], s["in_progress"], s["returned"], s["not_started"]]
                        for s in pic["stages"]], [.4, .15, .15, .15, .15]))
     for title, key in (("By campus", "by_campus"), ("By school", "by_school")):

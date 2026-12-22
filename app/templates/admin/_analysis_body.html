@@ -13,13 +13,13 @@
 
   {# ------------------------------------------------------------- tiles -#}
   <section class="ad-kpis" aria-label="Totals">
-    <div class="ad-kpi"><span class="ad-kpi-l">Stages completed</span><b>{{ t.percent }}%</b>
+    <div class="ad-kpi"><span class="ad-kpi-l">Progress</span><b>{{ t.percent }}%</b>
       <span class="ad-meter"><i style="width:{{ t.percent }}%"></i></span>
-      <small>{{ t.stages_done }} of {{ t.stages_total }}</small></div>
+      <small>{{ (100 - t.percent) ~ '% yet to finish' if t.percent < 100 else 'All finished' }}</small></div>
     <div class="ad-kpi"><span class="ad-kpi-l">Departments completed</span><b>{{ pic.fill.complete|length }}<em>/{{ n }}</em></b>
-      <small>{{ pic.fill.in_progress|length }} in progress · {{ t.returned }} sent back</small></div>
-    <div class="ad-kpi"><span class="ad-kpi-l">Not started</span><b>{{ pic.fill.not_started|length }}</b>
-      <small>{% if shared %}of {{ n }} departments{% else %}{{ t.never_in }} never signed in{% if t.no_login %} · {{ t.no_login }} no login{% endif %}{% endif %}</small></div>
+      <small>{{ pic.fill.in_progress|length }} in progress · {{ t.returned }} being corrected</small></div>
+    <div class="ad-kpi"><span class="ad-kpi-l">Yet to fill</span><b>{{ pic.fill.not_started|length }}</b>
+      <small>{% if shared %}of {{ n }} departments{% else %}{{ t.never_in }} yet to sign in{% if t.no_login %} · {{ t.no_login }} no login{% endif %}{% endif %}</small></div>
     <div class="ad-kpi"><span class="ad-kpi-l">Programmes completed</span><b>{{ pic.programmes.complete }}<em>/{{ pic.programmes.total }}</em></b>
       <small>{{ pic.programmes.started }} started</small></div>
     <div class="ad-kpi"><span class="ad-kpi-l">Documents uploaded</span><b>{{ pic.files }}</b>
@@ -39,7 +39,7 @@
         <dl>
           <div class="is-complete"><dt>Completed</dt><dd>{{ p.complete }}</dd></div>
           <div class="is-in_progress"><dt>In progress</dt><dd>{{ p.in_progress }}</dd></div>
-          <div class="is-not_started"><dt>Not started</dt><dd>{{ p.not_started }}</dd></div>
+          <div class="is-not_started"><dt>Yet to fill</dt><dd>{{ p.not_started }}</dd></div>
           <div><dt>Programmes completed</dt><dd>{{ p.prog_done }}/{{ p.prog_total }}</dd></div>
         </dl>
       </div>
@@ -54,7 +54,7 @@
       <span class="ad-sub">{{ pic.fill.complete|length + pic.fill.in_progress|length }} of {{ n }} departments have started</span></div>
     <div class="ar-fill">
       {% for key, word, empty in [('complete', 'Completed', 'None yet.'), ('in_progress', 'In progress', 'None at the moment.'),
-                                 ('not_started', 'Not started', 'Every department has started.')] %}
+                                 ('not_started', 'Yet to fill', 'Every department has started.')] %}
       <div class="ar-fill-c is-{{ key }}">
         <h3>{{ word }} <b>{{ pic.fill[key]|length }}</b></h3>
         <ul>
@@ -71,8 +71,8 @@
   <div class="ar-grid">
     <section class="ad-card">
       <div class="ad-card-head"><h2>Stage by stage</h2><span class="ad-sub">all {{ n }} departments</span></div>
-      {{ cx.status_legend() }}
-      {{ cx.stage_bars(pic.stages, n) }}
+      {{ cx.status_legend('Being corrected', 'Yet to fill') }}
+      {{ cx.stage_bars(pic.stages, n, 'Being corrected', 'Yet to fill') }}
     </section>
 
     <section class="ad-card">
@@ -84,11 +84,11 @@
         <div class="ar-level">
           <span class="ar-level-n">{{ lv.level }}</span>
           <div class="ar-level-b">
-            <div class="cx-track" tabindex="0" data-tip="{{ lv.complete }}|{{ lv.level }} programmes completed|{{ lv.started - lv.complete }} started, {{ lv.total - lv.started }} not started, of {{ lv.total }}">
+            <div class="cx-track" tabindex="0" data-tip="{{ lv.complete }}|{{ lv.level }} programmes completed|{{ lv.started - lv.complete }} started, {{ lv.total - lv.started }} yet to fill, of {{ lv.total }}">
               {% if lv.complete %}<span class="cx-seg s-done" style="width:{{ (lv.complete * 100 / lv.total)|round(2) }}%"></span>{% endif %}
               {% if lv.started - lv.complete %}<span class="cx-seg s-prog" style="width:{{ ((lv.started - lv.complete) * 100 / lv.total)|round(2) }}%"></span>{% endif %}
             </div>
-            <small>{{ lv.complete }} completed · {{ lv.started - lv.complete }} in progress · {{ lv.total - lv.started }} not started</small>
+            <small>{{ lv.complete }} completed · {{ lv.started - lv.complete }} in progress · {{ lv.total - lv.started }} yet to fill</small>
           </div>
           <span class="ar-level-v"><b>{{ lv.complete }}</b>/{{ lv.total }}</span>
         </div>
@@ -133,8 +133,8 @@
             <small>{{ r.done }}/{{ r.total }} · {{ r.percent }}%</small></td>
           <td class="c ad-td-prog" data-label="Programmes">{{ r.prog_done }}/{{ r.programmes|length }}</td>
           <td class="c ad-td-rev" data-label="Avg. revision">{{ ((revs|sum) / (revs|length))|round(1) ~ '%' if revs else '—' }}</td>
-          <td class="ad-td-state">{% if shared %}<span class="ad-state s-{{ r.fill }}">{{ {'complete': 'Completed', 'in_progress': 'In progress', 'not_started': 'Not started'}[r.fill] }}</span>{% else %}<span class="ad-state s-{{ r.state }}">{{ r.label }}</span>{% endif %}</td>
-          {% if not shared %}<td class="muted nowrap ad-td-last" data-label="Last signed in">{{ (r.last_login|ist).strftime('%d %b, %H:%M') if r.last_login else 'Never' }}</td>{% endif %}
+          <td class="ad-td-state">{% if shared %}<span class="ad-state s-{{ r.fill }}">{{ {'complete': 'Completed', 'in_progress': 'In progress', 'not_started': 'Yet to fill'}[r.fill] }}</span>{% else %}<span class="ad-state s-{{ r.state }}">{{ r.label }}</span>{% endif %}</td>
+          {% if not shared %}<td class="muted nowrap ad-td-last" data-label="Last signed in">{{ (r.last_login|ist).strftime('%d %b, %H:%M') if r.last_login else 'Yet to sign in' }}</td>{% endif %}
         </tr>
         {% endfor %}
         </tbody>
@@ -153,7 +153,7 @@
         <span class="ar-dept-n"><b>{{ r.dept.dept_name }}</b>
           <small>{{ r.dept.dept_code }} · {{ r.dept.school or '—' }} · {{ r.dept.campus or '—' }}</small></span>
         <span class="ar-dept-v">{{ r.done }}/{{ r.total }} stages · {{ r.prog_done }}/{{ r.programmes|length }} programmes · {{ d.files }} document{{ 's' if d.files != 1 }}</span>
-        <span class="ad-state s-{{ r.fill }}">{{ {'complete': 'Completed', 'in_progress': 'In progress', 'not_started': 'Not started'}[r.fill] }}</span>
+        <span class="ad-state s-{{ r.fill }}">{{ {'complete': 'Completed', 'in_progress': 'In progress', 'not_started': 'Yet to fill'}[r.fill] }}</span>
       </summary>
       <ul class="ar-steps">
         {% for s in d.stages %}
