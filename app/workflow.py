@@ -701,6 +701,13 @@ def _flow_for(submission, stage_key, programme):
 def _with_revision(submission, stage_key, data, programme, issues, summary):
     """A syllabus: each course's revision (done in the Syllabus) checked too."""
     code = (programme or {}).get("programme_code")
+    from .schema import has_skill_mapping
+    if code and has_skill_mapping(stage_key):
+        # every batch's Syllabus: each course's skill mapping, acknowledged
+        from .skills import skill_gaps
+        left = skill_gaps(data)
+        issues = list(issues) + [{"level": "error", "section": "courses", "message": m} for m in left]
+        summary = {**summary, "errors": summary.get("errors", 0) + len(left)}
     if not code or stage_key != "prog_syllabus":
         return issues, summary
     adopt_revision(submission, code, data)
@@ -884,6 +891,32 @@ def reopens_left(state) -> int:
     return max(0, REOPEN_LIMIT - int((state or {}).get("reopens") or 0))
 
 
+def open_for_skills(stage_key, state) -> list:
+    """What the skill mapping of a submitted Syllabus still needs."""
+    from .schema import has_skill_mapping
+    from .skills import skill_gaps
+    if (state or {}).get("status") != "submitted" or not has_skill_mapping(stage_key):
+        return []
+    return skill_gaps(state.get("data"))
+
+
+def skills_to_add(submission, department=None) -> list:
+    """The Syllabi submitted before their skill mapping was done, for the
+    department's reminder: [{code, name, key, title, left}]. None once the
+    record is final (the Office sends it back to change it)."""
+    if (submission or {}).get("status") == "sealed":
+        return []
+    stage_def = next(s for s in STAGES if s.get("parts"))
+    out = []
+    for p in programmes_of(submission, department):
+        for key in parts_for(stage_def, programme=p):
+            left = open_for_skills(key, programme_stage_state(submission, p["programme_code"], key))
+            if left:
+                out.append({"code": p["programme_code"], "name": p.get("programme_name") or p["programme_code"],
+                            "key": key, "title": STAGE_BY_KEY[key]["title"], "left": len(left)})
+    return out
+
+
 def reopen_by_department(dept_code, academic_year, stage_key, programme_code=None, actor=""):
     """The department opens a submitted stage — or one programme's part —
     for editing again: it becomes a draft, its data kept. Returns
@@ -903,18 +936,20 @@ def reopen_by_department(dept_code, academic_year, stage_key, programme_code=Non
         state, path = stage_state(sub, stage_key), f"stages.{stage_key}"
     if state.get("status") != "submitted":
         return None, "Only a submitted stage can be opened again."
-    if reopens_left(state) <= 0:
+    # to add the skill mapping it was submitted without: not one of the three
+    free = bool(open_for_skills(stage_key, state))
+    if reopens_left(state) <= 0 and not free:
         return None, (f"You have already opened this stage again {REOPEN_LIMIT} times. "
                       "Ask the Office of Academic Affairs to send it back.")
     get_db().submissions.update_one(
         {"_id": sub["_id"]},
         {"$set": {f"{path}.status": "draft", f"{path}.reopened_at": now(), f"{path}.reopened_by": actor,
                   "status": "in_progress", "updated_at": now()},
-         "$inc": {f"{path}.reopens": 1},
+         "$inc": {f"{path}.reopens": 0 if free else 1},
          "$unset": {f"{path}.returned_note": ""}})
     # changed again: the HoD and the Dean approve the corrected record
     clear_approvals(dept_code, academic_year)
-    return reopens_left({"reopens": int(state.get("reopens") or 0) + 1}), None
+    return reopens_left({"reopens": int(state.get("reopens") or 0) + (0 if free else 1)}), None
 
 
 def unlock_stage(dept_code, academic_year, stage_key, actor=""):
@@ -1460,6 +1495,49 @@ def previous_courses(submission, programme_code) -> dict:
                         out[code]["programme"] = other
                     break
             if code in out:
+                break
+    return out
+
+
+def previous_skills(submission, programme_code, stage_key) -> dict:
+    """Each course's skill mapping in the batch before (the latest one that
+    has it), to show beside this batch's: {COURSE CODE: {year, code, title,
+    modules: [{title, spans}], cos: [{text, skill}]}}."""
+    from .skills import valid_spans
+    allp = submission.get("programmes") or {}
+    mine = allp.get(programme_code) or {}
+    data = lambda p, k: ((p.get(k) or {}).get("data") or {})
+    this = STAGE_BY_KEY.get(stage_key) or {}
+    existing = sorted(batches()["existing"], key=lambda b: b["start"], reverse=True)
+    if this.get("existing_batch"):
+        start = next((b["start"] for b in existing if b["key"] == stage_key), 0)
+        existing = [b for b in existing if b["start"] < start]
+        cur = list(data(mine, stage_key).get("batch_courses") or [])
+    else:
+        cur = list(course_fill_source(submission, programme_code))
+    cur += data(mine, stage_key).get("courses") or []
+
+    def mapped(c):
+        return isinstance(c, dict) and any(valid_spans(m) for m in c.get("modules") or [] if isinstance(m, dict))
+    # this programme's own batches first, then the department's other programmes'
+    older = [(b["label"], [c for c in data(p, b["key"]).get("courses") or [] if mapped(c)])
+             for p in [mine] + [p for k, p in sorted(allp.items()) if k != programme_code and isinstance(p, dict)]
+             for b in existing]
+    older = [x for x in older if x[1]]
+    out = {}
+    for c in cur if older else []:
+        code = str((c or {}).get("course_code") or "").strip().upper() if isinstance(c, dict) else ""
+        if not code or code in out:
+            continue
+        for label, courses in older:
+            was = same_course(courses, code, c.get("course_title", ""))
+            if was:
+                out[code] = {"year": label, "code": was.get("course_code", ""), "title": was.get("course_title", ""),
+                             "modules": [{"title": m.get("title", ""), "spans": valid_spans(m) or []}
+                                         for m in was.get("modules") or [] if isinstance(m, dict)],
+                             "cos": [{"text": x.get("text", ""), "skill": x.get("skill", "")
+                                      if x.get("skill_text") == x.get("text") else ""}
+                                     for x in was.get("co_table") or [] if isinstance(x, dict) and x.get("text")]}
                 break
     return out
 

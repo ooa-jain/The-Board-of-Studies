@@ -89,6 +89,13 @@
 </div>
 {% endif %}
 
+{% if reopen and reopen.skills %}
+<div class="alert alert-info skill-ask">
+  <div><strong>Add the skill mapping.</strong> This Syllabus is submitted and stays submitted.
+    {{ reopen.skills }} course{{ '' if reopen.skills == 1 else 's' }} yet to be mapped: press “Add the skill mapping” below, extract it for each course, acknowledge it and submit again.</div>
+</div>
+{% endif %}
+
 {% if stage.key == 'dept_info' and dept.dept_code == 'TEST' %}
 {# the test login: its test programme, chosen here, with every part filled #}
 {% set have_test = (data.programmes_offered or [])|selectattr('programme_code', 'equalto', 'TDEMOBCA')|list %}
@@ -184,9 +191,9 @@
         <span class="spacer"></span>
         <button class="btn btn-ghost" type="button" id="btn-review">Review</button>
         {% if reopen %}
-        {% if reopen.left > 0 %}
-        <button class="btn btn-ghost" type="button" id="btn-reopen" data-url="{{ reopen.url }}" data-left="{{ reopen.left }}"
-                title="Open this submitted stage for editing — you can do this {{ reopen.limit }} times">Edit again ({{ reopen.left }} of {{ reopen.limit }} left)</button>
+        {% if reopen.left > 0 or reopen.skills %}
+        <button class="btn btn-ghost" type="button" id="btn-reopen" data-url="{{ reopen.url }}" data-left="{{ reopen.left }}" data-skills="{{ reopen.skills }}"
+                title="{% if reopen.skills %}Open this Syllabus to add its skill mapping — not one of the {{ reopen.limit }} times{% else %}Open this submitted stage for editing — you can do this {{ reopen.limit }} times{% endif %}">{% if reopen.skills %}Add the skill mapping{% else %}Edit again ({{ reopen.left }} of {{ reopen.limit }} left){% endif %}</button>
         {% else %}
         <button class="btn btn-ghost" type="button" disabled
                 title="No edits left — ask the Office of Academic Affairs to send it back">Edit again (0 of {{ reopen.limit }} left)</button>
@@ -258,6 +265,8 @@
     revision_year: {{ (revision_year or '')|tojson }},
     // Course Revision (the test department): each module's skill tags, and Claude Haiku's check
     skills: {{ (skill_tags or None)|tojson }},
+    // each course's skill mapping in the batch before, to compare
+    prev_skills: {{ (prev_skills or {})|tojson }},
     // replicate from another programme, and each course's previous version for its revision (replicate.js)
     replicate: {{ (replicate or None)|tojson }},
     prev_courses: {{ (prev_courses or {})|tojson }},

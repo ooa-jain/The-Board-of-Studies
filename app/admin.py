@@ -18,7 +18,8 @@ from .db import settings as _dsettings
 from .exporter import (department_excel, institution_excel, submission_word)
 from .importer import parse_workbook
 from .report import AdminLinks, ShareLinks
-from .schema import STAGE_BY_KEY, STAGES
+from .schema import STAGE_BY_KEY, STAGES, has_skill_mapping
+from .skills import skill_count
 from .workflow import (compute_status, department_analysis, get_or_create_submission,
                        institution_analysis, programmes_of, progress,
                        stage_analysis, return_stage, stage_board, unlock_stage, batches)
@@ -1376,6 +1377,7 @@ def department_page(dept_code):
             label = ("Curriculum" if k == "prog_curriculum" else "Course Revision" if k == "prog_revision"
                      else "Syllabus · Batch of " + (batches()["current"] if k == "prog_syllabus" else d.get("batch", "")))
             items.append({"key": k, "label": label, "status": status, "has": bool(st.get("data")),
+                          "skills": skill_count(st.get("data")) if has_skill_mapping(k) else None,
                           "when": stage_timing(st)})
         need = [i for i in items if i["status"] != "optional"]
         levels["PG" if (p.get("level") or "") in ("PG", "PGD") else "UG"].append({

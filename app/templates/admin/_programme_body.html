@@ -16,6 +16,7 @@
         <tr>
           <td><strong>{{ p.title }}</strong>
             {% if p.note %}<div class="small note-err">Returned: {{ p.note }}</div>{% endif %}
+            {% if p.skills and p.skills[1] %}<div class="small muted">Skill mapping: {{ p.skills[0] }} of {{ p.skills[1] }} courses{% if p.status == 'submitted' and p.skills[0] < p.skills[1] %} · department asked to add the rest{% endif %}</div>{% endif %}
             {% if p.errors and p.status != 'submitted' %}<div class="small muted">{{ p.errors }} item(s) still to complete</div>{% endif %}</td>
           <td>{{ mark(p.status) }}</td>
           <td class="small">{{ (p.submitted_at|ist).strftime('%d %b %Y, %H:%M') if p.submitted_at else '—' }}</td>

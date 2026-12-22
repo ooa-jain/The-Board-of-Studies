@@ -80,12 +80,27 @@ headings (every cell needs `data-label`). Check by eye.
 **4.2 A mail link to the query page must stop when it is old, forged or its address is removed.**
 - Test: `test_queries.py::test_a_desk_link_stops_when_forged_old_or_removed`
 
-## 5. Secrets
+## 5. Skill mapping
+
+**5.1 A feature is for every department, programme and batch, not the Test login alone.**
+- What went wrong: skill mapping worked only for the Test login, and only on the current batch.
+- Rule: `has_skill_mapping` in `app/schema.py` decides it (every Syllabus). Check UG, PG and each earlier batch.
+- Test: `test_skills.py::test_every_department_programme_and_batch_has_the_skill_mapping`
+
+**5.2 What the page calls needed must also be checked on the server.**
+- What went wrong: a Syllabus could be submitted without its skill mapping.
+- Rule: `skill_gaps` in `app/skills.py` and `skillMapped` in `stage.js` are the same rule; change both together.
+- Test: `test_skill_mandatory.py::test_submit_needs_it_in_every_batch`
+
+**5.3 A new rule must not undo what is already submitted.** Ask the department to add it, without using "Edit again".
+- Test: `test_skill_mandatory.py::test_a_submitted_syllabus_stays_and_asks_for_it`
+
+## 6. Secrets
 
 - Passwords and keys live only in the server's `.env`. Never in the code, tests, documents, commits or chat.
 - If one is shared by mistake, change it on the server.
 
-## 6. Code
+## 7. Code
 
 - `none` is a reserved word in Jinja: do not use it as a macro argument or a loop variable.
 - A new admin page must be added to `access.ENDPOINTS`.
@@ -93,7 +108,7 @@ headings (every cell needs `data-label`). Check by eye.
 - Look at the indentation after adding lines inside an `if`: lines below can move into the wrong block.
 - When words on a page change, change the tests that read them in the same commit.
 
-## 7. Finishing a change
+## 8. Finishing a change
 
 1. Run the nearest tests, then the full suite. Never skip or remove a test to make it pass.
 2. Open the page in a browser as the person who uses it, on a computer and on a phone.

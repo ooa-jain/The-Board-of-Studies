@@ -24,6 +24,16 @@
 {% block content %}
 {% set words = {'submitted': 'Completed', 'draft': 'In progress', 'returned': 'Returned',
                 'open': 'Not started', 'locked': 'Locked', 'optional': 'Optional'} %}
+{% if skill_todo %}
+{# submitted before the skill mapping was needed: a reminder, the submission stays #}
+<div class="alert alert-info skill-ask">
+  <div><strong>Add the skill mapping.</strong> These are submitted and stay submitted. Open each one to add its skill mapping.
+    <ul class="skill-ask-list">
+    {% for t in skill_todo %}<li><a href="{{ t.url }}">{{ t.code }} · {{ t.title }}</a> <span class="small muted">{{ t.left }} course{{ '' if t.left == 1 else 's' }} yet to be mapped</span></li>{% endfor %}
+    </ul></div>
+</div>
+{% endif %}
+
 <div class="erp-tiles">
   <div class="erp-tile t-navy"><b>{{ progress.done }}/{{ progress.total }}</b><span>Stages completed</span></div>
   <div class="erp-tile t-teal"><b>{{ programmes|length }}</b><span>Programmes</span></div>

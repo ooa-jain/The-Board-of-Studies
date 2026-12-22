@@ -6812,6 +6812,39 @@ html[data-theme="dark"] .desk-from {
 html[data-theme="dark"] .desk-page .q-shot img {
   border: 1px solid #2d3648;
 }
+html[data-theme="dark"] .skr-prev {
+  border: 1px dashed #2e3542;
+}
+html[data-theme="dark"] .skr-prev strong {
+  color: #a6c6f2;
+}
+html[data-theme="dark"] .skr-prev.is-none {
+  color: #a9b0be;
+}
+html[data-theme="dark"] .skr-side.is-prev {
+  border-left: 1px solid #2e3542;
+}
+html[data-theme="dark"] .skr-side-k {
+  color: #a9b0be;
+}
+html[data-theme="dark"] .skr-all-one button {
+  border: 0;
+}
+@media (max-width: 700px) {
+html[data-theme="dark"] .skr-edit .skr-table tr {
+  border: 1px solid #2e3542;
+}
+html[data-theme="dark"] .skr-edit .skr-table td {
+  border: 0;
+}
+html[data-theme="dark"] .skr-prev-co::before {
+  color: #a9b0be;
+}
+html[data-theme="dark"] .skr-side.is-prev {
+  border-left: 0;
+  border-top: 1px solid #2e3542;
+}
+}
 
 /* ---- erp.css ---- */
 html[data-theme="dark"] body.erp {

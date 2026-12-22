@@ -142,6 +142,14 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Skill mapping: needed in every Syllabus** (Dec 2026). Every department, UG and PG, current and earlier batches
+  (`schema.has_skill_mapping`). The same box is at the top of a course and under its modules (`skillWords`,
+  `skillActs`): extract, check, acknowledge; "Map by hand" when the AI is off. `skills.skill_gaps` (called in
+  `workflow._with_revision`) stops a submit; saving is never stopped. Extracts are kept in the collection
+  `skill_marks` (a hash of title + text, only the skills, no department) and used again without the AI; "Extract
+  again" asks afresh. `workflow.previous_skills` shows the batch before beside the new one. A Syllabus submitted
+  without it stays; Home, Progress and its page ask for it, and opening it does not use one of the three "Edit
+  again". The Office sees "Skill mapping: n of m courses" on the department page and programme report.
 - **FET: one category list for every batch; RULES.md** (Dec 2026). An FET (No UGC) UG programme's earlier batches
   take the current batch's course categories: `schema.batch_flow` decides, `batch_flow_stage` copies the list from
   `flow_stage`. `flow=` is passed wherever `batch_courses` is read (page, validation, submit, Word, report), so

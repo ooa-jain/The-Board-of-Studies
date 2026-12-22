@@ -18,7 +18,8 @@ from datetime import datetime
 
 from .db import now_ist, to_ist
 
-from .schema import STAGE_BY_KEY, STAGES
+from .schema import STAGE_BY_KEY, STAGES, has_skill_mapping
+from .skills import skill_count
 from .workflow import compute_status, part_status, prefill_for, programmes_of, progress
 
 STATUS_WORDS = {"submitted": "✓ Submitted", "draft": "In progress", "returned": "Returned",
@@ -267,6 +268,7 @@ def programme_context(db, dept, year, programme_code, links):
                       "status_word": status_word(status), "submitted_at": st.get("submitted_at"),
                       "note": st.get("returned_note"),
                       "errors": (st.get("summary") or {}).get("errors", 0),
+                      "skills": skill_count(st.get("data")) if has_skill_mapping(k) else None,
                       "documents": _documents(k, st.get("data") or {}, links)})
     cur = (stored.get("prog_curriculum") or {}).get("data") or {}
     # a PG programme in the PG Course Matrix's terms: its course groups and items 1 to 12

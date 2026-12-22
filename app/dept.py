@@ -14,7 +14,7 @@ from . import ugc_rules as U
 from .auth import acting, department_required, page_user, safe_next
 from .db import audit, get_db, now, rules_doc, settings, to_ist
 from .db import settings as app_settings_doc
-from .schema import BLOOM_VERB_LEVEL, SKILL_TAGS_FOR, STAGE_BY_KEY, STAGE_KEYS, course_category
+from .schema import BLOOM_VERB_LEVEL, STAGE_BY_KEY, STAGE_KEYS, course_category, has_skill_mapping
 from . import people
 from .notify import describe_changes
 from .notify import record as notify_record
@@ -24,7 +24,7 @@ from .workflow import (OPENABLE, compute_status, get_or_create_submission,
                        programme_fill_source, programme_stage_state, programmes_of,
                        progress, save_draft, stage_board, stage_state,
                        submit_stage, validate_only, batches, parts_for, programme_batches, revision_fill_source,
-                       apply_defaults, revision_year, semester_short, previous_courses,
+                       apply_defaults, revision_year, semester_short, previous_courses, previous_skills,
                        not_revised_codes)
 
 bp = Blueprint("dept", __name__)
@@ -575,6 +575,9 @@ def _dashboard_ctx():
             (f" · {c['programme_code']}" if c.get("programme_code") else "")
     from .queries import unseen_replies
     query_replies = unseen_replies(dept["dept_code"])
+    from .workflow import skills_to_add
+    skill_todo = [{**t, "url": url_for("dept.stage", stage_key=t["key"], programme_code=t["code"])}
+                  for t in skills_to_add(sub, dept)]
     drive = None                      # no Drive import on the live portal
     # each programme's steps as a row of dots
     prog_rows, prog_heads = [], []
@@ -591,7 +594,7 @@ def _dashboard_ctx():
                           "done": all(st["status"] == "submitted" for st in needed),
                           "submitted": sum(st["status"] == "submitted" for st in needed), "parts": len(needed)})
     return dict(dept=dept, submission=sub, open_comments=open_comments, query_replies=query_replies,
-                person=_person(),
+                person=_person(), skill_todo=skill_todo,
                            prog_rows=prog_rows, prog_heads=prog_heads,
                            drive=drive and {"title": drive["title"],
                                             "folder": (drive.get("source") or {}).get("folder"),
@@ -941,7 +944,9 @@ def stage(stage_key, programme_code=None):
                            prog_tree=_programme_tree(sub, dept, programme),
                            programmes_done=_programmes_done(sub, dept),
                            suggest_phrases=_suggest_phrases(sub, dept),
-                           skill_tags=_skill_tags(dept, stage_key, programme),
+                           skill_tags=_skill_tags(stage_key, programme),
+                           prev_skills=(previous_skills(sub, programme["programme_code"], stage_key)
+                                        if programme and has_skill_mapping(stage_key) else {}),
                            replicate=replicate_ctx(sub, dept, programme, stage_key),
                            prev_courses=(previous_courses(sub, programme["programme_code"])
                                          if programme and stage_key == "prog_syllabus" else {}),
@@ -1388,7 +1393,7 @@ def _reopen_info(sub, stage_def, state, status, programme):
     """The submitted page's "Edit again" button: where it posts and how many
     times are left; None where it does not show (not submitted, a container
     stage, or a sealed record)."""
-    from .workflow import REOPEN_LIMIT, reopens_left
+    from .workflow import REOPEN_LIMIT, open_for_skills, reopens_left
     if status != "submitted" or stage_def.get("parts") or (sub or {}).get("status") == "sealed":
         return None
     if stage_def.get("parent") and not programme:
@@ -1396,34 +1401,37 @@ def _reopen_info(sub, stage_def, state, status, programme):
     kw = {"stage_key": stage_def["key"]}
     if programme and stage_def.get("parent"):
         kw["programme_code"] = programme["programme_code"]
-    return {"url": url_for("dept.api_reopen", **kw), "left": reopens_left(state), "limit": REOPEN_LIMIT}
+    return {"url": url_for("dept.api_reopen", **kw), "left": reopens_left(state), "limit": REOPEN_LIMIT,
+            # submitted without its skill mapping: opened to add it, not one of the three
+            "skills": len(open_for_skills(stage_def["key"], state))}
 
 
-def _skill_tags(dept, stage_key, programme):
-    """The Syllabus's skill highlights, for the test department: on or off,
-    and where Claude Haiku's check is (only when the Office has set its key)."""
-    if stage_key != "prog_syllabus" or not programme or dept.get("dept_code") not in SKILL_TAGS_FOR:
+def _skill_tags(stage_key, programme):
+    """The Syllabus's skill mapping, in every batch: where Claude Haiku's
+    check is (only when the Office has set its key)."""
+    if not programme or not has_skill_mapping(stage_key):
         return None
     from . import skills
-    return {"ai": url_for("dept.api_skills", programme_code=programme["programme_code"])
+    return {"ai": url_for("dept.api_skills", stage_key=stage_key, programme_code=programme["programme_code"])
             if skills.available() else ""}
 
 
-@bp.post("/api/prog_syllabus/<programme_code>/skills")
+@bp.post("/api/<stage_key>/<programme_code>/skills")
 @department_required
-def api_skills(programme_code):
-    """The Syllabus (the test department): Claude Haiku marks a module's
-    phrases, or the course outcomes, Employability / Entrepreneurship / Skill
-    Development, judged against the course title.
-    Body: {"course_title", "text", "module_title", "cos": [CO text …], "levels": [Bloom …]}
+def api_skills(stage_key, programme_code):
+    """A Syllabus, of any batch: a module's phrases, or the course outcomes,
+    marked Employability / Entrepreneurship / Skill Development, judged
+    against the course title. The same text extracted before is answered from
+    that extract ("previous": true); Claude Haiku is asked for the rest, or
+    for all of it with "again".
+    Body: {"course_title", "text", "module_title", "cos": [CO text …], "levels": [Bloom …], "again"}
     → {"ok", "spans": [{"t", "k"} …], "cos": ["CO1" …], "btl": "BTL 3 (Applying)"},
     or {"course_title", "lines": [CO …]} → {"ok", "tags": [tag or "" …]}.
     Asked by "Extract skill mapping": 600 in 15 minutes."""
     from . import skills, throttle
-    dept = _dept()
-    if dept.get("dept_code") not in SKILL_TAGS_FOR:
-        return jsonify({"ok": False, "error": "Not available for this department."}), 403
-    dept_, sub, programme, bad = _guard("prog_syllabus", programme_code, light=True)
+    if not has_skill_mapping(stage_key):
+        abort(404)
+    dept, sub, programme, bad = _guard(stage_key, programme_code, light=True)
     if bad:
         return bad
     body = request.get_json(silent=True) or {}
@@ -1432,24 +1440,45 @@ def api_skills(programme_code):
     text = str(body.get("text") or "")[:6000]
     if (lines is None and len(text.strip()) < 3) or (lines is not None and not any(x.strip() for x in lines)):
         return jsonify({"ok": False, "error": "Write the module or the course outcomes first."}), 400
+    title, module_title, again = str(body.get("course_title") or ""), str(body.get("module_title") or ""), body.get("again")
+    cos = body.get("cos") if isinstance(body.get("cos"), list) else []
+    levels = body.get("levels") if isinstance(body.get("levels"), list) else []
+    cos, levels = [str(c or "")[:400] for c in cos[:6]], [str(x or "")[:2] for x in levels[:6]]
+    # the previous extract of the same text
+    known = None
+    if lines is not None:
+        known = [None] * len(lines) if again else skills.recall_lines(title, lines)
+        ask = [i for i, (x, k) in enumerate(zip(lines, known)) if not k and x.strip()]
+        if not ask:
+            return jsonify({"ok": True, "tags": [k or "" for k in known], "previous": True})
+    elif not again:
+        got, known = skills.recall_module(title, text, module_title, cos, levels)
+        if got:
+            return jsonify({"ok": True, **got, "previous": True})
     if not skills.available():
         return jsonify({"ok": False, "error": "The AI check is unavailable: the Office has not set it up yet."}), 503
     who, address = dept["dept_code"], request.remote_addr or ""
     if throttle.blocked("skills", who, address, limit=SKILL_CHECKS):
         return jsonify({"ok": False, "error": "Too many AI checks just now — try again in a few minutes."}), 429
     throttle.failed("skills", who, address)          # counts each check
-    title = str(body.get("course_title") or "")
+    # the test login's and the demo's samples are not kept for others
+    keep = dept.get("dept_code") != "TEST" and not dept.get("demo")
     if lines is not None:
-        tags = skills.tag_lines(title, lines)
+        tags = skills.tag_lines(title, [lines[i] for i in ask])
         if tags is None:
             return jsonify({"ok": False, "error": "The AI check is unavailable just now. Click a colour to set it."}), 503
-        return jsonify({"ok": True, "tags": tags})
-    cos = body.get("cos") if isinstance(body.get("cos"), list) else []
-    levels = body.get("levels") if isinstance(body.get("levels"), list) else []
-    got = skills.map_module(title, text, body.get("module_title"),
-                            [str(c or "")[:400] for c in cos[:6]], [str(x or "")[:2] for x in levels[:6]])
+        for i, k in zip(ask, tags):
+            known[i] = k
+        if keep and any(tags):
+            skills.remember_lines(title, [lines[i] for i in ask], tags)
+        return jsonify({"ok": True, "tags": [k or "" for k in known]})
+    got = skills.map_module(title, text, module_title, cos, levels)
     if got is None:
         return jsonify({"ok": False, "error": "The AI check is unavailable just now. Click a phrase to set its colour."}), 503
+    if known and len(known) == len(got["spans"]):
+        got["spans"] = [{**x, "k": k} for x, k in zip(got["spans"], known)]       # its skills stay; only the COs were asked
+    if keep:
+        skills.remember_module(title, text, module_title, cos, levels, got)
     return jsonify({"ok": True, **got})
 
 

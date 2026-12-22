@@ -180,7 +180,8 @@
               <li class="dp-leaf st-{{ i.status }}">
                 <i class="dot st-{{ i.status }}"></i>
                 <span class="dp-leaf-l">{{ i.label }}</span>
-                <span class="small muted">{% if i.when.submitted %}Submitted {{ i.when.submitted }}{% elif i.when.updated %}Last saved {{ i.when.updated }}{% elif i.status == 'optional' %}Only if the batch is begun{% else %}Not filled yet{% endif %}</span>
+                <span class="small muted">{% if i.when.submitted %}Submitted {{ i.when.submitted }}{% elif i.when.updated %}Last saved {{ i.when.updated }}{% elif i.status == 'optional' %}Only if the batch is begun{% else %}Not filled yet{% endif %}
+                  {%- if i.skills and i.skills[1] %}<br>Skill mapping: {{ i.skills[0] }} of {{ i.skills[1] }} courses{% if i.status == 'submitted' and i.skills[0] < i.skills[1] %} · department asked to add the rest{% endif %}{% endif %}</span>
                 <span class="od-st dp-{{ i.status }}">{{ words.get(i.status, i.status) }}</span>
                 {% if i.has %}<button class="btn btn-ghost btn-sm" type="button"
                    data-review="{{ url_for('admin.submission_review', dept_code=dept.dept_code, stage_key=i.key, programme=p.code, year=year) }}">Review</button>

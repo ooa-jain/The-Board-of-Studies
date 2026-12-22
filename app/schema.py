@@ -1566,8 +1566,11 @@ DSE_BASKET = {
 }
 
 
-# skill tags (Employability, Entrepreneurship, Skill Development) on Course Revision modules
-SKILL_TAGS_FOR = ("TEST",)
+def has_skill_mapping(stage_key) -> bool:
+    """The skill mapping (Employability, Entrepreneurship, Skill Development)
+    belongs to every Syllabus: the current batch's and each earlier batch's,
+    in every department and programme."""
+    return stage_key == "prog_syllabus" or bool((STAGE_BY_KEY.get(stage_key) or {}).get("existing_batch"))
 
 
 def basket_title(department, programme=None) -> str:

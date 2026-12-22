@@ -1,9 +1,13 @@
-"""Skill highlights in the Syllabus (the test department): Claude Haiku
+"""Skill mapping in every Syllabus (each department, each batch): Claude Haiku
 reads each module, phrase by phrase, and each course outcome, and says which of the three each
 phrase builds — Employability (blue), Entrepreneurship (yellow), Skill
 Development (green) — as the Office marks a syllabus by hand. One short call
 a module, low effort. No key, or any failure: None; the department can still
-set each phrase's colour by clicking it."""
+set each phrase's colour by clicking it. What was extracted once is kept
+(skill_marks) and used again for the same text, without asking the AI. A
+Syllabus is submitted only once each course's mapping is complete and
+acknowledged (skill_gaps)."""
+import hashlib
 import re
 
 from flask import current_app
@@ -325,3 +329,129 @@ def spans_tags(spans):
     """The skills a module's highlighted phrases add up to, in the usual order."""
     have = {s.get("k") for s in spans or [] if isinstance(s, dict)}
     return [t for t in SKILLS.values() if t in have]
+
+
+# ---------------------------------------------------------------------------
+# What is left of a Syllabus's skill mapping — the page's own rule
+# (skillReady / skillMapped / skillAcked in stage.js), checked on the server
+# ---------------------------------------------------------------------------
+
+def _text(x):
+    return str(x or "").strip()
+
+
+def valid_spans(m):
+    """A module's coloured phrases, when they belong to its text as it stands."""
+    spans = m.get("skill_spans") if isinstance(m, dict) else None
+    if not isinstance(spans, list) or m.get("skills_text") != str(m.get("revised") or ""):
+        return None
+    return [x for x in spans if isinstance(x, dict)]
+
+
+def _cos(course):
+    cos = [c for c in course.get("co_table") or [] if isinstance(c, dict) and _text(c.get("text"))]
+    if cos or not isinstance(course.get("outcomes"), str):
+        return cos
+    return [{"text": x} for x in course["outcomes"].splitlines() if x.strip()]      # typed before the CO table
+
+
+def course_skills(course) -> str:
+    """"" (nothing written yet), "write", "extract", "acknowledge" or "done"."""
+    mods = [m for m in course.get("modules") or [] if isinstance(m, dict)
+            and (_text(m.get("title")) or _text(m.get("revised")))]
+    cos = _cos(course)
+    if not mods and not cos:
+        return ""
+    if not cos or not mods or not all(_text(m.get("title")) and _text(m.get("revised")) for m in mods):
+        return "write"
+    for m in mods:
+        spans = valid_spans(m)
+        if spans is None or any(not (x.get("k") or x.get("h")) and _wordy(x.get("t") or "") for x in spans):
+            return "extract"
+    if any(c.get("skill_text") != c["text"] for c in cos):
+        return "extract"
+    return "done" if course.get("skills_ack") else "acknowledge"
+
+
+_LEFT = {"write": "write each module's title and content and the COs, then extract the skill mapping.",
+         "extract": "extract the skill mapping and acknowledge it.",
+         "acknowledge": "check the skill mapping and acknowledge it."}
+
+
+def _courses(data):
+    return [r for r in (data or {}).get("courses") or [] if isinstance(r, dict) and _text(r.get("course_code"))]
+
+
+def skill_gaps(data) -> list:
+    """What each course of a Syllabus still needs, in words. (A course with
+    nothing written is reported by the form's own checks.)"""
+    out = []
+    for r in _courses(data):
+        left = _LEFT.get(course_skills(r))
+        if left:
+            out.append(f"{_text(r['course_code'])} {_text(r.get('course_title'))}".strip() + f": {left}")
+    return out
+
+
+def skill_count(data) -> tuple:
+    """(courses mapped and acknowledged, courses) of a Syllabus."""
+    rows = _courses(data)
+    return sum(course_skills(r) == "done" for r in rows), len(rows)
+
+
+# ---------------------------------------------------------------------------
+# The previous extract: the same course title and text extracted before, in
+# any batch, programme or department. Only the skills are kept, never whose.
+# ---------------------------------------------------------------------------
+
+def _key(kind, *parts):
+    clean = [" ".join(str(p or "").split()).lower() for p in parts]
+    return kind + ":" + hashlib.sha256("\x1f".join(clean).encode("utf-8")).hexdigest()
+
+
+def _co_key(cos, levels):
+    return _key("map", *(cos or []), "|", *(levels or []))[4:]
+
+
+def recall_module(course_title, text, module_title="", cos=None, levels=None):
+    """map_module's answer from an extract made before → (answer or None,
+    the skills known). With COs not seen beside this text the skills are
+    known but the COs and BTL are still to ask: (None, tags)."""
+    from .db import get_db
+    kept = get_db().skill_marks.find_one({"_id": _key("module", course_title, module_title, text)})
+    phrases = split_phrases(text)
+    tags = (kept or {}).get("tags") or []
+    if len(tags) != len(phrases):
+        return None, None
+    out = {"spans": [{"t": p, "k": k} for p, k in zip(phrases, tags)], "cos": [], "btl": ""}
+    if any(_text(c) for c in cos or []):
+        m = (kept.get("maps") or {}).get(_co_key(cos, levels))
+        if not m:
+            return None, tags
+        out.update(cos=m.get("cos") or [], btl=m.get("btl") or "")
+    return out, tags
+
+
+def remember_module(course_title, text, module_title, cos, levels, got):
+    from .db import get_db, now
+    upd = {"tags": [x["k"] for x in got["spans"]], "at": now()}
+    if any(_text(c) for c in cos or []):
+        upd[f"maps.{_co_key(cos, levels)}"] = {"cos": got["cos"], "btl": got["btl"]}
+    get_db().skill_marks.update_one({"_id": _key("module", course_title, module_title, text)},
+                                    {"$set": upd}, upsert=True)
+
+
+def recall_lines(course_title, lines) -> list:
+    """Each CO's skill from an extract made before; None where not known."""
+    from .db import get_db
+    ids = [_key("co", course_title, x) for x in lines]
+    kept = {d["_id"]: d.get("tag") for d in get_db().skill_marks.find({"_id": {"$in": ids}})}
+    return [kept.get(i) for i in ids]
+
+
+def remember_lines(course_title, lines, tags):
+    from .db import get_db, now
+    for x, k in zip(lines, tags):
+        if k and _wordy(x):
+            get_db().skill_marks.update_one({"_id": _key("co", course_title, x)},
+                                            {"$set": {"tag": k, "at": now()}}, upsert=True)

@@ -624,6 +624,8 @@ def fill_all(year):
             if (((sub.get("programmes") or {}).get(code) or {}).get(key) or {}).get("status") == "submitted":
                 continue
             data = sample(key, prog, files, year)
+            if key.startswith("prog_syllabus"):
+                with_skill_mapping(data)
             if key == "prog_syllabus":
                 with_revision(data, get_or_create_submission(CODE, year), code)
             save_draft(CODE, year, key, data, code)
@@ -746,8 +748,9 @@ def fill_test_demo(dept_code, year):
         if key == "prog_syllabus":
             data["courses"] = [event_management_syllabus(year)] + [
                 c for c in data.get("courses") or [] if c.get("course_code") != EVENT_MANAGEMENT_ROW["course_code"]]
-            with_skill_mapping(data)
             with_revision(data, get_or_create_submission(dept_code, year), code)
+        if key != "prog_curriculum":
+            with_skill_mapping(data)               # every batch's Syllabus
         save_draft(dept_code, year, key, data, code)
         n += 1
     return prog, n

@@ -1,4 +1,4 @@
-"""Skill highlights in the Syllabus (the test department): Claude Haiku marks
+"""Skill mapping in the Syllabus of every department: Claude Haiku marks
 each course outcome and each module phrase Employability / Entrepreneurship /
 Skill Development against the course title; the department can change them;
 the Word syllabus shows them. Course Revision no longer has them."""
@@ -142,13 +142,16 @@ def test_the_route_without_a_key(app, client):
     assert r.status_code == 503 and "unavailable" in r.get_json()["error"]
 
 
-def test_other_departments_get_no_skill_tags(app, client):
+def test_every_department_programme_and_batch_has_the_skill_mapping(app, client):
     app.config["ANTHROPIC_API_KEY"] = "test-key"
     login(client, *_revision_dept(app, "COM"))
-    page = client.get("/department/stage/prog_syllabus/BCMREG").get_data(as_text=True)
-    assert "skills: null" in page
-    r = client.post("/department/api/prog_syllabus/BCMREG/skills", json={"text": "Ledgers and journals"})
-    assert r.status_code == 403
+    for code in ("BCMREG", "MCMREG"):                    # UG and PG
+        for key in ("prog_syllabus", "prog_syllabus_b2025"):
+            page = client.get(f"/department/stage/{key}/{code}").get_data(as_text=True)
+            assert f'skills: {{"ai": "/department/api/{key}/{code}/skills"}}' in page, (key, code)
+    # the Curriculum has none
+    assert "skills: null" in client.get("/department/stage/prog_curriculum/BCMREG").get_data(as_text=True)
+    assert client.post("/department/api/prog_curriculum/BCMREG/skills", json={"text": "Ledgers"}).status_code == 404
 
 
 def test_cos_and_phrases_are_highlighted_in_the_word_syllabus(app, client):

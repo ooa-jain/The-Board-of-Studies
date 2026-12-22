@@ -172,6 +172,19 @@ def _signed_in_department(app, client):
     return report["dept"]["dept_code"]
 
 
+def _map_skills(app, code):
+    """Every Syllabus's skill mapping extracted and acknowledged, as the
+    department does it: needed to submit."""
+    from app.db import get_db
+    from app.demo_dept import with_skill_mapping
+    with app.app_context():
+        sub = get_db().submissions.find_one({"dept_code": code, "academic_year": app.config["ACADEMIC_YEAR"]})
+        new = {f"programmes.{c}.{k}.data": with_skill_mapping(st["data"])
+               for c, parts in (sub.get("programmes") or {}).items() for k, st in parts.items()
+               if k.startswith("prog_syllabus") and isinstance(st, dict) and st.get("data")}
+        get_db().submissions.update_one({"_id": sub["_id"]}, {"$set": new})
+
+
 def test_curriculum_offers_to_add_a_ug_or_pg_programme(app, client):
     _signed_in_department(app, client)
     page = client.get("/department/stage/curriculum").get_data(as_text=True)
@@ -468,6 +481,7 @@ def test_signing_in_offers_to_fill_from_drive_and_the_record_submits_and_downloa
     info = dict(sub["stages"]["dept_info"]["data"],
                 strength={"faculty_count": 20, "students_first_year": 110, "students_final_semester": 95})
     assert client.post("/department/api/dept_info/save", json=info).get_json()["ok"]
+    _map_skills(app, code)
     from test_workflow import approve_both
     approve_both(client)
     j = client.post("/department/api/submit-all").get_json()

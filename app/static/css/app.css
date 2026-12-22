@@ -6189,3 +6189,33 @@ table.rv-flash { animation: rv-flash-t 1.6s ease-out 1; }
 .desk-page .q-shot img { max-width: 260px; margin: 8px 0; border-radius: 6px; border: 1px solid #dde2ea; }
 /* the day / night switch sits in the corner: keep the bar's own button clear of it */
 @media (min-width: 761px) { .desk-page .share-bar { padding-right: 190px; } }
+
+/* Skill mapping, every Syllabus: the previous extract beside this one, and mapping by hand */
+.skr-prev { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; font-size: .84rem; }
+.skr-prev strong { color: var(--navy, #0e3d7c); }
+.skr-prev.is-none { color: var(--muted, #5f6672); }
+.skr-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 6px; }
+.skr-side { min-width: 0; }
+.skr-side.is-prev { padding-left: 14px; border-left: 1px solid var(--line); }
+.skr-side-k { display: block; font-size: .74rem; font-weight: 700; color: var(--muted, #5f6672); }
+.skr-side .skr-text { font-size: .9rem; }
+.skr-side .skr-text .sk-hl { font-size: inherit; font-weight: 400; }
+.skr-all-one { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; font-size: .8rem; }
+.skr-all-one[hidden] { display: none; }
+.skr-all-one button { border: 0; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+.skill-ask-list { margin: 6px 0 0; padding-left: 18px; }
+@media (max-width: 700px) {
+  /* the COs: each one a card, its skill and the batch before's under it */
+  .skr-edit .skr-table, .skr-edit .skr-table tbody { display: block; }
+  .skr-edit .skr-table tr:has(> th) { display: none; }
+  .skr-edit .skr-table tr { display: grid; grid-template-columns: auto 1fr auto; margin-bottom: 8px; border: 1px solid var(--line); }
+  .skr-edit .skr-table td { border: 0; }
+  .skr-edit .skr-table td:nth-child(n+4) { grid-column: 1 / -1; }
+  .skr-prev-co::before { content: attr(data-label) ": "; font-size: .76rem; color: var(--muted, #5f6672); }
+  .skr-meta { white-space: normal; }
+  table.sh-syl th, table.sh-syl td { padding-left: 4px; padding-right: 4px; }
+  .sh-syl .co-pick { max-width: 88px; }
+  .sh-syl .co-pick .co-sum { min-width: 0; max-width: 100%; white-space: normal; }
+  .skr-pair { grid-template-columns: 1fr; }
+  .skr-side.is-prev { padding: 8px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+}
