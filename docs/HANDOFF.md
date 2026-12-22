@@ -142,6 +142,14 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Analysis: department details** (Dec 2026). `admin._details` puts every department's stages (with the
+  date submitted), documents and programmes part by part on the report, its share link and its PDF.
+  `programme_progress` now also returns `parts`, courses, credits, syllabi, and lists the catalogue's
+  programmes for a department that has saved nothing (they were left out of the totals before).
+- **Analysis for Bangalore, Kochi or both** (Dec 2026). Buttons on the report use `set_place` (one setting
+  with the top bar). `analysis_context(place, codes)` adds `places` (the buttons) and `by_place` (the
+  side-by-side card and PDF table). `analysis_shares` records keep `place`: a link made on Both takes
+  `?place=`; one made for a place keeps to it. Older records (a list of codes, no `place`) still open.
 - **Analysis report: who has started, share link, PDF** (Dec 2026). `/admin/analysis/report` lists the
   departments completed / in progress / not started (`admin._filling`, told from the work, not from
   sign-ins). "Create share link" keeps a random token in `analysis_shares` {token, year, codes, by, at};

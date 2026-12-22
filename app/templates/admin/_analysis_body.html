@@ -26,6 +26,28 @@
       <small>{{ "by all departments" if shared else pic.attention.bad_files ~ " to check" }}</small></div>
   </section>
 
+  {# ------------------------------------------------- Bangalore and Kochi -#}
+  {% if by_place %}
+  <section class="ad-card" id="places">
+    <div class="ad-card-head"><h2>{{ by_place|map(attribute='name')|join(' and ') }}</h2><span class="ad-sub">side by side</span></div>
+    <div class="ar-places">
+      {% for p in by_place %}
+      <div class="ar-place">
+        <h3>{{ p.name }} <span>{{ p.departments }} department{{ 's' if p.departments != 1 }}</span></h3>
+        <span class="ad-meter"><i style="width:{{ p.percent }}%"></i></span>
+        <small><b>{{ p.percent }}%</b> of stages completed · {{ p.done }} of {{ p.total }}</small>
+        <dl>
+          <div class="is-complete"><dt>Completed</dt><dd>{{ p.complete }}</dd></div>
+          <div class="is-in_progress"><dt>In progress</dt><dd>{{ p.in_progress }}</dd></div>
+          <div class="is-not_started"><dt>Not started</dt><dd>{{ p.not_started }}</dd></div>
+          <div><dt>Programmes completed</dt><dd>{{ p.prog_done }}/{{ p.prog_total }}</dd></div>
+        </dl>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
   {# ----------------------------------------------------- who is filling -#}
   <section class="ad-card" id="filling">
     <div class="ad-card-head"><h2>Who has started filling</h2>
@@ -119,3 +141,50 @@
       </table>
     </div>
   </section>
+
+  {# ------------------------------------------------- every department in full -#}
+  <section class="ad-card" id="details">
+    <div class="ad-card-head"><h2>Department details</h2>
+      <button class="btn btn-ghost btn-sm ar-noprint" type="button" id="ar-all" aria-pressed="false">Open all</button></div>
+    {% for d in details %}
+    {% set r = d.row %}
+    <details class="ar-dept">
+      <summary>
+        <span class="ar-dept-n"><b>{{ r.dept.dept_name }}</b>
+          <small>{{ r.dept.dept_code }} · {{ r.dept.school or '—' }} · {{ r.dept.campus or '—' }}</small></span>
+        <span class="ar-dept-v">{{ r.done }}/{{ r.total }} stages · {{ r.prog_done }}/{{ r.programmes|length }} programmes · {{ d.files }} document{{ 's' if d.files != 1 }}</span>
+        <span class="ad-state s-{{ r.fill }}">{{ {'complete': 'Completed', 'in_progress': 'In progress', 'not_started': 'Not started'}[r.fill] }}</span>
+      </summary>
+      <ul class="ar-steps">
+        {% for s in d.stages %}
+        <li><span>{{ loop.index }}. {{ s.title }}</span> <span class="ar-st s-{{ s.status }}">{{ s.word }}</span>
+          {% if s.at %}<small>{{ (s.at|ist).strftime('%d %b %Y') }}</small>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% if d.programmes %}
+      <div class="ad-table-wrap"><table class="ad-table ar-progs">
+        <thead><tr><th>Programme</th><th>Level</th><th class="c">Courses</th><th class="c">Credits</th><th class="c">Syllabi</th>
+          {% for h in d.heads %}<th>{{ h }}</th>{% endfor %}<th class="c">Avg. revision</th></tr></thead>
+        <tbody>
+        {% for p in d.programmes %}
+        <tr><td class="ar-prog">{{ p.name }}<small>{{ p.code }}</small></td><td>{{ p.level or '—' }}</td>
+          <td class="c">{{ p.courses or '—' }}</td><td class="c">{{ p.credits or '—' }}</td><td class="c">{{ p.syllabi or '—' }}</td>
+          {% for c in p.cells %}<td>{% if c %}<span class="ar-st s-{{ c.status }}">{{ c.word }}</span>{% else %}—{% endif %}</td>{% endfor %}
+          <td class="c">{{ p.revision ~ '%' if p.revision is not none else '—' }}</td></tr>
+        {% endfor %}
+        </tbody></table></div>
+      {% else %}<p class="ad-empty">No programmes listed.</p>{% endif %}
+    </details>
+    {% endfor %}
+  </section>
+  <script>
+    (function () {
+      var all = document.querySelectorAll(".ar-dept"), b = document.getElementById("ar-all");
+      function set(open) {
+        all.forEach(function (d) { d.open = open; });
+        b.textContent = open ? "Close all" : "Open all"; b.setAttribute("aria-pressed", open);
+      }
+      b.addEventListener("click", function () { set(b.getAttribute("aria-pressed") !== "true"); });
+      window.addEventListener("beforeprint", function () { set(true); });     // paper cannot be opened
+    })();
+  </script>

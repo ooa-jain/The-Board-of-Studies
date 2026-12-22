@@ -396,9 +396,9 @@ def stage_analysis(rows_of_boards):
 def programme_progress(submission: dict, department: dict | None = None) -> list:
     """Each programme of a department and how far it has got: its steps
     (Curriculum, the batch syllabi, Course Revision) submitted of all, and
-    the average syllabus change its Course Revision reports."""
-    if not (submission or {}).get("_id"):
-        return []
+    the average syllabus change its Course Revision reports. A department that
+    has saved nothing yet shows the catalogue's programmes, none begun."""
+    submission = submission or {}
     stage_def = next(s for s in STAGES if s.get("parts"))
     if department:
         use_department(department)
@@ -407,7 +407,15 @@ def programme_progress(submission: dict, department: dict | None = None) -> list
         code = p["programme_code"]
         keys = parts_for(stage_def, programme=p)
         statuses = [part_status(submission, code, k) for k in keys]
-        rev = (programme_stage_state(submission, code, "prog_revision").get("data") or {}).get("courses") or []
+        held = lambda k: programme_stage_state(submission, code, k).get("data") or {}
+        rev = held("prog_revision").get("courses") or []
+        rows = [r for r in (held("prog_curriculum").get("semester_structure") or []) if isinstance(r, dict)]
+        credits = 0
+        for r in rows:
+            try:
+                credits += float(r.get("credits") or 0)
+            except (TypeError, ValueError):
+                pass
         changes = []
         for r in rev:
             try:
@@ -418,6 +426,11 @@ def programme_progress(submission: dict, department: dict | None = None) -> list
                     "done": sum(1 for x in statuses if x == "submitted"), "total": len(keys),
                     "complete": all(x == "submitted" for x in statuses),
                     "started": any(x != "open" for x in statuses),
+                    "parts": [{"key": k, "status": x, "label": {"prog_curriculum": "Curriculum",
+                               "prog_syllabus": "Syllabus"}.get(k) or "Batch " + (STAGE_BY_KEY[k].get("batch") or k)}
+                              for k, x in zip(keys, statuses)],
+                    "courses": len(rows), "credits": round(credits, 1) if credits % 1 else int(credits),
+                    "syllabi": len(held("prog_syllabus").get("courses") or []), "revised": len(rev),
                     "revision": round(sum(changes) / len(changes), 1) if changes else None})
     return out
 

@@ -169,6 +169,39 @@ a.ad-kpi:hover { border-color: #c9d1dd; box-shadow: 0 6px 16px -12px rgba(16, 24
 .ar-fill-c ul { list-style: none; margin: 0; padding: 0; }
 .ar-fill-c li { padding: 7px 0; border-top: 1px solid #f0f2f5; font-size: 13px; color: var(--ad-ink); }
 .ar-fill-c li small { display: block; font-size: 11.5px; color: var(--ad-muted); }
+.ar-dept { border: 1px solid var(--ad-line); border-radius: 6px; }
+.ar-dept + .ar-dept { margin-top: 8px; }
+.ar-dept summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 11px 14px; cursor: pointer; }
+.ar-dept summary::before { content: "\203A"; font-size: 18px; line-height: 1; color: var(--ad-muted); }
+.ar-dept summary::-webkit-details-marker { display: none; }
+.ar-dept[open] summary::before { transform: rotate(90deg); }
+.ar-dept[open] summary { border-bottom: 1px solid var(--ad-line); }
+.ar-dept-n { flex: 1 1 260px; min-width: 0; }
+.ar-dept-n b { display: block; font-size: 14px; color: var(--ad-navy); }
+.ar-dept-n small, .ar-dept-v { font-size: 12px; color: var(--ad-muted); }
+.ar-steps { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 0; padding: 12px 14px; }
+.ar-steps li { font-size: 13px; color: var(--ad-ink); }
+.ar-steps li > span:first-child { display: block; margin-bottom: 4px; font-weight: 600; }
+.ar-steps small { font-size: 11.5px; color: var(--ad-muted); margin-left: 4px; }
+.ar-st { font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--ad-muted); }
+.ar-st.s-submitted { color: #146c35; } .ar-st.s-draft { color: #1d4ed8; } .ar-st.s-returned { color: #b42318; }
+.ar-prog { min-width: 220px; }
+.ar-choose { margin: 0; }
+.ar-choose a { background: #fff; padding: 8px 18px; }
+.ar-choose a.is-on { background: var(--ad-navy); }
+.ar-places { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ar-place { border: 1px solid var(--ad-line); border-radius: 6px; padding: 14px 16px; }
+.ar-place h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 0 10px; font-size: 16px; color: var(--ad-navy); }
+.ar-place h3 span { font-size: 12.5px; font-weight: 500; color: var(--ad-muted); }
+.ar-place small { display: block; margin-top: 6px; font-size: 12px; color: var(--ad-muted); }
+.ar-place small b { color: var(--ad-ink); font-size: 13px; }
+.ar-place dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 14px 0 0; }
+.ar-place dl div { border-top: 3px solid var(--ad-line); padding-top: 7px; }
+.ar-place dl .is-complete { border-top-color: #15803d; }
+.ar-place dl .is-in_progress { border-top-color: #2563eb; }
+.ar-place dl .is-not_started { border-top-color: #9aa3b2; }
+.ar-place dt { font-size: 11.5px; line-height: 1.3; color: var(--ad-muted); }
+.ar-place dd { margin: 2px 0 0; font-size: 20px; font-weight: 700; color: var(--ad-ink); }
 .ar-share { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .ar-share > div { flex: 1 1 300px; }
 .ar-share h2 { margin: 0; font-size: 15px; color: var(--ad-navy); }
@@ -196,7 +229,8 @@ a.ad-kpi:hover { border-color: #c9d1dd; box-shadow: 0 6px 16px -12px rgba(16, 24
   .ad-kpi { padding: 12px; }
   .ad-kpi b { font-size: 24px; }
   .ad-kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .ad-side, .ar-grid, .ar-fill { grid-template-columns: minmax(0, 1fr); }
+  .ar-place dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ad-side, .ar-grid, .ar-fill, .ar-places { grid-template-columns: minmax(0, 1fr); }
   .ad-card { padding: 14px; }
   .ad-flush .ad-card-head { padding: 12px 14px 0; }
   .cx-srow { grid-template-columns: minmax(0, 1fr) 46px; grid-template-areas: "l v" "t t"; gap: 6px 10px; }
@@ -213,7 +247,9 @@ a.ad-kpi:hover { border-color: #c9d1dd; box-shadow: 0 6px 16px -12px rgba(16, 24
   .ar-noprint, .ad-search, .cx-tip, .bos-loader { display: none !important; }
   body.has-side { padding: 0 !important; background: #fff !important; }
   .erp-bar { display: none !important; }
-  #filling { break-inside: auto; }
+  #filling, #details { break-inside: auto; }
+  .ar-progs { font-size: 10px; } .ar-progs th, .ar-progs td { padding: 4px 5px; } .ar-prog { min-width: 0; }
+  .ar-progs th { white-space: normal; }
   .theme-float { display: none !important; }
   .ad-card, .ad-kpi { break-inside: avoid; box-shadow: none; }
   .ad-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); }

@@ -8475,6 +8475,79 @@ html[data-theme="dark"] .ar-fill-c li {
 html[data-theme="dark"] .ar-fill-c li small {
   color: #aab1bf;
 }
+html[data-theme="dark"] .ar-dept {
+  border: 1px solid #2e3542;
+}
+html[data-theme="dark"] .ar-dept summary::before {
+  color: #aab1bf;
+}
+html[data-theme="dark"] .ar-dept[open] summary {
+  border-bottom: 1px solid #2e3542;
+}
+html[data-theme="dark"] .ar-dept-n b {
+  color: #a6c1f2;
+}
+html[data-theme="dark"] .ar-dept-n small,
+html[data-theme="dark"] .ar-dept-v {
+  color: #aab1bf;
+}
+html[data-theme="dark"] .ar-steps li {
+  color: #cad2e1;
+}
+html[data-theme="dark"] .ar-steps small {
+  color: #aab1bf;
+}
+html[data-theme="dark"] .ar-st {
+  color: #aab1bf;
+}
+html[data-theme="dark"] .ar-st.s-submitted {
+  color: #7ee7a5;
+}
+html[data-theme="dark"] .ar-st.s-draft {
+  color: #a6baf2;
+}
+html[data-theme="dark"] .ar-st.s-returned {
+  color: #ed8078;
+}
+html[data-theme="dark"] .ar-choose a {
+  background: #121519;
+}
+html[data-theme="dark"] .ar-choose a.is-on {
+  background: #1e55b8;
+}
+html[data-theme="dark"] .ar-place {
+  border: 1px solid #2e3542;
+}
+html[data-theme="dark"] .ar-place h3 {
+  color: #a6c1f2;
+}
+html[data-theme="dark"] .ar-place h3 span {
+  color: #aab1bf;
+}
+html[data-theme="dark"] .ar-place small {
+  color: #aab1bf;
+}
+html[data-theme="dark"] .ar-place small b {
+  color: #cad2e1;
+}
+html[data-theme="dark"] .ar-place dl div {
+  border-top: 3px solid #2e3542;
+}
+html[data-theme="dark"] .ar-place dl .is-complete {
+  border-top-color: #3adf77;
+}
+html[data-theme="dark"] .ar-place dl .is-in_progress {
+  border-top-color: #2563eb;
+}
+html[data-theme="dark"] .ar-place dl .is-not_started {
+  border-top-color: #98a1b4;
+}
+html[data-theme="dark"] .ar-place dt {
+  color: #aab1bf;
+}
+html[data-theme="dark"] .ar-place dd {
+  color: #cad2e1;
+}
 html[data-theme="dark"] .ar-share h2 {
   color: #a6c1f2;
 }

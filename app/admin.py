@@ -341,30 +341,101 @@ def dashboard():
 def analysis_report():
     """Analysis in one click: everything on one page, in charts and in
     sentences, ready to print or save as PDF."""
-    ctx = analysis_context(_year())
-    share = get_db().analysis_shares.find_one(_share_key(ctx["year"]))
+    ctx = _analysis_here()
+    share = get_db().analysis_shares.find_one(_share_match(ctx["year"]))
     link = share and ((current_app.config.get("PUBLIC_URL") or request.host_url).rstrip("/")
                       + url_for("share.analysis", token=share["token"]))
     return render_template("admin/analysis_report.html", share=share, link=link, **ctx)
 
 
-def analysis_context(year, shared=False):
-    """What the analysis page, its share link and its PDF all show. A shared
-    copy leaves out what is the Office's own: files to check, open comments."""
+def _analysis_here():
+    """The analysis for the signed-in person, in the place chosen (the page's
+    own buttons and the top bar are the one setting)."""
+    return analysis_context(_year(), place=current_place(), codes=current_scope())
+
+
+def _by_place(rows):
+    """Bangalore beside Kochi, counted from the same rows as the page; empty
+    when the departments are all in one place."""
+    from .access import place_of
+    out = []
+    for name in current_app.config["PLACES"]:
+        mine = [r for r in rows if place_of(r["dept"]) == name]
+        if mine:
+            done, total = sum(r["done"] for r in mine), sum(r["total"] for r in mine)
+            count = lambda k: sum(1 for r in mine if r["fill"] == k)
+            out.append({"name": name, "departments": len(mine), "complete": count("complete"),
+                        "in_progress": count("in_progress"), "not_started": count("not_started"),
+                        "done": done, "total": total, "percent": round(done * 100 / total) if total else 0,
+                        "prog_done": sum(r["prog_done"] for r in mine),
+                        "prog_total": sum(len(r["programmes"]) for r in mine)})
+    return out if len(out) > 1 else []
+
+
+STATUS_WORDS = {"submitted": "Completed", "draft": "In progress", "returned": "Sent back"}     # else Not started
+
+
+def _details(rows, year):
+    """Every department in full, by name: each stage and when it was
+    submitted, its documents, and each programme part by part."""
+    files = {}
+    for f in get_db().files.find({"academic_year": year, **scope_q()}, {"dept_code": 1}):
+        files[f["dept_code"]] = files.get(f["dept_code"], 0) + 1
+    out = []
+    for r in sorted(rows, key=lambda r: r["dept"].get("dept_name", "")):
+        heads = {}
+        for p in r["programmes"]:
+            for x in p["parts"]:
+                heads.setdefault(x["key"], x["label"])
+        out.append({"row": r, "files": files.get(r["dept"]["dept_code"], 0), "heads": list(heads.values()),
+                    "stages": [{"title": s["title"], "status": s["status"], "word": STATUS_WORDS.get(s["status"], "Not started"),
+                                "at": s["submitted_at"] if s["status"] == "submitted" else None} for s in r["board"]],
+                    "programmes": [{**p, "cells": [
+                        next(({"status": x["status"], "word": STATUS_WORDS.get(x["status"], "Not started")}
+                              for x in p["parts"] if x["key"] == k), None) for k in heads]}
+                        for p in r["programmes"]]})
+    return out
+
+
+def _place_choices(codes):
+    """The places to choose from and how many departments each has — none when
+    the departments (codes, or all) are in one place only."""
+    from .access import place_of
+    q = {"active": True} if codes is None else {"active": True, "dept_code": {"$in": sorted(codes)}}
+    have = [place_of(d) for d in get_db().departments.find(q, {"place": 1, "campus": 1})]
+    out = [{"place": pl, "n": have.count(pl)} for pl in current_app.config["PLACES"] if pl in have]
+    return [{"place": None, "n": len(have)}] + out if len(out) > 1 else []
+
+
+def analysis_context(year, shared=False, place=None, codes=None):
+    """What the analysis page, its share link and its PDF all show: one place
+    or both. `codes`: every department the reader may choose among (None:
+    all). A shared copy leaves out what is the Office's own: files to check,
+    open comments."""
     pic = _picture(get_db(), year)
     if shared:
         pic["attention"] = {**pic["attention"], "total": 0}
     ranked = sorted(pic["rows"], key=lambda r: tuple(-x for x in _ahead(r)) + (r["dept"].get("dept_name", ""),))
     for rows in pic["fill"].values():
         rows.sort(key=lambda r: (-r["percent"], r["dept"].get("dept_name", "")))
-    return {"year": year, "pic": pic, "ranked": ranked, "findings": _findings(pic), "made": now()}
+    return {"year": year, "pic": pic, "ranked": ranked, "findings": _findings(pic), "made": now(),
+            "details": _details(pic["rows"], year),
+            "place": place, "places": _place_choices(codes), "by_place": [] if place else _by_place(pic["rows"])}
 
 
 def _share_key(year):
-    """The share link of this reading: the year, and the departments in view."""
-    from .access import view_scope
-    codes = view_scope()
-    return {"year": year, "codes": None if codes is None else sorted(codes)}
+    """The share link of this reading: the year, the place chosen, and the
+    departments the person may see (None: all)."""
+    codes = current_scope()
+    return {"year": year, "place": current_place(), "codes": None if codes is None else sorted(codes)}
+
+
+def _share_match(year):
+    """This reading's link — also one made when a place was kept as the list
+    of its departments, so that it can still be copied and stopped."""
+    key, codes = _share_key(year), view_scope()
+    return {"year": year, "$or": [{"place": key["place"], "codes": key["codes"]},
+                                  {"place": None, "codes": None if codes is None else sorted(codes)}]}
 
 
 @bp.post("/analysis/share")
@@ -373,12 +444,12 @@ def analysis_share():
     """Make the analysis's share link, or stop it: a stopped link opens
     nothing, and the next one made is a different link."""
     import secrets
-    db, key = get_db(), _share_key(_year())
+    db, key, match = get_db(), _share_key(_year()), _share_match(_year())
     if request.form.get("stop"):
-        db.analysis_shares.delete_many(key)
+        db.analysis_shares.delete_many(match)
         audit(_actor(), "analysis.share.stop", None, {"year": key["year"]})
         flash("The share link is stopped. Anyone who opens it now sees nothing.", "success")
-    elif not db.analysis_shares.find_one(key):
+    elif not db.analysis_shares.find_one(match):
         db.analysis_shares.insert_one({**key, "token": secrets.token_urlsafe(24), "by": _actor(), "at": now()})
         audit(_actor(), "analysis.share.create", None, {"year": key["year"]})
         flash("Share link ready. Copy it and send it to anyone who should see this report.", "success")
@@ -388,7 +459,7 @@ def analysis_share():
 @bp.route("/analysis/report.pdf")
 @admin_required
 def analysis_pdf():
-    return analysis_pdf_response(analysis_context(_year())) or redirect(url_for("admin.analysis_report", print=1))
+    return analysis_pdf_response(_analysis_here()) or redirect(url_for("admin.analysis_report", print=1))
 
 
 def analysis_pdf_response(ctx):
@@ -399,8 +470,9 @@ def analysis_pdf_response(ctx):
     except ImportError:
         return None
     day = to_ist(ctx["made"]).strftime("%d-%b-%Y")
+    where = f"{ctx['place']}-" if ctx["place"] else ""
     return send_file(build(ctx), mimetype="application/pdf", as_attachment=True,
-                     download_name=f"BoS-Progress-Report-{ctx['year']}-{day}.pdf")
+                     download_name=f"BoS-Progress-Report-{where}{ctx['year']}-{day}.pdf")
 
 
 @bp.route("/motion")

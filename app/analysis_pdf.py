@@ -12,7 +12,7 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Image, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 NAVY, INK, MUTED = colors.HexColor("#0f2a5c"), colors.HexColor("#1d2433"), colors.HexColor("#5b6577")
 LINE, HEAD = colors.HexColor("#d9dfe9"), colors.HexColor("#e9eef7")
@@ -39,8 +39,8 @@ def _p(text, style=CELL):
     return Paragraph(escape(str(text if text not in (None, "") else "—")), style)
 
 
-def _table(head, rows, widths):
-    data = [[_p(h, TH) for h in head]] + [[c if not isinstance(c, (str, int)) else _p(c) for c in r] for r in rows]
+def _table(head, rows, widths, th=TH):
+    data = [[_p(h, th) for h in head]] + [[c if not isinstance(c, (str, int)) else _p(c) for c in r] for r in rows]
     t = Table(data, colWidths=[WIDTH * w for w in widths], repeatRows=1)
     t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), HEAD), ("GRID", (0, 0), (-1, -1), .5, LINE),
                            ("VALIGN", (0, 0), (-1, -1), "TOP"), ("TOPPADDING", (0, 0), (-1, -1), 4),
@@ -60,7 +60,8 @@ def build(ctx) -> io.BytesIO:
         img = Image(str(logo), width=42 * mm, height=42 * mm * 319 / 1103)
         img.hAlign = "LEFT"
         out += [img, Spacer(1, 8)]
-    out += [Paragraph(f"Board of Studies {escape(year)}: progress report", H1),
+    where = ctx.get("place") or " and ".join(p["name"] for p in ctx["by_place"])
+    out += [Paragraph(f"Board of Studies {escape(year)}: progress report" + (f", {escape(where)}" if where else ""), H1),
             Paragraph(f"Office of Academic Affairs · as of {when}", SMALL), Spacer(1, 10)]
 
     # the counts, as four boxes
@@ -74,6 +75,13 @@ def build(ctx) -> io.BytesIO:
             Paragraph(f"{t['stages_done']} of {t['stages_total']} stages completed ({t['percent']}%) · "
                       f"{pic['programmes']['complete']} of {pic['programmes']['total']} programmes completed, "
                       f"{pic['programmes']['started']} started", SMALL)]
+
+    if ctx["by_place"]:
+        out.append(Paragraph(escape(where), H2))
+        out.append(_table(["Place", "Departments", "Completed", "In progress", "Not started", "Stages", "Programmes"],
+                          [[p["name"], p["departments"], p["complete"], p["in_progress"], p["not_started"],
+                            f"{p['done']}/{p['total']} ({p['percent']}%)", f"{p['prog_done']}/{p['prog_total']}"]
+                           for p in ctx["by_place"]], [.16, .14, .13, .13, .14, .16, .14]))
 
     out.append(Paragraph("Key findings", H2))
     out += [Paragraph(f"{i}. {escape(f)}", _style("f", leftIndent=12, firstLineIndent=-12, spaceAfter=3))
@@ -105,6 +113,32 @@ def build(ctx) -> io.BytesIO:
             out.append(_table([title[3:].capitalize(), "Departments", "Completed", "Stages completed"],
                               [[g["name"], g["departments"], g["complete"], f"{g['done']}/{g['total']} ({g['percent']}%)"]
                                for g in pic[key]], [.46, .16, .16, .22]))
+
+    colour = {"submitted": "#146c35", "draft": "#1d4ed8", "returned": "#b42318"}
+    tiny = _style("tiny", fontSize=7.5, leading=9.5)
+    word = lambda c: Paragraph(f'<font color="{colour.get(c["status"], "#5b6577")}">{c["word"]}</font>', tiny) \
+        if c else _p("—", tiny)
+    out += [PageBreak(), Paragraph("Department details", _style("h", fontName="Helvetica-Bold", fontSize=14,
+                                                               leading=18, textColor=NAVY))]
+    for d in ctx["details"]:
+        r, dept = d["row"], d["row"]["dept"]
+        out += [Paragraph(escape(dept.get("dept_name") or dept["dept_code"]), H2),
+                Paragraph(escape(" · ".join(x for x in (
+                    dept["dept_code"], dept.get("school"), dept.get("campus"), f"{r['done']}/{r['total']} stages",
+                    f"{r['prog_done']}/{len(r['programmes'])} programmes", f"{d['files']} documents") if x)),
+                    _style("w", fontSize=8, leading=10.5, textColor=MUTED, keepWithNext=1, spaceAfter=4)),
+                Paragraph(" &nbsp;|&nbsp; ".join(
+                    f'{escape(s["title"])}: <font color="{colour.get(s["status"], "#5b6577")}">{s["word"]}'
+                    + (f' {to_ist(s["at"]).strftime("%d %b %Y")}' if s["at"] else "") + "</font>" for s in d["stages"]),
+                    _style("s", fontSize=8, leading=11, spaceAfter=5))]
+        if d["programmes"]:
+            k = len(d["heads"])
+            fixed = [.3, .07, .08, .08, .08]
+            out.append(_table(["Programme", "Level", "Courses", "Credits", "Syllabi"] + d["heads"],
+                              [[_p(f"{p['name']} ({p['code']})", tiny), _p(p["level"], tiny), _p(p["courses"] or "—", tiny),
+                                _p(p["credits"] or "—", tiny), _p(p["syllabi"] or "—", tiny)] + [word(c) for c in p["cells"]]
+                               for p in d["programmes"]], fixed + [(1 - sum(fixed)) / k] * k, _style(
+                                   "tth", fontName="Helvetica-Bold", fontSize=7.5, leading=9.5, textColor=NAVY)))
 
     def foot(c, doc):
         c.setFont("Helvetica", 7.5)

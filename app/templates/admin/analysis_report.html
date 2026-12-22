@@ -7,7 +7,7 @@
   <header class="ad-head">
     <div class="ad-title">
       <div class="crumbs"><a href="{{ url_for('admin.dashboard') }}">Home</a> <span>›</span> Analysis</div>
-      <h1>Analysis | Board of Studies {{ year|ay }}</h1>
+      <h1>Analysis |{% if place %} {{ place }} |{% endif %} Board of Studies {{ year|ay }}</h1>
       <p class="ar-made">Every department, stage and programme as of {{ (made|ist).strftime('%d %b %Y, %H:%M') }}</p>
     </div>
     <div class="ad-actions ar-noprint">
@@ -18,10 +18,18 @@
     </div>
   </header>
 
+  {% if places %}
+  <nav class="q-tabs ar-choose ar-noprint" aria-label="Analysis of">
+    {% for c in places %}
+    <a href="{{ url_for('admin.set_place', to=c.place or '', next=url_for('admin.analysis_report')) }}" class="{{ 'is-on' if c.place == place }}"{% if c.place == place %} aria-current="page"{% endif %}>{{ c.place or 'Both' }} <span>{{ c.n }}</span></a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+
   {% if share or can('overview', 'edit') %}
   <section class="ad-card ar-share ar-noprint" id="share">
-    <div><h2>Share this report</h2>
-      <p>{% if share %}Anyone with this link sees the report as it stands when they open it, without signing in.
+    <div><h2>Share this report{% if place %} for {{ place }}{% endif %}</h2>
+      <p>{% if share %}Anyone with this link sees the report as it stands when they open it, without signing in.{% if places %} {{ 'They see ' ~ place ~ ' only.' if place else 'They can choose Bangalore, Kochi or both.' }}{% endif %}
         {% else %}Make a link that opens this report without signing in. It always shows the latest numbers.{% endif %}</p></div>
     {% if share %}
     <input class="ar-share-link" readonly value="{{ link }}" aria-label="Share link" onfocus="this.select()">

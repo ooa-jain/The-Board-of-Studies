@@ -138,12 +138,21 @@ def report(token):
 
 def _analysis(token):
     """The analysis a share link shows, counted afresh each time, for the
-    departments that were in view when the link was made."""
+    place and the departments it was made for. A link made for both places
+    lets the reader choose one (?place=); a link made for one place keeps to it."""
     from flask import g, redirect, session
+    from .access import codes_in_place
     from .admin import analysis_context
     from .db import settings
     rec = get_db().analysis_shares.find_one({"token": token}) or abort(404)
-    codes = None if rec.get("codes") is None else set(rec["codes"])
+    base = None if rec.get("codes") is None else set(rec["codes"])
+
+    def within(place):
+        if not place:
+            return base
+        here = codes_in_place(place)
+        return here if base is None else base & here
+    codes = within(rec.get("place"))
     if settings().get("share_links") == "team":
         from .access import allows, current_scope, current_user
         if not session.get("user"):
@@ -151,8 +160,14 @@ def _analysis(token):
         mine = current_scope() if current_user() else set()
         if not allows(current_user(), "home", "view") or (mine is not None and (codes is None or codes - set(mine))):
             abort(403)
+    place, asked = rec.get("place"), request.args.get("place")
+    if not place and asked in current_app.config["PLACES"]:
+        place, codes = asked, within(asked)
     g.view_scope = codes
-    return analysis_context(rec["year"], shared=True)
+    ctx = analysis_context(rec["year"], shared=True, place=place, codes=base)
+    if rec.get("place"):
+        ctx["places"] = []
+    return ctx
 
 
 @bp.route("/a/<token>")
@@ -164,7 +179,8 @@ def analysis(token):
 def analysis_pdf(token):
     from flask import redirect
     from .admin import analysis_pdf_response
-    return analysis_pdf_response(_analysis(token)) or redirect(url_for("share.analysis", token=token, print=1))
+    return analysis_pdf_response(_analysis(token)) or redirect(
+        url_for("share.analysis", token=token, print=1, place=request.args.get("place")))
 
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"

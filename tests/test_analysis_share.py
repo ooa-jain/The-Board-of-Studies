@@ -87,3 +87,114 @@ def test_the_pdf(app, client):
         assert r.mimetype == "application/pdf" and ".pdf" in r.headers["Content-Disposition"]
         text = "".join(p.get_textpage().get_text_range() for p in pypdfium2.PdfDocument(r.data))
         assert "progress report" in text and "Department of English" in text and "Not started" in text
+
+
+# ---- Bangalore, Kochi or both
+
+def _places(app, client):
+    from app.db import get_db
+    u, p = make_department(app)
+    make_department(app, code="KOC", name="Department of Marine Studies")
+    with app.app_context():
+        get_db().departments.update_one({"dept_code": "KOC"}, {"$set": {"place": "Kochi", "campus": "Kochi Campus"}})
+        get_db().departments.update_many({"dept_code": {"$ne": "KOC"}}, {"$set": {"place": "Bangalore"}})
+        home = get_db().departments.find_one({"dept_code": {"$ne": "KOC"}})["dept_name"]
+    login(client, u, p)
+    client.post("/department/api/dept_info/submit", json=DEPT_INFO_OK)
+    _admin(app, client)
+    return home, "Department of Marine Studies"
+
+
+def _choose(client, place):
+    client.get("/admin/place", query_string={"to": place, "next": "/admin/analysis/report"})
+
+
+def _pdf_text(r):
+    import pypdfium2
+    return " ".join("".join(p.get_textpage().get_text_range() for p in pypdfium2.PdfDocument(r.data)).split())
+
+
+def test_the_analysis_of_one_place_or_both(app, client):
+    blr, koc = _places(app, client)
+    page = client.get("/admin/analysis/report").get_data(as_text=True)
+    assert blr in page and koc in page and "Bangalore and Kochi" in page
+    kochi = page.split('id="places"')[1].split("</section>")[0].split("<h3>Kochi")[1]
+    assert "1 department" in kochi and "0%" in kochi and "<dt>Not started</dt><dd>1</dd>" in kochi
+    _choose(client, "Kochi")
+    page = client.get("/admin/analysis/report").get_data(as_text=True)
+    assert koc in page and blr not in page and "| Kochi |" in page and 'id="places"' not in page
+    assert "Both <span>2</span>" in page                       # the way back
+    r = client.get("/admin/analysis/report.pdf")
+    text = _pdf_text(r)
+    assert "Report-Kochi-" in r.headers["Content-Disposition"]
+    assert "progress report, Kochi" in text and koc in text and blr not in text
+    _choose(client, "")
+    assert "progress report, Bangalore and Kochi" in _pdf_text(client.get("/admin/analysis/report.pdf"))
+
+
+def test_a_link_for_both_lets_the_reader_choose(app, client):
+    blr, koc = _places(app, client)
+    link = _link(client)
+    client.get("/logout")
+    page = client.get(link).get_data(as_text=True)
+    assert blr in page and koc in page and "place=Kochi" in page
+    page = client.get(link + "?place=Kochi").get_data(as_text=True)
+    assert koc in page and blr not in page
+    text = _pdf_text(client.get(link + "/pdf?place=Bangalore"))
+    assert blr in text and koc not in text
+    assert blr in client.get(link + "?place=Mars").get_data(as_text=True)
+
+
+def test_a_link_for_kochi_keeps_to_kochi(app, client):
+    from app.db import get_db
+    blr, koc = _places(app, client)
+    both = _link(client)
+    _choose(client, "Kochi")
+    link = _link(client)
+    assert link != both
+    client.get("/logout")
+    for q in ("", "?place=Bangalore"):
+        page = client.get(link + q).get_data(as_text=True)
+        assert koc in page and blr not in page and "ar-choose" not in page
+    assert blr not in _pdf_text(client.get(link + "/pdf?place=Bangalore"))
+    # a department that joins Kochi later is in it
+    make_department(app, code="NEW", name="Department of Ship Design")
+    with app.app_context():
+        get_db().departments.update_one({"dept_code": "NEW"}, {"$set": {"place": "Kochi"}})
+    assert "Department of Ship Design" in client.get(link).get_data(as_text=True)
+
+
+def test_a_link_kept_the_older_way_still_opens_and_stops(app, client):
+    from app.db import get_db
+    blr, koc = _places(app, client)
+    with app.app_context():
+        get_db().analysis_shares.insert_one({"token": "older", "year": "2027-28", "codes": ["KOC"]})
+    page = client.get("/share/a/older").get_data(as_text=True)
+    assert koc in page and blr not in page
+    _choose(client, "Kochi")
+    assert "/share/a/older" in client.get("/admin/analysis/report").get_data(as_text=True)
+    client.post("/admin/analysis/share", data={"stop": "1"})
+    assert client.get("/share/a/older").status_code == 404
+
+
+def test_the_shared_report_gives_every_department_in_full(app, client):
+    from app.workflow import save_draft
+    _two(app, client)
+    with app.app_context():
+        save_draft("COM", "2027-28", "prog_curriculum", {"semester_structure": [
+            {"semester": 1, "course_code": "C1", "course_title": "Accounts", "credits": 4},
+            {"semester": 2, "course_code": "C2", "course_title": "Audit", "credits": 3}]}, "BCMREG")
+    link = _link(client)
+    client.get("/logout")
+    page = client.get(link).get_data(as_text=True)
+    com = page.split('id="details"')[1].split('<details class="ar-dept">')
+    com = next(x for x in com if "<b>Department of Commerce</b>" in x)
+    assert "Department Information" in com and "Pre-BoS" in com and "Completed" in com
+    row = com.split("<small>BCMREG</small>")[1].split("</tr>")[0]
+    assert '<td class="c">2</td><td class="c">7</td>' in row and "In progress" in row and "Not started" in row
+    assert "Batch 20" in com
+    # a department that has saved nothing still lists its programmes
+    eng = next(x for x in page.split('<details class="ar-dept">') if "<b>Department of English</b>" in x)
+    assert "Not started" in eng
+    text = _pdf_text(client.get(link + "/pdf"))
+    assert "Department details" in text and "(BCMREG)" in text and "Curriculum" in text
