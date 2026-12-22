@@ -105,7 +105,7 @@
           {% set runs = r.decision != 'remove' %}
           <tr class="{{ '' if runs else 'is-off' }}">
             <td class="mono">{{ r.programme_code }}</td>
-            <td>{{ r.programme_name }}</td>
+            <td>{{ r.shown_name or r.programme_name }}</td>
             <td>{{ dnames.get(r.degree, r.degree or '—') }}</td>
             <td class="small">{{ r.category or '—' }}</td>
             <td>{{ r.year_introduced or '—' }}</td>

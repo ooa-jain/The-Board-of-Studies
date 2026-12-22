@@ -122,3 +122,16 @@ def test_the_grey_text_keeps_the_tag_elsewhere(app, client):
     u, p = _setup(app, fet=False)
     login(client, u, p)
     assert "no_degree_tag: false" in client.get("/department/stage/prog_curriculum/BCMREG").get_data(as_text=True)
+
+
+def test_the_office_s_department_page_has_no_tag_in_fet(app, client):
+    _setup(app, fet=True)
+    login(client, app.config["ADMIN_USERNAME"], app.config["ADMIN_PASSWORD"])
+    from app.db import get_db
+    with app.app_context():
+        code = get_db().departments.find_one({})["dept_code"]
+    page = client.get(f"/admin/overview/departments/{code}").get_data(as_text=True)
+    import re
+    row = re.search(r'<td class="mono">BCMREG</td>.*?</tr>', page, re.S).group(0)          # the programme list
+    line = re.search(r'BCMREG · [^<]*', page).group(0)                                        # programme progress
+    assert "Honours" not in row and "Honours" not in line and "UG - 4 Year" in line

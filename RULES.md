@@ -41,6 +41,7 @@ share links in this file.
   word is removed, look for it in every box, the grey text too.
 - Test: `test_fet_name.py::test_fet_name_has_no_honours_with_research`
 - Test: `test_fet_name.py::test_the_grey_text_of_the_degree_box_has_no_tag_in_fet`
+- It also stayed on the Office's department page. Test: `test_fet_name.py::test_the_office_s_department_page_has_no_tag_in_fet`
 
 **2.3 Programme names come from the University's present list.**
 - What went wrong: ECE's VLSI programme had its old name.

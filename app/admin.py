@@ -1382,7 +1382,7 @@ def department_page(dept_code):
         need = [i for i in items if i["status"] != "optional"]
         levels["PG" if (p.get("level") or "") in ("PG", "PGD") else "UG"].append({
             "code": code, "name": p.get("display_name") or p.get("programme_name") or code,
-            "degree": p.get("degree_level") or "", "parts": items,
+            "degree": p.get("degree_label") or p.get("degree_level") or "", "parts": items,
             "done": sum(i["status"] == "submitted" for i in need), "total": len(need)})
     # what changed, newest first, each against the version before it
     rows = history(dept_code, year)
@@ -1397,6 +1397,10 @@ def department_page(dept_code):
     comments = db.comments.count_documents({"dept_code": dept_code, "academic_year": year, "status": "open"})
     from .workflow import programme_list
     plist, confirmed = programme_list(sub, dept)
+    from .schema import is_fet, strip_degree_tag
+    if is_fet(dept):            # B.Tech: shown without "(Honours with Research)"; the saved name stays
+        plist = [{**r, "shown_name": strip_degree_tag(r.get("programme_name"))} if r.get("degree") == "UG" else r
+                 for r in plist]
     years, current_year = _years_of(dept_code)
     return render_template("admin/department_page.html", dept=dept, submission=sub, board=board,
                            updates=updates, open_comments=comments,
