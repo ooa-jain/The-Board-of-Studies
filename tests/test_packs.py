@@ -177,9 +177,17 @@ def _map_skills(app, code):
     department does it: needed to submit."""
     from app.db import get_db
     from app.demo_dept import with_skill_mapping
+
+    def written(data):
+        # a module whose content the Drive file put in its title: the department moves it
+        for c in data.get("courses") or []:
+            for m in c.get("modules") or []:
+                if m.get("title") and not m.get("revised"):
+                    m["revised"], m["title"] = m["title"], m["title"][:40]
+        return data
     with app.app_context():
         sub = get_db().submissions.find_one({"dept_code": code, "academic_year": app.config["ACADEMIC_YEAR"]})
-        new = {f"programmes.{c}.{k}.data": with_skill_mapping(st["data"])
+        new = {f"programmes.{c}.{k}.data": with_skill_mapping(written(st["data"]))
                for c, parts in (sub.get("programmes") or {}).items() for k, st in parts.items()
                if k.startswith("prog_syllabus") and isinstance(st, dict) and st.get("data")}
         get_db().submissions.update_one({"_id": sub["_id"]}, {"$set": new})
@@ -591,6 +599,11 @@ def test_submitting_a_programme_part_goes_to_the_next_step_of_that_programme(app
     assert "✓ Submitted" in page                                             # Curriculum turns green
     syl = _sub(app, code)["programmes"]["MCAREG"]["prog_syllabus"]["data"]
     j = client.post("/department/api/prog_syllabus/MCAREG/submit", json=syl).get_json()
+    # not without its skill mapping
+    assert not j["ok"] and any("extract the skill mapping" in i["message"] for i in j["issues"])
+    _map_skills(app, code)
+    syl = _sub(app, code)["programmes"]["MCAREG"]["prog_syllabus"]["data"]
+    j = client.post("/department/api/prog_syllabus/MCAREG/submit", json=syl).get_json()
     # then the earlier batches (each course's revision is answered in the Syllabus)
     assert j["ok"], j
     assert "/department/stage/prog_syllabus_b" in j["redirect"] and j["redirect"].endswith("/MCAREG")
@@ -616,6 +629,7 @@ def test_each_step_says_where_it_goes_and_the_last_reviews_the_programme(app, cl
 
     record = client.get("/department/api/record?programme=MCAREG").get_json()
     assert record["items"] and all(i["programme"] == "MCAREG" for i in record["items"])
+    _map_skills(app, code)
     j = client.post("/department/api/submit-all?programme=MCAREG").get_json()
     assert j["ok"], j.get("failed")
     sub = _sub(app, code)

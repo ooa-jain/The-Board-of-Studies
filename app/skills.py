@@ -373,8 +373,24 @@ def course_skills(course) -> str:
     return "done" if course.get("skills_ack") else "acknowledge"
 
 
-_LEFT = {"write": "write each module's title and content and the COs, then extract the skill mapping.",
-         "extract": "extract the skill mapping and acknowledge it.",
+def _unwritten(course) -> str:
+    """What to write first: "write the content of Module 5 and the COs, then …"."""
+    todo = []
+    for k, m in enumerate(course.get("modules") or [], start=1):
+        if not isinstance(m, dict):
+            continue
+        title, text = _text(m.get("title")), _text(m.get("revised"))
+        if bool(title) != bool(text):
+            todo.append(f"the {'content' if title else 'title'} of Module {k}")
+    if not any(isinstance(m, dict) and (_text(m.get("title")) or _text(m.get("revised")))
+               for m in course.get("modules") or []):
+        todo.append("the modules")
+    if not _cos(course):
+        todo.append("the COs")
+    return "write " + ", ".join(todo) + ", then extract the skill mapping."
+
+
+_LEFT = {         "extract": "extract the skill mapping and acknowledge it.",
          "acknowledge": "check the skill mapping and acknowledge it."}
 
 
@@ -387,7 +403,8 @@ def skill_gaps(data) -> list:
     nothing written is reported by the form's own checks.)"""
     out = []
     for r in _courses(data):
-        left = _LEFT.get(course_skills(r))
+        state = course_skills(r)
+        left = _unwritten(r) if state == "write" else _LEFT.get(state)
         if left:
             out.append(f"{_text(r['course_code'])} {_text(r.get('course_title'))}".strip() + f": {left}")
     return out

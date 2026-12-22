@@ -307,7 +307,8 @@ def test_the_ask_always_comes_and_the_syllabus_only_extracts_the_skill_mapping()
     assert "Less than 30%" in stage and "Greater than 30%" in stage
     assert 'if (v === "major") { openRevision(row); return; }' in stage
     # extracted: the skill mapping opens to check, edit and acknowledge
-    assert "if (REV) { skillReview(row, true); return; }" in stage
+    # (in every batch's Syllabus)
+    assert "skillFreshRun.add(row);\n          skillReview(row, true);" in stage
     assert '" rv-go-here"' in stage and "askBand(row)" in stage
     assert ".sheet-wrap.rv-mode .sk-view" in css
 
@@ -325,7 +326,7 @@ def test_the_skill_mapping_is_checked_edited_and_acknowledged_before_the_revisio
     assert "ack.disabled = !cb.checked;" in stage and "row.skills_ack = true;" in stage
     # done only once acknowledged; extracting again asks again
     assert "const skillAcked = r => skillMapped(r) && !!r.skills_ack;" in stage
-    assert "if (REV) delete row.skills_ack;" in stage
+    assert "checked and acknowledged again\n      delete row.skills_ack;" in stage
     assert "const mappedOk = r => !CTX.skills || skillAcked(r);" in stage
     # it stays in the course: view / edit, extract again, change the revision
     assert "View / edit skill mapping" in stage and "View, edit & acknowledge →" in stage

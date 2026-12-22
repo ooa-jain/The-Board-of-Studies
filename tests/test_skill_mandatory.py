@@ -79,7 +79,8 @@ def test_submit_needs_it_in_every_batch(app, client, fields):
         # a module not written yet
         half = _mapped(c)
         half["modules"].append({"title": "Later", "revised": ""})
-        assert "write each module" in _skill_issues(client, key, [half])[0]
+        assert _skill_issues(client, key, [half]) == \
+            ["25BCM301 Accounting: write the content of Module 2, then extract the skill mapping."]
         # really refused, and kept as a draft; saving is never refused
         assert client.post(f"/department/api/{key}/BCMREG/save", json={"courses": [c]}).get_json()["ok"]
         j = client.post(f"/department/api/{key}/BCMREG/submit", json={"courses": [c]}).get_json()
