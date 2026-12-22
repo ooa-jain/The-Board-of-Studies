@@ -487,7 +487,7 @@ def test_signing_in_offers_to_fill_from_drive_and_the_record_submits_and_downloa
 
     # the faculty and student numbers are not in the Drive folder: the department types them
     info = dict(sub["stages"]["dept_info"]["data"],
-                strength={"faculty_count": 20, "students_first_year": 110, "students_final_semester": 95})
+                strength={"faculty_count": 20, "ug_first_semester": 80, "ug_higher_semesters": 70, "pg_first_semester": 30, "pg_higher_semesters": 25})
     assert client.post("/department/api/dept_info/save", json=info).get_json()["ok"]
     _map_skills(app, code)
     from test_workflow import approve_both

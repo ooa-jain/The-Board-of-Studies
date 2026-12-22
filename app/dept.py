@@ -1199,6 +1199,9 @@ def _pin_frozen(stage_key, data, dept, sub, programme):
         pinned = prefill_for(stage_key, dept, _year(), programme, sub, readonly_only=True)
         for key in frozen:
             data[key] = pinned.get(key, {})
+    if stage_key == "dept_info":
+        from .schema import add_students
+        data = add_students(data)
     return data
 
 

@@ -6219,3 +6219,6 @@ table.rv-flash { animation: rv-flash-t 1.6s ease-out 1; }
   .skr-pair { grid-template-columns: 1fr; }
   .skr-side.is-prev { padding: 8px 0 0; border-left: 0; border-top: 1px solid var(--line); }
 }
+
+/* Department Information: the faculty in a row of its own, then UG, PG and the totals in pairs */
+#sections .field[data-field="faculty_count"] { grid-column: 1 / -1; }

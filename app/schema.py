@@ -401,11 +401,16 @@ DEPARTMENT_INFORMATION = {
             "fields": [
                 {"name": "faculty_count", "label": "Number of faculty", "type": "integer",
                  "required": True, "min": 0, "max": 5000},
-                {"name": "students_first_year", "label": "Students in 1st year", "type": "integer",
-                 "required": True, "min": 0, "max": 100000},
-                # the key stays as it was saved; only the words changed
-                {"name": "students_final_semester", "label": "Students in the higher semester",
-                 "type": "integer", "required": True, "min": 0, "max": 100000},
+                # UG and PG apart; a level the department does not run may stay empty (0)
+                *[{"name": f"{lv}_{when}", "label": f"{lv.upper()} students in {words}", "type": "integer",
+                   "required": True, "min": 0, "max": 100000}
+                  for lv in ("ug", "pg")
+                  for when, words in (("first_semester", "1st semester"), ("higher_semesters", "the higher semesters"))],
+                # UG + PG, added up (add_students); the keys stay as they were saved
+                # when the two were not asked apart, so those numbers still show
+                {"name": "students_first_year", "label": "Total in 1st semester (UG + PG)", "type": "readonly"},
+                {"name": "students_final_semester", "label": "Total in the higher semesters (UG + PG)",
+                 "type": "readonly"},
             ],
         },
         {
@@ -1564,6 +1569,33 @@ DSE_BASKET = {
          "min": 0, "max": 20, "width": "90px"},
     ],
 }
+
+
+STUDENT_TOTALS = {"students_first_year": ("ug_first_semester", "pg_first_semester"),
+                  "students_final_semester": ("ug_higher_semesters", "pg_higher_semesters")}
+
+
+def add_students(data, fill=False):
+    """Department Information's student totals, UG + PG. A total saved before
+    UG and PG were asked apart stays until they are filled. fill (checking and
+    submitting): a level with no programme offered counts as 0."""
+    st = data.get("strength") if isinstance(data, dict) else None
+    if not isinstance(st, dict):
+        return data
+    st = dict(st)
+    rows = data.get("programmes_offered")
+    if fill and isinstance(rows, list):
+        runs = {"ug" if r.get("degree") == "UG" else "pg" for r in rows
+                if isinstance(r, dict) and r.get("decision") != "remove"}
+        for lv in {"ug", "pg"} - runs if runs else ():
+            for when in ("first_semester", "higher_semesters"):
+                if str(st.get(f"{lv}_{when}") if st.get(f"{lv}_{when}") is not None else "").strip() == "":
+                    st[f"{lv}_{when}"] = 0
+    for total, parts in STUDENT_TOTALS.items():
+        nums = [str(st.get(p) if st.get(p) is not None else "").strip() for p in parts]
+        if any(nums) and all(n.isdigit() or not n for n in nums):
+            st[total] = sum(int(n or 0) for n in nums)
+    return {**data, "strength": st}
 
 
 def has_skill_mapping(stage_key) -> bool:

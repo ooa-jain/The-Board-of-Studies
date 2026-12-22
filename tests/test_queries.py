@@ -16,11 +16,12 @@ def test_faculty_and_student_numbers_are_needed_to_submit(app, client):
     body = client.post("/department/api/dept_info/submit", json=bad).get_json()
     assert body["ok"] is False
     msgs = " ".join(i["message"] for i in body["issues"])
-    assert "Number of faculty" in msgs and "Students in 1st year" in msgs
-    assert "Students in the higher semester" in msgs
+    assert "Number of faculty" in msgs and "UG students in 1st semester" in msgs
+    assert "UG students in the higher semesters" in msgs
+    assert "PG students in 1st semester" in msgs and "PG students in the higher semesters" in msgs
 
-    neg = dict(DEPT_INFO_OK, strength={"faculty_count": -1, "students_first_year": 10,
-                                       "students_final_semester": 9})
+    neg = dict(DEPT_INFO_OK, strength={"faculty_count": -1, "ug_first_semester": 10, "ug_higher_semesters": 9,
+                                       "pg_first_semester": 1, "pg_higher_semesters": 1})
     body = client.post("/department/api/dept_info/submit", json=neg).get_json()
     assert body["ok"] is False
 
@@ -498,3 +499,40 @@ def test_the_demo_query_mail(app, client, monkeypatch):
     r = client.post("/admin/queries/demo-mail", follow_redirects=True)
     assert "Demo query mail sent to one@example.com" in r.get_data(as_text=True)
     assert sent[0][0] == ["one@example.com"] and "(demo)" in sent[0][1] and "/desk/" in sent[0][2]
+
+
+# ------------------------------------------------------------------ students, UG and PG apart
+
+def _saved(app):
+    from app.db import get_db
+    with app.app_context():
+        return get_db().submissions.find_one({"dept_code": "COM"})["stages"]["dept_info"]["data"]["strength"]
+
+
+def test_ug_and_pg_students_are_asked_apart_and_added_up(app, client):
+    u, p = make_department(app)
+    login(client, u, p)
+    assert client.post("/department/api/dept_info/save", json=DEPT_INFO_OK).get_json()["ok"]
+    st = _saved(app)
+    assert (st["students_first_year"], st["students_final_semester"]) == (120, 98)
+    assert client.post("/department/api/dept_info/submit", json=DEPT_INFO_OK).get_json()["ok"]
+    assert _saved(app)["students_first_year"] == 120
+
+
+def test_a_level_the_department_does_not_run_may_stay_empty(app, client):
+    u, p = make_department(app)
+    login(client, u, p)
+    only = lambda deg: [r for r in DEPT_INFO_OK["programmes_offered"] if r["degree"] == deg]
+    st = {"faculty_count": 5, "ug_first_semester": 40, "ug_higher_semesters": 35}
+    body = client.post("/department/api/dept_info/submit", json={**DEPT_INFO_OK, "strength": st}).get_json()
+    assert not body["ok"] and any("PG students" in i["message"] for i in body["issues"])      # it runs a PG
+    body = client.post("/department/api/dept_info/submit",
+                       json={**DEPT_INFO_OK, "strength": st, "programmes_offered": only("UG")}).get_json()
+    assert body["ok"], body["issues"]
+    assert (_saved(app)["pg_first_semester"], _saved(app)["students_first_year"]) == (0, 40)
+
+
+def test_a_total_saved_before_is_kept():
+    from app.schema import add_students
+    old = {"strength": {"faculty_count": 5, "students_first_year": 200, "students_final_semester": 150}}
+    assert add_students(old)["strength"] == old["strength"]

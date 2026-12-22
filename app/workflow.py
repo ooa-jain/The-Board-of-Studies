@@ -632,6 +632,9 @@ def apply_defaults(stage_key, data, programme=None, flow=False):
     A PG programme's Curriculum takes the PG wording and course groups."""
     from .schema import FET_UG_DEGREE, for_level, category_groups, is_fet, ug_degree
     data = dict(data or {})
+    if stage_key == "dept_info":
+        from .schema import add_students
+        data = add_students(data, fill=True)
     if stage_key == "prog_curriculum":
         # a UG programme's degree is not asked: unless it has one, its structure
         # says — a B.Tech (FET UG) is always 4-year

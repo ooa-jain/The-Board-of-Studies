@@ -8591,6 +8591,21 @@
       dropCopy();
       stamp();          // Undo can take the copy back off
     };
+    // Department Information: the student totals, UG + PG, as they are typed
+    // (the server adds them too: schema.add_students)
+    if (CTX.key === "dept_info") {
+      const box = n => document.querySelector(`#sections .field[data-field="${n}"] input`);
+      const TOTALS = { students_first_year: ["ug_first_semester", "pg_first_semester"],
+        students_final_semester: ["ug_higher_semesters", "pg_higher_semesters"] };
+      const add = () => Object.entries(TOTALS).forEach(([total, parts]) => {
+        const out = box(total), nums = parts.map(n => (box(n) ? box(n).value.trim() : ""));
+        if (!out || !nums.some(Boolean) || nums.some(n => n && !/^\d+$/.test(n))) return;
+        out.value = nums.reduce((a, n) => a + Number(n || 0), 0);
+        if (state.strength) state.strength[total] = Number(out.value);
+      });
+      document.addEventListener("input", add);
+      add();
+    }
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden" && dirty) save(true);
     });

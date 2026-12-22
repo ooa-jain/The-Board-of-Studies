@@ -142,6 +142,10 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Department Information: UG and PG students apart** (Dec 2026). Four boxes (UG and PG: 1st semester, higher
+  semesters) and two totals added up by `schema.add_students` and `stage.js`. The totals keep the old keys
+  `students_first_year` / `students_final_semester`, so numbers saved before still show. A level with no
+  programme offered may stay empty (0). A submitted Department Information stays submitted.
 - **Skill mapping: needed in every Syllabus** (Dec 2026). Every department, UG and PG, current and earlier batches
   (`schema.has_skill_mapping`). The same box is at the top of a course and under its modules (`skillWords`,
   `skillActs`): extract, check, acknowledge; "Map by hand" when the AI is off. `skills.skill_gaps` (called in

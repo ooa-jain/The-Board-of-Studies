@@ -632,7 +632,8 @@ def fill_from_drive(dept, year, actor):
         data["contact"].setdefault("faculty_count", 20)
         # faculty and student numbers: sample figures for the department to correct
         strength = data.setdefault("strength", {})
-        for k, v in (("faculty_count", 20), ("students_first_year", 120), ("students_final_semester", 110)):
+        for k, v in (("faculty_count", 20), ("ug_first_semester", 90), ("ug_higher_semesters", 80),
+                     ("pg_first_semester", 30), ("pg_higher_semesters", 30)):
             if strength.get(k) in (None, ""):
                 strength[k] = v
         save_draft(code, year, "dept_info", data)
