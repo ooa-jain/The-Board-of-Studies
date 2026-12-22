@@ -19,6 +19,10 @@ every link at once.
                             curriculum template (app/docgen.py), shown on
                             the page; /file downloads the Word document
     /share/s/<token>        its Syllabus, in the syllabus template, the same way
+    /share/a/<token>        the Office's analysis: which departments have
+                            completed, are filling or have not started; /pdf
+                            downloads it. Its link is kept in the database
+                            (analysis_shares), so the Office can stop it
     /share/v/<token>        its Course Revision, in the syllabus revision template
 """
 
@@ -130,6 +134,37 @@ def report(token):
     dept = db.departments.find_one({"dept_code": dept_code}) or abort(404)
     ctx = programme_context(db, dept, year, programme_code, ShareLinks(dept_code, year)) or abort(404)
     return render_template("admin/programme_report.html", shared=True, **ctx)
+
+
+def _analysis(token):
+    """The analysis a share link shows, counted afresh each time, for the
+    departments that were in view when the link was made."""
+    from flask import g, redirect, session
+    from .admin import analysis_context
+    from .db import settings
+    rec = get_db().analysis_shares.find_one({"token": token}) or abort(404)
+    codes = None if rec.get("codes") is None else set(rec["codes"])
+    if settings().get("share_links") == "team":
+        from .access import allows, current_scope, current_user
+        if not session.get("user"):
+            abort(redirect(url_for("auth.login", next=request.path)))
+        mine = current_scope() if current_user() else set()
+        if not allows(current_user(), "home", "view") or (mine is not None and (codes is None or codes - set(mine))):
+            abort(403)
+    g.view_scope = codes
+    return analysis_context(rec["year"], shared=True)
+
+
+@bp.route("/a/<token>")
+def analysis(token):
+    return render_template("share/analysis.html", shared=True, hide_chrome=True, token=token, **_analysis(token))
+
+
+@bp.route("/a/<token>/pdf")
+def analysis_pdf(token):
+    from flask import redirect
+    from .admin import analysis_pdf_response
+    return analysis_pdf_response(_analysis(token)) or redirect(url_for("share.analysis", token=token, print=1))
 
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"

@@ -8452,6 +8452,40 @@ html[data-theme="dark"] .ar-note {
   background: #181b21;
   color: #cad2e1;
 }
+html[data-theme="dark"] .ar-fill-c {
+  border: 1px solid #2e3542;
+  border-top: 3px solid #98a1b4;
+}
+html[data-theme="dark"] .ar-fill-c.is-complete {
+  border-top-color: #3adf77;
+}
+html[data-theme="dark"] .ar-fill-c.is-in_progress {
+  border-top-color: #2563eb;
+}
+html[data-theme="dark"] .ar-fill-c h3 {
+  color: #a6c1f2;
+}
+html[data-theme="dark"] .ar-fill-c h3 b {
+  color: #cad2e1;
+}
+html[data-theme="dark"] .ar-fill-c li {
+  border-top: 1px solid #282f3c;
+  color: #cad2e1;
+}
+html[data-theme="dark"] .ar-fill-c li small {
+  color: #aab1bf;
+}
+html[data-theme="dark"] .ar-share h2 {
+  color: #a6c1f2;
+}
+html[data-theme="dark"] .ar-share p {
+  color: #aab1bf;
+}
+html[data-theme="dark"] .ar-share-link {
+  border: 1px solid #2e3542;
+  background: #181b21;
+  color: #cad2e1;
+}
 @media (max-width: 760px) {
 html[data-theme="dark"] .ad-table tr {
   border-bottom: 1px solid #282f3c;

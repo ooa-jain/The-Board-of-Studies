@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Progress report · Board of Studies {{ year|ay }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">{% endblock %}
+
+{% block body %}
+<main id="main-content" class="share-page desk-page">
+  <header class="share-bar">
+    <img class="share-logo" alt="JAIN" src="{{ url_for('static', filename='img/jain-logo.png') }}" width="110">
+    <div class="share-title">
+      <strong>Progress report · Board of Studies {{ year|ay }}</strong>
+      <span>Office of Academic Affairs · as of {{ (made|ist).strftime('%d %b %Y, %H:%M') }}</span>
+    </div>
+    <a class="btn btn-sm ar-noprint" href="{{ url_for('share.analysis_pdf', token=token) }}">Download PDF</a>
+  </header>
+  <div class="ad ar ar-shared">
+    {% include "admin/_analysis_body.html" %}
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/admin-charts.js') }}"></script>
+{% if request.args.get('print') %}<script>window.addEventListener("load", () => window.print());</script>{% endif %}{% endblock %}

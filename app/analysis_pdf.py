@@ -1,0 +1,120 @@
+"""The Office's analysis as a PDF: which departments have completed, are
+filling or have not started, the key findings, the stages and the campuses.
+Drawn from the same reading as the page (admin.analysis_context)."""
+
+from __future__ import annotations
+
+import io
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import mm
+from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+NAVY, INK, MUTED = colors.HexColor("#0f2a5c"), colors.HexColor("#1d2433"), colors.HexColor("#5b6577")
+LINE, HEAD = colors.HexColor("#d9dfe9"), colors.HexColor("#e9eef7")
+GROUPS = [("complete", "Completed", "#15803d"), ("in_progress", "In progress", "#1d4ed8"),
+          ("not_started", "Not started", "#5b6577")]
+WIDTH = A4[0] - 32 * mm
+
+
+def _style(name, **kw):
+    base = {"fontName": "Helvetica", "fontSize": 9, "leading": 12, "textColor": INK}
+    return ParagraphStyle(name, **{**base, **kw})
+
+
+BODY = _style("body")
+SMALL = _style("small", fontSize=8, leading=10.5, textColor=MUTED)
+CELL = _style("cell", fontSize=8.5, leading=11)
+TH = _style("th", fontName="Helvetica-Bold", fontSize=8.5, leading=11, textColor=NAVY)
+H1 = _style("h1", fontName="Helvetica-Bold", fontSize=17, leading=21, textColor=NAVY)
+H2 = _style("h2", fontName="Helvetica-Bold", fontSize=12, leading=15, textColor=NAVY, spaceBefore=12, spaceAfter=5,
+            keepWithNext=1)
+
+
+def _p(text, style=CELL):
+    return Paragraph(escape(str(text if text not in (None, "") else "—")), style)
+
+
+def _table(head, rows, widths):
+    data = [[_p(h, TH) for h in head]] + [[c if not isinstance(c, (str, int)) else _p(c) for c in r] for r in rows]
+    t = Table(data, colWidths=[WIDTH * w for w in widths], repeatRows=1)
+    t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), HEAD), ("GRID", (0, 0), (-1, -1), .5, LINE),
+                           ("VALIGN", (0, 0), (-1, -1), "TOP"), ("TOPPADDING", (0, 0), (-1, -1), 4),
+                           ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
+    return t
+
+
+def build(ctx) -> io.BytesIO:
+    from .db import to_ist
+    pic, year = ctx["pic"], str(ctx["year"]).replace("-", "–")
+    n, fill, t = pic["totals"]["departments"], pic["fill"], pic["totals"]
+    when = to_ist(ctx["made"]).strftime("%d %b %Y, %I:%M %p")
+    out = []
+
+    logo = Path(__file__).parent / "static" / "img" / "jain-logo.png"
+    if logo.exists():
+        img = Image(str(logo), width=42 * mm, height=42 * mm * 319 / 1103)
+        img.hAlign = "LEFT"
+        out += [img, Spacer(1, 8)]
+    out += [Paragraph(f"Board of Studies {escape(year)}: progress report", H1),
+            Paragraph(f"Office of Academic Affairs · as of {when}", SMALL), Spacer(1, 10)]
+
+    # the counts, as four boxes
+    boxes = [(n, "Departments", "#0f2a5c")] + [(len(fill[k]), w, c) for k, w, c in GROUPS]
+    big = lambda v, c: Paragraph(str(v), _style("big", fontName="Helvetica-Bold", fontSize=20, leading=24,
+                                                textColor=colors.HexColor(c)))
+    tiles = Table([[big(v, c) for v, _, c in boxes], [_p(w, SMALL) for _, w, _ in boxes]], colWidths=[WIDTH / 4] * 4)
+    tiles.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), .7, LINE), ("LINEAFTER", (0, 0), (-2, -1), .7, LINE),
+                               ("LEFTPADDING", (0, 0), (-1, -1), 10), ("BOTTOMPADDING", (0, 1), (-1, 1), 8)]))
+    out += [tiles, Spacer(1, 4),
+            Paragraph(f"{t['stages_done']} of {t['stages_total']} stages completed ({t['percent']}%) · "
+                      f"{pic['programmes']['complete']} of {pic['programmes']['total']} programmes completed, "
+                      f"{pic['programmes']['started']} started", SMALL)]
+
+    out.append(Paragraph("Key findings", H2))
+    out += [Paragraph(f"{i}. {escape(f)}", _style("f", leftIndent=12, firstLineIndent=-12, spaceAfter=3))
+            for i, f in enumerate(ctx["findings"], 1)]
+
+    for key, word, colour in GROUPS:
+        rows = fill[key]
+        out.append(Paragraph(f'<font color="{colour}">{word}</font> ({len(rows)})', H2))
+        if not rows:
+            out.append(_p("No departments.", BODY))
+        elif key == "not_started":
+            out.append(_table(["#", "Department", "School", "Campus"],
+                              [[i, r["dept"].get("dept_name"), r["dept"].get("school"), r["dept"].get("campus")]
+                               for i, r in enumerate(rows, 1)], [.06, .4, .32, .22]))
+        else:
+            out.append(_table(["#", "Department", "Campus", "Stages", "Programmes", "Filling now"],
+                              [[i, r["dept"].get("dept_name"), r["dept"].get("campus"),
+                                f"{r['done']}/{r['total']} ({r['percent']}%)",
+                                f"{r['prog_done']}/{len(r['programmes'])}", ", ".join(r["filling_now"])]
+                               for i, r in enumerate(rows, 1)], [.06, .31, .18, .13, .13, .19]))
+
+    out.append(Paragraph("Stage by stage", H2))
+    out.append(_table(["Stage", "Completed", "In progress", "Sent back", "Not started"],
+                      [[f"{s['n']}. {s['title']}", s["submitted"], s["in_progress"], s["returned"], s["not_started"]]
+                       for s in pic["stages"]], [.4, .15, .15, .15, .15]))
+    for title, key in (("By campus", "by_campus"), ("By school", "by_school")):
+        if pic[key]:
+            out.append(Paragraph(title, H2))
+            out.append(_table([title[3:].capitalize(), "Departments", "Completed", "Stages completed"],
+                              [[g["name"], g["departments"], g["complete"], f"{g['done']}/{g['total']} ({g['percent']}%)"]
+                               for g in pic[key]], [.46, .16, .16, .22]))
+
+    def foot(c, doc):
+        c.setFont("Helvetica", 7.5)
+        c.setFillColor(MUTED)
+        c.drawString(16 * mm, 9 * mm, f"JAIN (Deemed-to-be University) · Board of Studies {year} · {when}")
+        c.drawRightString(A4[0] - 16 * mm, 9 * mm, f"Page {doc.page}")
+
+    buf = io.BytesIO()
+    SimpleDocTemplate(buf, pagesize=A4, leftMargin=16 * mm, rightMargin=16 * mm, topMargin=14 * mm,
+                      bottomMargin=16 * mm, title=f"Board of Studies {year}: progress report",
+                      author="Office of Academic Affairs").build(out, onFirstPage=foot, onLaterPages=foot)
+    buf.seek(0)
+    return buf

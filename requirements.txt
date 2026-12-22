@@ -13,3 +13,5 @@ pypdfium2==5.13.0
 Pillow==12.3.0
 # Skill tags on Course Revision modules (Claude Haiku)
 anthropic==2.17.0
+# The analysis report as a PDF (a wheel, no system packages)
+reportlab==5.0.1

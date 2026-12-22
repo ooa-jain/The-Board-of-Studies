@@ -6187,3 +6187,5 @@ table.rv-flash { animation: rv-flash-t 1.6s ease-out 1; }
 .desk-expired { max-width: 560px; margin: 40px auto; }
 .desk-expired h1 { font-size: 1.3rem; margin: 0 0 10px; }
 .desk-page .q-shot img { max-width: 260px; margin: 8px 0; border-radius: 6px; border: 1px solid #dde2ea; }
+/* the day / night switch sits in the corner: keep the bar's own button clear of it */
+@media (min-width: 761px) { .desk-page .share-bar { padding-right: 190px; } }

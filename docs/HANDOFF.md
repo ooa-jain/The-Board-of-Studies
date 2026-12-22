@@ -142,6 +142,15 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Analysis report: who has started, share link, PDF** (Dec 2026). `/admin/analysis/report` lists the
+  departments completed / in progress / not started (`admin._filling`, told from the work, not from
+  sign-ins). "Create share link" keeps a random token in `analysis_shares` {token, year, codes, by, at};
+  `/share/a/<token>` (+ `/pdf`) opens the live report without signing in, for the departments in view when
+  it was made, and "Stop link" deletes it. Page and link share `admin/_analysis_body.html` (`shared` hides
+  sign-ins, files to check and admin links). `app/analysis_pdf.py` draws the PDF with **reportlab (new in
+  requirements.txt)**; without it the PDF button opens the print view.
+- **B.Tech is always 4 years** (Dec 2026, query Q-0013). `curriculum_degree` / `apply_defaults` give an FET
+  UG programme `schema.FET_UG_DEGREE` whatever semesters are filled. BTECVD is now "VLSI Technology".
 - **Queries desk, branded mails, demo query** (Dec 2026). Each Office address (Admin › Queries
   E-mail, or `QUERY_MAIL_TO`) now gets its own mail with its own link to `/desk/<token>`
   (`app/desk.py`, templates `desk/`): every query, Open/Resolved/All, department filter, comment,

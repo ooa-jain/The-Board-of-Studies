@@ -108,6 +108,17 @@ def _activity(db, days_back=14):
             "submitted": sum(x["submitted"] for x in series)}
 
 
+def _filling(r):
+    """Has the department begun: "complete", "in_progress" (anything filled,
+    submitted or sent back) or "not_started". Told from the work itself, so a
+    department the Office filled for, that never signed in, counts as begun."""
+    if r["total"] and r["done"] == r["total"]:
+        return "complete"
+    if r["done"] or r["half"] or r["returned"] or any(p["started"] for p in r["programmes"]):
+        return "in_progress"
+    return "not_started"
+
+
 def _picture(db, year):
     """The whole institution in one reading — for the home and for the
     one-click analysis, so the two can never disagree."""
@@ -122,6 +133,8 @@ def _picture(db, year):
         r = department_analysis(d, sub, users.get(d["dept_code"]))
         r["programmes"] = programme_progress(sub or {}, d)
         r["prog_done"] = sum(1 for p in r["programmes"] if p["complete"])
+        r["fill"] = _filling(r)
+        r["filling_now"] = [st["title"] for st in r["board"] if st["status"] in ("draft", "returned")]
         rows.append(r)
     totals = institution_analysis(rows)
     stages = stage_analysis([r["board"] for r in rows])
@@ -162,7 +175,8 @@ def _picture(db, year):
                      {"keyword_match.status": "miss"}, {"keyword_match.looks_like": {"$exists": True}}]})}
     attention["total"] = attention["comments"] + attention["returned"] + attention["bad_files"]
     files = db.files.count_documents({"academic_year": year, **scope_q()})
-    return {"rows": rows, "totals": totals, "stages": stages, "programmes": programmes,
+    fill = {k: [r for r in rows if r["fill"] == k] for k in ("complete", "in_progress", "not_started")}
+    return {"rows": rows, "totals": totals, "stages": stages, "programmes": programmes, "fill": fill,
             "by_campus": group("campus"), "by_school": group("school"), "attention": attention,
             "files": files, "activity": _activity(db)}
 
@@ -187,7 +201,7 @@ def _findings(pic):
                f"across {n} department{'s' if n != 1 else ''}.")
     if t["complete"]:
         out.append(f"{t['complete']} of {n} departments have completed every stage.")
-    idle = [r["dept"]["dept_name"] for r in rows if r["state"] in ("not_started", "never_in", "no_login")]
+    idle = [r["dept"]["dept_name"] for r in rows if r["fill"] == "not_started"]
     if idle:
         names = ", ".join(idle[:4]) + (f" and {len(idle) - 4} more" if len(idle) > 4 else "")
         out.append(f"{len(idle)} department{'s have' if len(idle) != 1 else ' has'} filed nothing yet: {names}.")
@@ -205,7 +219,7 @@ def _findings(pic):
             out.append("No stage has been completed by any department yet"
                        + (f"; {busy} department{'s are' if busy != 1 else ' is'} filling stages now." if busy else "."))
     lead = max(rows, key=_ahead)
-    if lead["state"] not in ("not_started", "never_in", "no_login"):
+    if lead["fill"] != "not_started":
         progs = len(lead["programmes"])
         started = sum(1 for p in lead["programmes"] if p["started"])
         out.append(f"Furthest ahead: {lead['dept']['dept_name']} — {lead['done']} of {lead['total']} stages completed"
@@ -327,12 +341,66 @@ def dashboard():
 def analysis_report():
     """Analysis in one click: everything on one page, in charts and in
     sentences, ready to print or save as PDF."""
-    db = get_db()
-    year = _year()
-    pic = _picture(db, year)
+    ctx = analysis_context(_year())
+    share = get_db().analysis_shares.find_one(_share_key(ctx["year"]))
+    link = share and ((current_app.config.get("PUBLIC_URL") or request.host_url).rstrip("/")
+                      + url_for("share.analysis", token=share["token"]))
+    return render_template("admin/analysis_report.html", share=share, link=link, **ctx)
+
+
+def analysis_context(year, shared=False):
+    """What the analysis page, its share link and its PDF all show. A shared
+    copy leaves out what is the Office's own: files to check, open comments."""
+    pic = _picture(get_db(), year)
+    if shared:
+        pic["attention"] = {**pic["attention"], "total": 0}
     ranked = sorted(pic["rows"], key=lambda r: tuple(-x for x in _ahead(r)) + (r["dept"].get("dept_name", ""),))
-    return render_template("admin/analysis_report.html", year=year, pic=pic, ranked=ranked,
-                           findings=_findings(pic), made=now())
+    for rows in pic["fill"].values():
+        rows.sort(key=lambda r: (-r["percent"], r["dept"].get("dept_name", "")))
+    return {"year": year, "pic": pic, "ranked": ranked, "findings": _findings(pic), "made": now()}
+
+
+def _share_key(year):
+    """The share link of this reading: the year, and the departments in view."""
+    from .access import view_scope
+    codes = view_scope()
+    return {"year": year, "codes": None if codes is None else sorted(codes)}
+
+
+@bp.post("/analysis/share")
+@admin_required
+def analysis_share():
+    """Make the analysis's share link, or stop it: a stopped link opens
+    nothing, and the next one made is a different link."""
+    import secrets
+    db, key = get_db(), _share_key(_year())
+    if request.form.get("stop"):
+        db.analysis_shares.delete_many(key)
+        audit(_actor(), "analysis.share.stop", None, {"year": key["year"]})
+        flash("The share link is stopped. Anyone who opens it now sees nothing.", "success")
+    elif not db.analysis_shares.find_one(key):
+        db.analysis_shares.insert_one({**key, "token": secrets.token_urlsafe(24), "by": _actor(), "at": now()})
+        audit(_actor(), "analysis.share.create", None, {"year": key["year"]})
+        flash("Share link ready. Copy it and send it to anyone who should see this report.", "success")
+    return redirect(url_for("admin.analysis_report") + "#share")
+
+
+@bp.route("/analysis/report.pdf")
+@admin_required
+def analysis_pdf():
+    return analysis_pdf_response(analysis_context(_year())) or redirect(url_for("admin.analysis_report", print=1))
+
+
+def analysis_pdf_response(ctx):
+    """The analysis as a PDF download — None when the server has no PDF
+    writer (reportlab not installed): the page is then printed instead."""
+    try:
+        from .analysis_pdf import build
+    except ImportError:
+        return None
+    day = to_ist(ctx["made"]).strftime("%d-%b-%Y")
+    return send_file(build(ctx), mimetype="application/pdf", as_attachment=True,
+                     download_name=f"BoS-Progress-Report-{ctx['year']}-{day}.pdf")
 
 
 @bp.route("/motion")
