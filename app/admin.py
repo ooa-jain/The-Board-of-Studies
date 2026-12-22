@@ -231,7 +231,7 @@ def _findings(pic):
     if pr["revision"] is not None:
         out.append(f"Average syllabus change reported in Course Revision: {pr['revision']}% "
                    f"across {pr['revised']} programme{'s' if pr['revised'] != 1 else ''}.")
-    camp = pic["by_campus"]
+    camp = [c for c in pic["by_campus"] if c["name"] != "—"]          # a department with no campus set
     if len(camp) > 1 and camp[0]["percent"] != camp[-1]["percent"]:
         out.append(f"By campus, {camp[0]['name']} leads at {camp[0]['percent']}%; "
                    f"{camp[-1]['name']} trails at {camp[-1]['percent']}%.")

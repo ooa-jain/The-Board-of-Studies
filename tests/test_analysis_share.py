@@ -191,7 +191,7 @@ def test_the_shared_report_gives_every_department_in_full(app, client):
     com = next(x for x in com if "<b>Department of Commerce</b>" in x)
     assert "Department Information" in com and "Pre-BoS" in com and "Completed" in com
     row = com.split("<small>BCMREG</small>")[1].split("</tr>")[0]
-    assert '<td class="c">2</td><td class="c">7</td>' in row and "In progress" in row and "Not started" in row
+    assert 'data-label="Courses">2</td>' in row and 'data-label="Credits">7</td>' in row and "In progress" in row and "Not started" in row
     assert "Batch 20" in com
     # a department that has saved nothing still lists its programmes
     eng = next(x for x in page.split('<details class="ar-dept">') if "<b>Department of English</b>" in x)

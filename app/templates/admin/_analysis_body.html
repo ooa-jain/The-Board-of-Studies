@@ -167,10 +167,10 @@
           {% for h in d.heads %}<th>{{ h }}</th>{% endfor %}<th class="c">Avg. revision</th></tr></thead>
         <tbody>
         {% for p in d.programmes %}
-        <tr><td class="ar-prog">{{ p.name }}<small>{{ p.code }}</small></td><td>{{ p.level or '—' }}</td>
-          <td class="c">{{ p.courses or '—' }}</td><td class="c">{{ p.credits or '—' }}</td><td class="c">{{ p.syllabi or '—' }}</td>
-          {% for c in p.cells %}<td>{% if c %}<span class="ar-st s-{{ c.status }}">{{ c.word }}</span>{% else %}—{% endif %}</td>{% endfor %}
-          <td class="c">{{ p.revision ~ '%' if p.revision is not none else '—' }}</td></tr>
+        <tr><td class="ar-prog">{{ p.name }}<small>{{ p.code }}</small></td><td data-label="Level">{{ p.level or '—' }}</td>
+          <td class="c" data-label="Courses">{{ p.courses or '—' }}</td><td class="c" data-label="Credits">{{ p.credits or '—' }}</td><td class="c" data-label="Syllabi">{{ p.syllabi or '—' }}</td>
+          {% for c in p.cells %}<td data-label="{{ d.heads[loop.index0] }}">{% if c %}<span class="ar-st s-{{ c.status }}">{{ c.word }}</span>{% else %}—{% endif %}</td>{% endfor %}
+          <td class="c" data-label="Avg. revision">{{ p.revision ~ '%' if p.revision is not none else '—' }}</td></tr>
         {% endfor %}
         </tbody></table></div>
       {% else %}<p class="ad-empty">No programmes listed.</p>{% endif %}

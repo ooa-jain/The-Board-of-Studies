@@ -133,12 +133,12 @@ def build(ctx) -> io.BytesIO:
                     _style("s", fontSize=8, leading=11, spaceAfter=5))]
         if d["programmes"]:
             k = len(d["heads"])
-            fixed = [.3, .07, .08, .08, .08]
+            fixed = [.29, .07, .085, .08, .08]
             out.append(_table(["Programme", "Level", "Courses", "Credits", "Syllabi"] + d["heads"],
                               [[_p(f"{p['name']} ({p['code']})", tiny), _p(p["level"], tiny), _p(p["courses"] or "—", tiny),
                                 _p(p["credits"] or "—", tiny), _p(p["syllabi"] or "—", tiny)] + [word(c) for c in p["cells"]]
                                for p in d["programmes"]], fixed + [(1 - sum(fixed)) / k] * k, _style(
-                                   "tth", fontName="Helvetica-Bold", fontSize=7.5, leading=9.5, textColor=NAVY)))
+                                   "tth", fontName="Helvetica-Bold", fontSize=6.8, leading=8.6, textColor=NAVY, wordWrap=None)))
 
     def foot(c, doc):
         c.setFont("Helvetica", 7.5)

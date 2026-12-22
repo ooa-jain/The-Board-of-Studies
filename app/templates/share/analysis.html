@@ -11,7 +11,7 @@
       <strong>Progress report{% if place %} · {{ place }}{% endif %} · Board of Studies {{ year|ay }}</strong>
       <span>Office of Academic Affairs · as of {{ (made|ist).strftime('%d %b %Y, %H:%M') }}</span>
     </div>
-    <a class="btn btn-sm ar-noprint" href="{{ url_for('share.analysis_pdf', token=token, place=place if places else none) }}">Download PDF</a>
+    <a class="btn btn-sm ar-noprint" href="{{ url_for('share.analysis_pdf', token=token, place=place if places else none) }}" data-no-loader>Download PDF</a>
   </header>
   <div class="ad ar ar-shared">
     {% if places %}

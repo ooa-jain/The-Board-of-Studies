@@ -11,7 +11,7 @@
       <p class="ar-made">Every department, stage and programme as of {{ (made|ist).strftime('%d %b %Y, %H:%M') }}</p>
     </div>
     <div class="ad-actions ar-noprint">
-      <a class="btn btn-gold" href="{{ url_for('admin.analysis_pdf') }}">Download PDF</a>
+      <a class="btn btn-gold" href="{{ url_for('admin.analysis_pdf') }}" data-no-loader>Download PDF</a>
       <button class="btn btn-ghost" type="button" onclick="window.print()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/></svg>
         Print / Save as PDF</button>

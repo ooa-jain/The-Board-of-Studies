@@ -287,6 +287,8 @@ a.ad-kpi:hover { border-color: #c9d1dd; box-shadow: 0 6px 16px -12px rgba(16, 24
   .ar .ad-table .ad-td-last { justify-self: start; }
   .ad-table td[data-label]::before { content: attr(data-label) " "; font-size: 11.5px; color: #5b6474; font-weight: 600; }
   .ad-table td[data-label] { font-size: 12.5px; }
+  .ar .ar-progs tr { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "name name"; }
+  .ar .ar-progs td[data-label]::before { display: block; }
   .ad-table tbody tr:hover td { background: transparent; }
 }
 /* table cells ignore min-width in Chrome: the name sets the column's width */
