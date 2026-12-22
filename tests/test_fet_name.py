@@ -106,3 +106,19 @@ def test_ece_catalogue_names_vlsi_technology():
     rows = json.loads((Path(__file__).resolve().parents[1] / "app/data/programmes.json").read_text())
     vd = next(r for r in rows if r["programme_code"] == "BTECVD")
     assert vd["programme_name"].endswith("with specialisation in VLSI Technology")
+
+
+def test_the_grey_text_of_the_degree_box_has_no_tag_in_fet(app, client):
+    """Box 9's grey text is written by the page: it is told FET has no tag."""
+    from pathlib import Path
+    u, p = _setup(app, fet=True)
+    login(client, u, p)
+    assert "no_degree_tag: true" in client.get("/department/stage/prog_curriculum/BCMREG").get_data(as_text=True)
+    js = (Path(__file__).parent.parent / "app" / "static" / "js" / "stage.js").read_text(encoding="utf-8")
+    assert "CTX.no_degree_tag" in js
+
+
+def test_the_grey_text_keeps_the_tag_elsewhere(app, client):
+    u, p = _setup(app, fet=False)
+    login(client, u, p)
+    assert "no_degree_tag: false" in client.get("/department/stage/prog_curriculum/BCMREG").get_data(as_text=True)

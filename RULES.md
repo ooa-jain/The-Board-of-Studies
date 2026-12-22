@@ -37,7 +37,10 @@ share links in this file.
 - Test: `test_fet_name.py::test_a_btech_is_always_four_years`
 
 **2.2 No "Honours with Research" in FET.** Other faculties keep it.
+- What went wrong: it was removed from the name, but stayed in the grey text of box 9 (Course & specialisation). When a
+  word is removed, look for it in every box, the grey text too.
 - Test: `test_fet_name.py::test_fet_name_has_no_honours_with_research`
+- Test: `test_fet_name.py::test_the_grey_text_of_the_degree_box_has_no_tag_in_fet`
 
 **2.3 Programme names come from the University's present list.**
 - What went wrong: ECE's VLSI programme had its old name.

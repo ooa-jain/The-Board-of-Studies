@@ -7614,7 +7614,7 @@
                 return ns.length ? "Minors: " + ns.join(" / ") : "";
               }
               const v = String(raw || "").trim();
-              const tag = TAGS[(state.details || {}).degree_level];
+              const tag = CTX.no_degree_tag ? "" : TAGS[(state.details || {}).degree_level];   // FET: no Honours with Research
               // the programme carries the degree chosen after semester 6
               return name === "programme_name" && tag
                 ? v.replace(/\s*\((?:[^()]*hon(?:ou)?r?s[^()]*|\s*\d\s*years?\s*)\)\s*$/i, "") + ` (${tag})` : v;

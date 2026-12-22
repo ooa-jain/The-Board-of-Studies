@@ -278,6 +278,7 @@
     readonly: {{ readonly|tojson }},
     synced: {{ synced|tojson }},
     calc: {{ calc|tojson }},
+    no_degree_tag: {{ ((programme and programme.no_degree_tag) or false)|tojson }},
     fill: {{ fill|tojson }},
     summaries: true,
     add_level: {{ add_level|tojson }},
