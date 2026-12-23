@@ -615,9 +615,10 @@ def test_each_step_says_where_it_goes_and_the_last_reviews_the_programme(app, cl
     cur = client.get("/department/stage/prog_curriculum/MCAREG").get_data(as_text=True)
     assert "Submit Curriculum &amp; go to Syllabus" in cur
     syl = client.get("/department/stage/prog_syllabus/MCAREG").get_data(as_text=True)
-    from app.workflow import batches
+    from app.workflow import programme_batches
     with app.test_request_context():
-        older = [b["key"] for b in batches()["existing"]]
+        older = [b["key"] for b in programme_batches({"degree_level": "PG - 2 Year"})]     # an MCA: semesters 3 and 4 only
+    assert older == ["prog_syllabus_b2026"]
     if older:
         assert "Submit Syllabus &amp; go to Earlier batch 2026–2027" in syl
         last_old = client.get(f"/department/stage/{older[-1]}/MCAREG").get_data(as_text=True)

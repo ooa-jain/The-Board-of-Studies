@@ -41,7 +41,13 @@ def test_the_demo_programme_has_every_part(app, client):
     # (Event Management, a new elective); "New course" is no longer an answer
     not_rev = {str(r.get("course_code") or "").upper() for r in parts["prog_curriculum"]["data"]["semester_structure"]
                if r.get("revision") == "No"}
-    assert all(c.get("rev_band") in ("major", "minor") or c["course_code"].upper() in not_rev for c in courses)
+    # (nor one the portal does not ask: semesters 1 and 2, which no earlier batch covers)
+    from app.workflow import course_revisable, previous_courses
+    with app.app_context():
+        prev = previous_courses(sub, "TDEMOBCA")
+    asked = [c for c in courses if course_revisable(c, prev, not_rev)]
+    assert asked and all(c.get("rev_band") in ("major", "minor") for c in asked)
+    assert {c.get("semester") for c in courses if c not in asked and c["course_code"].upper() not in not_rev} <= {1, 2}
     assert not any(c.get("rev_band") == "new" for c in courses)
     assert "22BMTH6D22" in not_rev
     assert revised and all(m.get("pct") is not None and m.get("previous") for c in revised for m in c["modules"])
