@@ -142,6 +142,15 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **The batches moved up one year** (Dec 2026). Current 2027–2028; 2026–2027 (Sem 3–4); 2025–2026 (Sem 5–6); FET only,
+  2024–2025 (Sem 7–8, `FACULTY_BATCHES`). `app/batch_shift.py` runs from `_bootstrap`, once: each `prog_syllabus_bYYYY`
+  goes to the next year as it is, with its versions, comments, updates, query links and "where you left off"; Programme
+  details › Batch goes up when it is the portal's own (2026–2029 → 2027–2030). One worker moves (a lock in `settings`),
+  the others wait; each record is marked (`batch_moved`); Settings change last (`settings.batch_shift`). An error stops
+  the start, on purpose; the next start goes on. Submissions as they were: collection `batch_backup_2027`. Uploads keep
+  `stage` (their folder and links) and get `stage_now`. An earlier batch's save address carries `?batches=2027`; a page
+  opened before the move gets "Reload this page" (`_batch_years_moved` in `app/dept.py`). `tools/batch_years.py` counts
+  what each batch holds (read only). Entries below that name batch years are from before.
 - **Department Information: UG and PG students apart** (Dec 2026). Four boxes (UG and PG: 1st semester, higher
   semesters) and two totals added up by `schema.add_students` and `stage.js`. The totals keep the old keys
   `students_first_year` / `students_final_semester`, so numbers saved before still show. A level with no

@@ -1139,14 +1139,16 @@ def without_minors(stage: dict) -> dict:
 
 
 BATCH_PARTS = [_batch_part(y) for y in range(2010, 2041)]
-DEFAULT_CURRENT_BATCH = "2026-2027"
-DEFAULT_EXISTING_BATCHES = ["2024-2025", "2025-2026"]
+# (changing these years moves no data: see app/batch_shift.py)
+DEFAULT_CURRENT_BATCH = "2027-2028"
+DEFAULT_EXISTING_BATCHES = ["2025-2026", "2026-2027"]
+DEFAULT_BATCH_SEMESTERS = {"2025": [5, 6], "2026": [3, 4]}
 # earlier batches only some faculties are asked for: {faculty: {first year: [semesters]}}
-FACULTY_BATCHES = {"Faculty of Engineering and Technology": {2023: [7]}}
+FACULTY_BATCHES = {"Faculty of Engineering and Technology": {2024: [7, 8]}}
 
 
 def faculty_batches(department) -> dict:
-    """{2023: [7]} for an FET department — its faculty's own earlier batches
+    """{2024: [7, 8]} for an FET department — its faculty's own earlier batches
     (matched on its faculty, else its school); {} for every other one."""
     d = department or {}
     where = " ".join(str(d.get(k) or "") for k in ("faculty", "school")).lower()

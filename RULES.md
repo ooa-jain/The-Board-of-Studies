@@ -30,6 +30,19 @@ share links in this file.
 - Rule: a new feature in the Curriculum must be checked on the earlier batches.
 - Test: `test_earlier_batches.py::test_the_earlier_batch_of_semesters_3_and_4_has_the_minor_buckets`
 
+**1.5 When a batch year changes, its data must move with it, by semester.**
+- What could go wrong: an earlier batch is kept under its year (`prog_syllabus_b2025`). Changing only the year in Settings
+  shows Semester 3–4 courses as Semester 5–6 and leaves the new year empty.
+- Rule: the batches are 2027–28 (current), 2026–27 (Sem 3–4), 2025–26 (Sem 5–6) and, for FET only, 2024–25 (Sem 7–8).
+  To change them again, move the data first, as `app/batch_shift.py` does: a copy kept, once only, Settings last. Course
+  codes and years typed by a department are never changed.
+- Test: `test_batch_shift.py::test_every_box_is_under_its_new_year_and_unchanged`
+- Test: `test_batch_shift.py::test_the_batches_and_semesters_of_each_department`
+
+**1.6 A page left open must not save into the wrong batch.**
+- Rule: a new save address for a batch goes in `_WRITES` in `app/dept.py`.
+- Test: `test_batch_shift.py::test_a_page_left_open_cannot_save_into_another_batch`
+
 ## 2. FET programmes
 
 **2.1 A B.Tech is always 4 years.**

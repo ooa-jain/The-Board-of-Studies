@@ -15,7 +15,7 @@ ROOT = Path(__file__).parent.parent
 FET = {"faculty": "Faculty of Engineering and Technology", "school": "School of Engineering and Technology"}
 PCC, BSC = "Programme Core Course (PCC)", "Basic Science Course (BSC)"
 DSE = "Discipline Specific Elective (DSE)"
-BATCHES = ("prog_syllabus_b2023", "prog_syllabus_b2024", "prog_syllabus_b2025")
+BATCHES = ("prog_syllabus_b2024", "prog_syllabus_b2025", "prog_syllabus_b2026")
 
 
 def _dept(app, client, **fields):
@@ -24,8 +24,8 @@ def _dept(app, client, **fields):
     with app.app_context():
         get_db().departments.update_one({"dept_code": "COM"}, {"$set": fields})
         get_db().settings.update_one({"_id": "app"}, {"$set": {
-            "current_batch": "2026-2027", "existing_batches": ["2024-2025", "2025-2026"],
-            "batch_semesters": {"2024": [5, 6], "2025": [3, 4]}}}, upsert=True)
+            "current_batch": "2027-2028", "existing_batches": ["2025-2026", "2026-2027"],
+            "batch_semesters": {"2025": [5, 6], "2026": [3, 4]}}}, upsert=True)
     login(client, u, p)
 
 
@@ -64,9 +64,9 @@ def test_a_fet_batch_added_later_has_them_too(app, client):
     _dept(app, client, **FET)
     with app.app_context():
         get_db().settings.update_one({"_id": "app"}, {"$set": {
-            "current_batch": "2027-2028", "existing_batches": ["2025-2026", "2026-2027"]}})
+            "current_batch": "2028-2029", "existing_batches": ["2026-2027", "2027-2028"]}})
     now = _category(_open(client, "prog_curriculum")[0], "semester_structure")
-    assert _category(_open(client, "prog_syllabus_b2026")[0], "batch_courses")["options"] == now["options"]
+    assert _category(_open(client, "prog_syllabus_b2027")[0], "batch_courses")["options"] == now["options"]
 
 
 def test_a_category_saved_on_a_fet_batch_stays_as_chosen(app, client):
@@ -75,7 +75,7 @@ def test_a_category_saved_on_a_fet_batch_stays_as_chosen(app, client):
     from app.db import get_db
     from app.docgen import batch_curriculum_docx
     _dept(app, client, **FET)
-    key = "prog_syllabus_b2024"
+    key = "prog_syllabus_b2025"
     data = {"batch_courses": [_row(5, PCC, "24PC501", "Signals"), _row(5, BSC, "24BS501", "Physics")]}
     api = f"/department/api/{key}/BCMREG"
 
@@ -99,12 +99,12 @@ def test_a_category_saved_on_a_fet_batch_stays_as_chosen(app, client):
 
 def test_a_fet_batch_with_no_track_has_dse_buckets(app, client):
     _dept(app, client, **FET, track_mode="flow_plain")
-    stage, _ = _open(client, "prog_syllabus_b2025")
+    stage, _ = _open(client, "prog_syllabus_b2026")
     assert stage["slots"]["category"] == DSE and stage["slots"]["label"] == "DSE"
     annex = next(s for s in stage["sections"] if s["key"] == "minors")
     assert annex["title"].startswith("DSE — Annexure I")
     row = _row(3, DSE, "", "DSE 1", slot_id="d1")
-    api = "/department/api/prog_syllabus_b2025/BCMREG/validate"
+    api = "/department/api/prog_syllabus_b2026/BCMREG/validate"
     j = client.post(api, json={"batch_courses": [row], "minors": []}).get_json()
     assert any("DSE 1" in i["message"] and "no courses yet" in i["message"] for i in j["issues"])
     j = client.post(api, json={"batch_courses": [row], "minors": [
@@ -121,7 +121,7 @@ def test_a_fet_batch_with_no_track_has_dse_buckets(app, client):
 def test_other_departments_earlier_batches_are_as_they_were(app, client, fields):
     from app.schema import CATEGORY_LABELS, NEP_CATEGORIES
     _dept(app, client, **fields)
-    cat = _category(_open(client, "prog_syllabus_b2024")[0], "batch_courses")
+    cat = _category(_open(client, "prog_syllabus_b2025")[0], "batch_courses")
     assert cat["options"] == NEP_CATEGORIES and cat["option_labels"] == CATEGORY_LABELS
 
 

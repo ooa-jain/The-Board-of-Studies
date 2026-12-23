@@ -346,6 +346,18 @@ def _apply_master_changes(d):
 
 def _bootstrap(app):
     d = _db
+    if not d.settings.find_one({"_id": "app"}, {"_id": 1}):
+        first = {"academic_year": app.config["ACADEMIC_YEAR"], "submissions_open": True,
+                 "banner": "", "updated_at": now()}
+        if not d.submissions.find_one({}, {"_id": 1}):      # a new portal: its batches are this year's already
+            from .batch_shift import TO
+            first["batch_shift"] = {"to": TO, "moved": False, "at": now()}
+        d.settings.update_one({"_id": "app"}, {"$setOnInsert": first}, upsert=True)
+    # the batches move up to 2027–2028, once, before anything reads or fills one.
+    # An error here does stop the portal: half-moved batches must not be opened
+    # (the next start goes on from where this one stopped)
+    from .batch_shift import run as move_batches
+    move_batches(d)
     if not app.config.get("TESTING"):
         try:
             _apply_master_changes(d)
@@ -380,15 +392,6 @@ def _bootstrap(app):
             "other": U.DEFAULT_OTHER_RULES,
             "updated_at": now(),
             "updated_by": "system",
-        })
-
-    if not d.settings.find_one({"_id": "app"}):
-        d.settings.insert_one({
-            "_id": "app",
-            "academic_year": app.config["ACADEMIC_YEAR"],
-            "submissions_open": True,
-            "banner": "",
-            "updated_at": now(),
         })
 
 

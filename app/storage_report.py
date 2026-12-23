@@ -29,6 +29,7 @@ COLLECTIONS = {
     "users": "Logins — departments and the Office team",
     "people": "Who filled in, per department",
     "settings": "Portal settings",
+    "batch_backup_2027": "Submissions as they were before the batches moved up to 2027–2028",
     "rules": "Credit rules (UGC tables)",
     "connectors": "Connectors — where updates are sent",
 }

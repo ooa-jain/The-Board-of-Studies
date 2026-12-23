@@ -298,7 +298,7 @@ def test_a_track_programme_has_its_tracks_in_every_earlier_batch(app, client):
             get_db().users.delete_many({"username": "test"})
             get_db().submissions.delete_many({"dept_code": "TEST"})
         login(client, *_test_dept(app, mode))
-        for key in ("prog_syllabus_b2024", "prog_syllabus_b2025"):
+        for key in ("prog_syllabus_b2026", "prog_syllabus_b2025"):
             stage, data = _batch_stage(client, "BCACOM", key)
             keys = [s["key"] for s in stage["sections"]]
             assert stage.get("tracks") is True and "dse_basket" in keys and "minors" not in keys, (mode, key)
@@ -314,9 +314,9 @@ def test_a_track_programme_has_its_tracks_in_every_earlier_batch(app, client):
                 # No UGC with track: a B.Com has its tracks too
                 assert other.get("tracks") is True and "dse_basket" in [s["key"] for s in other["sections"]]
             else:
-                # UGC with track: a B.Com has none (a whole-syllabus batch: its Minor buckets)
+                # UGC with track: a B.Com has none (the batch of semesters 3 and 4: its Minor buckets)
                 assert not other.get("tracks") and [s["key"] for s in other["sections"]] == [
-                    "batch_courses", "minors", "courses", "revision_courses"]
+                    "batch_courses", *(["minors"] if key == "prog_syllabus_b2026" else []), "courses", "revision_courses"]
         # the batch's tracks are checked and kept, and its Word document lists them
         body = {"batch_courses": [_row(5, "Major (Core)", "C501")], "details": {"dse_tracks": TREE},
                 "dse_basket": BASKET}

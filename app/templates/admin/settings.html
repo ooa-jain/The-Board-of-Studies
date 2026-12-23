@@ -54,14 +54,14 @@
         <div class="field">
           <label for="current_batch">Current batch</label>
           <input type="text" id="current_batch" name="current_batch" required
-                 value="{{ batches.current|replace('–', '-') }}" placeholder="2026-2027">
+                 value="{{ batches.current|replace('–', '-') }}" placeholder="2027-2028">
           <span class="help">Departments fill the syllabus for the <strong>current batch</strong> (“Batch of …”) for this
             batch; it is shown as a tag beside the syllabus everywhere.</span>
         </div>
         <div class="field">
           <label for="existing_batches">Existing batches</label>
           <textarea id="existing_batches" name="existing_batches" rows="3"
-                    placeholder="2024-2025&#10;2025-2026">{% for b in batches.existing %}{{ b.label|replace('–', '-') }}
+                    placeholder="2025-2026&#10;2026-2027">{% for b in batches.existing %}{{ b.label|replace('–', '-') }}
 {% endfor %}</textarea>
           <span class="help">One per line. Each gets its own syllabus, in the same template, under
             <strong>Existing batches</strong> for every programme. They are a record and do not hold

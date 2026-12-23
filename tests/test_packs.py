@@ -619,7 +619,7 @@ def test_each_step_says_where_it_goes_and_the_last_reviews_the_programme(app, cl
     with app.test_request_context():
         older = [b["key"] for b in batches()["existing"]]
     if older:
-        assert "Submit Syllabus &amp; go to Earlier batch 2024–2025" in syl
+        assert "Submit Syllabus &amp; go to Earlier batch 2026–2027" in syl
         last_old = client.get(f"/department/stage/{older[-1]}/MCAREG").get_data(as_text=True)
         # earlier batches are required: no Skip; the last one reviews the programme
         assert "Skip to Earlier batch" not in last_old

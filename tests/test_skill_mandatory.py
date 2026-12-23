@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 from test_workflow import login, make_department
 
-BATCHES = ("prog_syllabus", "prog_syllabus_b2025", "prog_syllabus_b2024")
+BATCHES = ("prog_syllabus", "prog_syllabus_b2026", "prog_syllabus_b2025")
 TEXT = "Ledger practice, start-up costing"
 
 
@@ -131,7 +131,7 @@ def test_the_same_text_is_answered_from_the_previous_extract(app, client, monkey
     first = client.post("/department/api/prog_syllabus/BCMREG/skills", json=BODY).get_json()
     assert first["ok"] and "previous" not in first and len(calls) == 1
     # another batch, another programme, another department: no AI call
-    j = client.post("/department/api/prog_syllabus_b2025/MCMREG/skills", json=BODY).get_json()
+    j = client.post("/department/api/prog_syllabus_b2026/MCMREG/skills", json=BODY).get_json()
     assert j["ok"] and j["previous"] is True and len(calls) == 1
     other = app.test_client()
     u, p = make_department(app, "BBA", "Department of Management", "School of Management")
@@ -142,7 +142,7 @@ def test_the_same_text_is_answered_from_the_previous_extract(app, client, monkey
         get_db().submissions.update_one({"dept_code": "BBA"}, {"$set": {"stages.dept_info.data.programmes_offered": [
             {"programme_code": "BCMREG", "programme_name": "Bachelor of Commerce", "degree": "UG", "decision": "keep"}]}})
     app.config["ANTHROPIC_API_KEY"] = ""                 # nor is a key needed
-    j = other.post("/department/api/prog_syllabus_b2025/BCMREG/skills", json=BODY).get_json()
+    j = other.post("/department/api/prog_syllabus_b2026/BCMREG/skills", json=BODY).get_json()
     assert j["ok"] and j["previous"] is True and len(calls) == 1
     assert (j["spans"], j["cos"], j["btl"]) == (first["spans"], first["cos"], first["btl"])
     app.config["ANTHROPIC_API_KEY"] = "test-key"
@@ -193,20 +193,20 @@ def test_the_test_login_s_samples_are_not_kept_for_others(app, client, monkeypat
 
 def test_the_batch_before_is_shown_beside_it(app, client):
     _dept(app, client)
-    _set(app, "prog_syllabus_b2024", {"status": "draft", "data": {"courses": [_mapped(_course("24BCM301"))]}})
-    _set(app, "prog_syllabus_b2025", {"status": "draft", "data": {"courses": [_course("25BCM301")]}})
+    _set(app, "prog_syllabus_b2025", {"status": "draft", "data": {"courses": [_mapped(_course("24BCM301"))]}})
+    _set(app, "prog_syllabus_b2026", {"status": "draft", "data": {"courses": [_course("25BCM301")]}})
     _set(app, "prog_syllabus", {"status": "draft", "data": {"courses": [_course("26BCM301")]}})
     was = lambda key: re.search(r"prev_skills: (.*),\n", client.get(
         f"/department/stage/{key}/BCMREG").get_data(as_text=True)).group(1)
-    for key, code in (("prog_syllabus", "26BCM301"), ("prog_syllabus_b2025", "25BCM301")):
-        assert f'"{code}"' in was(key) and "24BCM301" in was(key) and "2024" in was(key)
-    assert was("prog_syllabus_b2024") == "{}"            # none before it
+    for key, code in (("prog_syllabus", "26BCM301"), ("prog_syllabus_b2026", "25BCM301")):
+        assert f'"{code}"' in was(key) and "24BCM301" in was(key) and "2025" in was(key)
+    assert was("prog_syllabus_b2025") == "{}"            # none before it
 
 
 # ------------------------------------------------------------------ submitted without it
 
 def _submitted(app, **more):
-    _set(app, "prog_syllabus_b2024", {"status": "submitted", "data": {"courses": [_course()]}, **more})
+    _set(app, "prog_syllabus_b2025", {"status": "submitted", "data": {"courses": [_course()]}, **more})
 
 
 def test_a_submitted_syllabus_stays_and_asks_for_it(app, client):
@@ -215,20 +215,20 @@ def test_a_submitted_syllabus_stays_and_asks_for_it(app, client):
     for url in ("/department/", "/department/progress"):
         page = client.get(url).get_data(as_text=True)
         assert "Add the skill mapping" in page and "1 course yet to be mapped" in page
-    page = client.get("/department/stage/prog_syllabus_b2024/BCMREG").get_data(as_text=True)
+    page = client.get("/department/stage/prog_syllabus_b2025/BCMREG").get_data(as_text=True)
     assert 'id="btn-reopen"' in page and 'data-skills="1"' in page
-    assert _state(app, "prog_syllabus_b2024")[0]["status"] == "submitted"
-    j = client.post("/department/api/prog_syllabus_b2024/BCMREG/reopen").get_json()
-    st = _state(app, "prog_syllabus_b2024")[0]
+    assert _state(app, "prog_syllabus_b2025")[0]["status"] == "submitted"
+    j = client.post("/department/api/prog_syllabus_b2025/BCMREG/reopen").get_json()
+    st = _state(app, "prog_syllabus_b2025")[0]
     assert j["ok"] and st["status"] == "draft" and st["reopens"] == 3
 
 
 def test_once_mapped_there_is_no_reminder_and_edit_again_counts(app, client):
     _dept(app, client)
-    _set(app, "prog_syllabus_b2024", {"status": "submitted", "data": {"courses": [_mapped(_course())]}})
+    _set(app, "prog_syllabus_b2025", {"status": "submitted", "data": {"courses": [_mapped(_course())]}})
     assert "Add the skill mapping" not in client.get("/department/").get_data(as_text=True)
-    client.post("/department/api/prog_syllabus_b2024/BCMREG/reopen")
-    assert _state(app, "prog_syllabus_b2024")[0]["reopens"] == 1
+    client.post("/department/api/prog_syllabus_b2025/BCMREG/reopen")
+    assert _state(app, "prog_syllabus_b2025")[0]["reopens"] == 1
 
 
 def test_a_final_record_is_not_opened(app, client):
@@ -236,7 +236,7 @@ def test_a_final_record_is_not_opened(app, client):
     _submitted(app)
     _set(app, "x", {}, status="sealed")
     assert "Add the skill mapping" not in client.get("/department/").get_data(as_text=True)
-    assert client.post("/department/api/prog_syllabus_b2024/BCMREG/reopen").status_code == 409
+    assert client.post("/department/api/prog_syllabus_b2025/BCMREG/reopen").status_code == 409
 
 
 def test_the_office_sees_how_far_it_is(app, client):

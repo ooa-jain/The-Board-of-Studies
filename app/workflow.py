@@ -75,20 +75,21 @@ def _batch_department():
 def batches(s=None, dept=None) -> dict:
     """The current batch, and the earlier batches whose syllabi are kept —
     both set in Admin > Settings — and, for an FET department, its faculty's
-    own (2023–2024, semester 7)."""
-    from .schema import (DEFAULT_CURRENT_BATCH, DEFAULT_EXISTING_BATCHES, batch_key,
+    own (2024–2025, semesters 7 and 8)."""
+    from .schema import (DEFAULT_BATCH_SEMESTERS, DEFAULT_CURRENT_BATCH, DEFAULT_EXISTING_BATCHES, batch_key,
                          batch_label, batch_start, faculty_batches)
     s = settings() if s is None else s
     extra = faculty_batches(dept if dept is not None else _batch_department())
     cur = batch_start(s.get("current_batch") or DEFAULT_CURRENT_BATCH)
-    raw = s.get("existing_batches")
+    raw, chosen = s.get("existing_batches"), s.get("batch_semesters")
     if raw is None:
         raw = DEFAULT_EXISTING_BATCHES
+        chosen = DEFAULT_BATCH_SEMESTERS if chosen is None else chosen
     years = sorted({y for y in list(batch_start(x) for x in raw) + list(extra) if y and y != cur
                     and batch_key(y) in STAGE_BY_KEY})
     # which semesters each earlier batch's syllabus covers, as Settings says
     # (none chosen: the whole syllabus); a faculty's own batch, as it says
-    sems = {**{str(y): v for y, v in extra.items()}, **(s.get("batch_semesters") or {})}
+    sems = {**{str(y): v for y, v in extra.items()}, **(chosen or {})}
     existing = [{"key": batch_key(y), "label": batch_label(y), "start": y,
                  "semesters": sorted(int(n) for n in (sems.get(str(y)) or []))}
                 for y in years]

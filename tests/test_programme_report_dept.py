@@ -56,7 +56,7 @@ def test_a_department_sees_its_submission_without_a_download(app, client):
     assert "Download" not in html and " download" not in html and "/share/" not in html
     assert ".docx" not in html and 'type="button" data-print' not in html
     # every batch's three documents are there to pick
-    for batch in ("current", "prog_syllabus_b2024", "prog_syllabus_b2025"):
+    for batch in ("current", "prog_syllabus_b2025", "prog_syllabus_b2026"):
         for doc in ("c", "s", "v"):
             assert f"batch={batch}&amp;doc={doc}" in seen, (batch, doc)
     seen = client.get(f"/department/programme/{code}/report?batch=current&doc=v").get_data(as_text=True)

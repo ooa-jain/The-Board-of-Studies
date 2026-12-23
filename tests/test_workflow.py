@@ -509,11 +509,11 @@ def test_a_pg_earlier_batch_document_has_the_pg_course_matrix_summary(app, clien
     from app.docgen import batch_curriculum_docx
     _through_bos_documents(app, client)
     client.post("/department/api/prog_curriculum/MCMNEW/save", json={"details": {"degree_level": "PG - 2 Year"}})
-    client.post("/department/api/prog_syllabus_b2025/MCMNEW/save", json={"batch_courses": [
-        {"semester": 1, "nep_category": "Major (Core)", "course_code": "25MCM1C01", "course_title": "Corporate Finance",
+    client.post("/department/api/prog_syllabus_b2026/MCMNEW/save", json={"batch_courses": [
+        {"semester": 3, "nep_category": "Major (Core)", "course_code": "25MCM3C01", "course_title": "Corporate Finance",
          "l": 4, "t": 0, "p": 0, "e": 0, "credits": 4, "cia": 60, "ese": 40, "total_marks": 100}]})
     with app.app_context():
-        out = batch_curriculum_docx(get_db(), "COM", app.config["ACADEMIC_YEAR"], "MCMNEW", "prog_syllabus_b2025")
+        out = batch_curriculum_docx(get_db(), "COM", app.config["ACADEMIC_YEAR"], "MCMNEW", "prog_syllabus_b2026")
     doc = Document(io.BytesIO(out.getvalue()))
     heads = [c.text for c in doc.tables[0].rows[0].cells]
     assert heads[1] == "Generic Core" and heads[-1] == "TOTAL CREDITS"
@@ -560,7 +560,8 @@ def test_submitting_every_part_completes_and_seals(app, client, monkeypatch):
     # the current batch's two steps, then the earlier batches — required too
     order = [(code, part) for code in ("BCMREG", "MCMNEW")
              for part in ("prog_curriculum", "prog_syllabus",
-                          "prog_syllabus_b2024", "prog_syllabus_b2025")]
+                          "prog_syllabus_b2026", "prog_syllabus_b2025")
+             if (code, part) != ("MCMNEW", "prog_syllabus_b2025")]      # a PG programme has no semesters 5 and 6
     for n, (code, part) in enumerate(order):
         body = client.post(f"/department/api/{part}/{code}/submit", json={}).get_json()
         assert body["ok"]
@@ -1274,8 +1275,8 @@ def test_batches_come_from_settings_and_show_as_parts(app, client):
     from app.workflow import batches
     with app.app_context():
         b = batches()
-        assert b["current"] == "2026–2027"
-        assert [x["label"] for x in b["existing"]] == ["2024–2025", "2025–2026"]
+        assert b["current"] == "2027–2028"
+        assert [(x["label"], x["semesters"]) for x in b["existing"]] == [("2026–2027", [3, 4]), ("2025–2026", [5, 6])]
         get_db().settings.update_one({"_id": "app"}, {"$set": {
             "current_batch": "2027-2028", "existing_batches": ["2023-24", "2025-2026", "2027-2028"]}},
             upsert=True)
@@ -1287,21 +1288,21 @@ def test_batches_come_from_settings_and_show_as_parts(app, client):
 
 def test_an_earlier_batch_syllabus_opens_and_does_not_hold_up_the_stage(app, client):
     _through_bos_documents(app, client)
-    page = client.get("/department/stage/prog_syllabus_b2024/BCMREG").get_data(as_text=True)
+    page = client.get("/department/stage/prog_syllabus_b2025/BCMREG").get_data(as_text=True)
     # an earlier batch is named by its years: its Curriculum, Syllabus and Course Revision
-    assert "Earlier batch · 2024–2025" in page
+    assert "Earlier batch · 2025–2026" in page
     from app.schema import STAGE_BY_KEY as SBK
     # no Programme details (specialisation, minors) and no Minors annexure in an earlier batch
-    assert [x["title"] for x in SBK["prog_syllabus_b2024"]["sections"]] == [
-        "Curriculum — Batch of 2024–2025", "Syllabus — Batch of 2024–2025", "Course Revision — Batch of 2024–2025"]
+    assert [x["title"] for x in SBK["prog_syllabus_b2025"]["sections"]] == [
+        "Curriculum — Batch of 2025–2026", "Syllabus — Batch of 2025–2026", "Course Revision — Batch of 2025–2026"]
     assert "Programme details — Batch of" not in page and "Annexure I · Batch of" not in page
     cur = client.get("/department/stage/prog_syllabus/BCMREG").get_data(as_text=True)
-    assert "Syllabus — Batch of 2026–2027" in cur and "current batch" in cur
+    assert "Syllabus — Batch of 2027–2028" in cur and "current batch" in cur
     assert "Current Batch" not in cur and "Existing Batch" not in cur
     # the menu lists the earlier batches under the programme
     assert "/department/stage/prog_syllabus_b2025/BCMREG" in cur
     from app.schema import STAGE_BY_KEY
-    assert "prog_syllabus_b2024" not in STAGE_BY_KEY["curriculum"]["parts"]
+    assert "prog_syllabus_b2025" not in STAGE_BY_KEY["curriculum"]["parts"]
 
 
 def test_course_revision_is_the_revision_template(app, client):
@@ -1344,7 +1345,7 @@ def test_batch_is_worked_out_until_typed_as_yyyy_yyyy(app, client):
     client.post("/department/api/prog_curriculum/MCMNEW/save",
                 json={"details": {"degree_level": "PG Diploma - 1 Year"}})
     page = client.get("/department/stage/prog_curriculum/MCMNEW").get_data(as_text=True)
-    assert _stage_data(page)["details"]["batch"] == "2026-2027"
+    assert _stage_data(page)["details"]["batch"] == "2027-2028"
 
 
 def test_signing_in_goes_straight_to_the_department_home(app, client):

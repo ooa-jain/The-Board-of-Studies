@@ -146,7 +146,7 @@ def test_every_department_programme_and_batch_has_the_skill_mapping(app, client)
     app.config["ANTHROPIC_API_KEY"] = "test-key"
     login(client, *_revision_dept(app, "COM"))
     for code in ("BCMREG", "MCMREG"):                    # UG and PG
-        for key in ("prog_syllabus", "prog_syllabus_b2025"):
+        for key in ("prog_syllabus", "prog_syllabus_b2026"):
             page = client.get(f"/department/stage/{key}/{code}").get_data(as_text=True)
             assert f'skills: {{"ai": "/department/api/{key}/{code}/skills"}}' in page, (key, code)
     # the Curriculum has none

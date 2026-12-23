@@ -1723,7 +1723,8 @@ def _documents(dept_code, sub, year):
         r = recs.get(n)
         if not r:
             continue
-        stage = STAGE_BY_KEY.get(r.get("stage"), {})
+        # an earlier batch's upload keeps its first stage in its address (app/batch_shift.py)
+        stage = STAGE_BY_KEY.get(r.get("stage_now") or r.get("stage"), {})
         t, grp = stage.get("title", r.get("stage", "")), stage.get("group", "")
         title = grp if t and t in grp else " · ".join(x for x in (grp, t) if x)
         if title not in groups:
@@ -2010,8 +2011,8 @@ def app_settings():
 @bp.post("/settings/next-batch")
 @admin_required
 def next_batch():
-    """Start the next batch at any time: the current batch (2026–2027) becomes
-    an earlier batch and the next year (2027–2028) the current one. Each
+    """Start the next batch at any time: the current batch (2027–2028) becomes
+    an earlier batch and the next year (2028–2029) the current one. Each
     programme's current-batch syllabus moves, as it is, under that earlier
     batch, and the current batch starts empty."""
     from .db import settings as _s

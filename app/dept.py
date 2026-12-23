@@ -123,6 +123,34 @@ def _batch_department():
         use_department(get_db().departments.find_one({"dept_code": u["dept_code"]}))
 
 
+# what a page writes to: its address says which years' batches the page was
+# opened with, so that one left open while the batches moved up a year
+# (app/batch_shift.py) cannot save one batch's courses under another
+_WRITES = {"dept." + x for x in ("api_save", "api_validate", "api_submit", "api_sample", "api_skills", "api_reopen")}
+
+
+def _earlier(values):
+    return bool((STAGE_BY_KEY.get((values or {}).get("stage_key")) or {}).get("existing_batch"))
+
+
+@bp.app_url_defaults
+def _stamp_batch(endpoint, values):
+    if endpoint in _WRITES and _earlier(values):
+        from .batch_shift import page_stamp
+        stamp = page_stamp()
+        if stamp:
+            values.setdefault("batches", stamp)
+
+
+@bp.before_request
+def _batch_years_moved():
+    if request.endpoint in _WRITES and _earlier(request.view_args):
+        from .batch_shift import page_stamp
+        if request.args.get("batches", "") != page_stamp():
+            return jsonify({"ok": False, "error": "The batch years have changed. Reload this page."}), 409
+    return None
+
+
 @bp.before_request
 def _ask_who():
     """A department's login is shared, so each person says who they are once
