@@ -142,6 +142,13 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Test login: Copy department brings its pages** (Dec 2026). Departments › Test login › Save (`admin.test_settings`)
+  now also runs `copy_test_pages`: the department's Department Information (so its programmes offered, the test
+  programme TDEMOBCA kept first) and every programme page of this year (Curriculum, Syllabus, each earlier batch),
+  all as drafts, without uploads (`_without_uploads`: a file stays in its own department's folder). What the test
+  login had filled is replaced (Save asks first); the test programme's pages stay. The real department is only read.
+  Before, only the programme list and school were copied, so a page opened empty under the chosen Mode and Honours,
+  and the test login's own Department Information kept its old programmes. Tests: `tests/test_test_login.py`.
 - **The batches moved up one year** (Dec 2026). Current 2027–2028; 2026–2027 (Sem 3–4); 2025–2026 (Sem 5–6); FET only,
   2024–2025 (Sem 7–8, `FACULTY_BATCHES`). `app/batch_shift.py` runs from `_bootstrap`, once: each `prog_syllabus_bYYYY`
   goes to the next year as it is, with its versions, comments, updates, query links and "where you left off"; Programme

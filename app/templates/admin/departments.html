@@ -57,9 +57,11 @@
       <button class="copy-btn" type="button" data-copy="{{ test_dept.username }}&#9;{{ test_dept.initial_password }}"
               data-copy-label="Copied" aria-label="Copy the test login">Copy</button>{% endif %}</span>
     <span class="small muted">“{{ test_dept.dept_name }}” — sign in with it in a private window and use the portal as a
-      department does. It has its own programmes; nothing it does touches a real department.</span>
+      department does. Nothing it does touches a real department.</span>
     {# which department the test login copies, and how its curriculum works #}
-    <form class="test-settings flex flex-wrap" method="post" action="{{ url_for('admin.test_settings') }}">
+    <span class="small muted">Copy department brings its programmes and filled pages, as drafts without uploads.</span>
+    <form class="test-settings flex flex-wrap" method="post" action="{{ url_for('admin.test_settings') }}"
+          onsubmit="return window.confirm('The test login takes this department’s pages as they are now. What the test login has filled is replaced; its test programme stays.')">
       <label class="small">Copy department
         <select name="copy_of">
           {% for d in test_choices %}

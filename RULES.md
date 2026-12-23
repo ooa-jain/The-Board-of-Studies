@@ -109,12 +109,23 @@ headings (every cell needs `data-label`). Check by eye.
 **5.3 A new rule must not undo what is already submitted.** Ask the department to add it, without using "Edit again".
 - Test: `test_skill_mandatory.py::test_a_submitted_syllabus_stays_and_asks_for_it`
 
-## 6. Secrets
+## 6. The test login
+
+**6.1 Copy department brings the department's pages, not only its programme list.**
+- What went wrong: with the test login copying a department on UGC with track and No Honours, its Curriculum opened
+  empty, while the department's own page in the admin showed its courses. Only the programme list and school were
+  copied, and the test login's old Department Information kept its old programmes.
+- Rule: `copy_test_pages` in `app/admin.py` copies Department Information and every programme page (current and
+  earlier batches) as drafts, without uploads; the test programme stays. The real department is only read.
+- Test: `test_test_login.py::test_the_test_login_shows_the_copied_department_s_pages_as_they_are`
+- Test: `test_test_login.py::test_copying_another_department_replaces_the_test_login_s_pages`
+
+## 7. Secrets
 
 - Passwords and keys live only in the server's `.env`. Never in the code, tests, documents, commits or chat.
 - If one is shared by mistake, change it on the server.
 
-## 7. Code
+## 8. Code
 
 - `none` is a reserved word in Jinja: do not use it as a macro argument or a loop variable.
 - A new admin page must be added to `access.ENDPOINTS`.
@@ -122,7 +133,7 @@ headings (every cell needs `data-label`). Check by eye.
 - Look at the indentation after adding lines inside an `if`: lines below can move into the wrong block.
 - When words on a page change, change the tests that read them in the same commit.
 
-## 8. Finishing a change
+## 9. Finishing a change
 
 1. Run the nearest tests, then the full suite. Never skip or remove a test to make it pass.
 2. Open the page in a browser as the person who uses it, on a computer and on a phone.
