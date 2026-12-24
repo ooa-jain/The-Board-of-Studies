@@ -3181,13 +3181,15 @@ HONOURS_CHOICES = {"yes": "3-year + Honours", "no": "No Honours"}
 @bp.route("/rules-ugc", methods=["GET", "POST"])
 @admin_required
 def rules_ugc():
-    from .schema import honours_on
+    from .schema import honours_on, is_fet
     db = get_db()
     q = scope_q()
     if request.method == "POST":
         changed = 0
-        for d in db.departments.find(q, {"dept_code": 1, "honours": 1}):
+        for d in db.departments.find(q, {"dept_code": 1, "honours": 1, "faculty": 1, "school": 1}):
             want = request.form.get("honours." + d["dept_code"])
+            if is_fet(d):
+                continue                    # a B.Tech is always 4 years: nothing to choose
             if want not in HONOURS_CHOICES or ("yes" if honours_on(d) else "no") == want:
                 continue
             db.departments.update_one({"_id": d["_id"]}, {"$set": {"honours": want, "updated_at": now()}})
@@ -3201,7 +3203,7 @@ def rules_ugc():
                  .sort([("school", 1), ("dept_name", 1)]))
     schools = {}
     for d in depts:
-        d["choice"] = "yes" if honours_on(d) else "no"
+        d["choice"], d["fet"] = "yes" if honours_on(d) else "no", is_fet(d)
         schools.setdefault(d.get("school") or "No school given", []).append(d)
     return render_template("admin/rules_ugc.html", schools=sorted(schools.items()), choices=HONOURS_CHOICES,
                            total=len(depts), no_count=sum(1 for d in depts if d["choice"] == "no"))

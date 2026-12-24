@@ -843,6 +843,9 @@ def _law_structure(doc, cur, width, pg):
     m = matrix(cur, pg)
     for s in m["semesters"]:
         _band(t, f"SEMESTER {s['roman']}", NAVY, color="FFFFFF")
+        for c in t.rows[-1].cells:                         # never alone at the foot of a page
+            for par in c.paragraphs:
+                par.paragraph_format.keep_with_next = True
         for x in s["lines"]:
             note = " — a course for each specialisation" if x["kids"] else " — Honours specialisation (optional)"
             _law_line(t, [x["label"], x["code"], x["title"] + (note if x["dse"] else ""), "" if x["dse"] else "Common",

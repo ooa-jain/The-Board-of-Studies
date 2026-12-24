@@ -1,8 +1,10 @@
 """FET (Engineering): a programme's name and degree line carry no
 "(Honours with Research)" — B.Tech has no Honours tracks. Others keep it."""
 
+import json
 import re
 
+import pytest
 from test_workflow import login, make_department
 
 HWR = "UG - 4 Year (Honours with Research)"
@@ -135,3 +137,43 @@ def test_the_office_s_department_page_has_no_tag_in_fet(app, client):
     row = re.search(r'<td class="mono">BCMREG</td>.*?</tr>', page, re.S).group(0)          # the programme list
     line = re.search(r'BCMREG · [^<]*', page).group(0)                                        # programme progress
     assert "Honours" not in row and "Honours" not in line and "UG - 4 Year" in line
+
+
+@pytest.mark.parametrize("rules", ["flow", "ugc"])
+def test_fet_offers_ten_semesters_even_with_no_honours(app, client, rules):
+    """"No Honours" once cut a B.Tech's semester list at 6."""
+    from app.db import get_db
+    u, p = _setup(app, fet=True)
+    with app.app_context():
+        get_db().departments.update_one({"dept_code": "COM"}, {"$set": {"honours": "no", "credit_rules": rules}})
+    login(client, u, p)
+    page = client.get("/department/stage/prog_curriculum/BCMREG").get_data(as_text=True)
+    stage = json.loads(page.split('id="stage-def" type="application/json">')[1].split("</script>")[0])
+    sem = next(c for s in stage["sections"] if s["key"] == "semester_structure" for c in s["columns"] if c["name"] == "semester")
+    assert sem["choices"] == list(range(1, 11)) and not stage.get("no_honours")
+    row = {"nep_category": "Major (Core)", "course_code": "C1", "course_title": "Course", "l": 3, "t": 1, "p": 0, "e": 0,
+           "credits": 4, "cia": 40, "ese": 60, "total_marks": 100}
+    j = client.post("/department/api/prog_curriculum/BCMREG/validate",
+                    json={"semester_structure": [{**row, "semester": n} for n in (7, 8, 10, 11)]}).get_json()
+    assert {i["row"] for i in j["issues"] if i.get("field") == "semester" and i["level"] == "error"} == {3}
+
+
+def test_an_mtech_keeps_its_four_semesters(app):
+    from app.schema import semester_limit
+    fet = {"faculty": "Faculty of Engineering and Technology"}
+    assert semester_limit(fet, "PG - 2 Year") is None and semester_limit(fet, HWR) == 10
+    assert semester_limit({"school": "School of Commerce"}, HWR) is None
+
+
+def test_the_programme_list_does_not_show_the_batch(app, client):
+    from app.db import get_db, settings
+    from app.workflow import save_draft
+    u, p = _setup(app, fet=True)
+    with app.app_context():
+        get_db().departments.update_one({"dept_code": "COM"}, {"$push": {"programmes_master": {
+            "programme_code": "TWO", "degree": "UG", "programme_name": "Bachelor of Technology (Two)"}}})
+        save_draft("COM", settings().get("academic_year") or app.config["ACADEMIC_YEAR"], "prog_curriculum",
+                   {"details": {"degree_level": HWR, "batch": "2027-2031"}}, "BCMREG")
+    login(client, u, p)
+    page = client.get("/department/stage/prog_curriculum").get_data(as_text=True)
+    assert 'class="prog-row' in page and "UG - 4 Year" in page and "batch 2027" not in page

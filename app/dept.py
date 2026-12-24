@@ -883,13 +883,13 @@ def stage(stage_key, programme_code=None):
     if as_current:
         page_stage = batch_flow_stage(page_stage)
     # a "No UGC" department: a UG structure is one flow, semesters 1 to 8
-    from .schema import LAW_UG as LAW_UG_DEG, flow_rows, flow_stage, has_tracks, is_flow, with_semesters
+    from .schema import flow_rows, flow_stage, has_tracks, is_flow, semester_limit, with_semesters
     flow = stage_key == "prog_curriculum" and is_flow(dept) and page_stage.get("level") != "PG"
     if flow:
         page_stage = flow_stage(page_stage)
-    if stage_key == "prog_curriculum" and deg == LAW_UG_DEG:
-        # a Law UG programme: semesters 1 to 10
-        page_stage = with_semesters(page_stage, 10)
+    if stage_key == "prog_curriculum" and page_stage.get("level") != "PG" and semester_limit(dept, deg):
+        # a Law UG or an FET UG programme: semesters 1 to 10
+        page_stage = with_semesters(page_stage, semester_limit(dept, deg))
     if stage_key == "prog_curriculum":
         # Programme details › Batch: a year typed alone runs to the end of the degree
         from .schema import degree_years

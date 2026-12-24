@@ -6937,21 +6937,21 @@ html[data-theme="dark"] tr.law-tot td {
 html[data-theme="dark"] .law-cards tr {
   border-bottom: 1px solid #2e3542;
 }
-html[data-theme="dark"] .law-cards td {
-  border: 0;
-  background: none;
+html[data-theme="dark"] .law-cards table tr td {
+  border: 0 !important;
+  background: none !important;
 }
 html[data-theme="dark"] .law-cards td[data-label]::before {
   color: #a4adbe;
 }
 html[data-theme="dark"] .law-cards tr.law-sem {
-  background: #1e55b8;
+  background: #1e55b8 !important;
 }
 html[data-theme="dark"] .law-cards tr.law-dse {
-  background: #0e182a;
+  background: #0e182a !important;
 }
 html[data-theme="dark"] .law-cards tr.law-tot {
-  background: #322911;
+  background: #322911 !important;
 }
 }
 

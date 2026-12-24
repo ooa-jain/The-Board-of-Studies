@@ -60,6 +60,11 @@ share links in this file.
 - What went wrong: ECE's VLSI programme had its old name.
 - Test: `test_fet_name.py::test_ece_catalogue_names_vlsi_technology`
 
+**2.4 FET fills semesters 1 to 10, whatever is set for Honours.**
+- What went wrong: "No Honours" (Rules & UGC) stopped the semester list of a B.Tech at 6.
+- Rule: `honours_on` and `semester_limit` in `app/schema.py` decide it, for the page and the check. M.Tech stays at 4.
+- Test: `test_fet_name.py::test_fet_offers_ten_semesters_even_with_no_honours`
+
 ## 3. Analysis report, share link and PDF
 
 **3.1 No total number of departments, on the page or in the PDF.** Show percentages.

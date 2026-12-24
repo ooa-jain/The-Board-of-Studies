@@ -527,7 +527,7 @@ def r_marks_add_up(data, ctx, sk):
 
 def r_semester_within_duration(data, ctx, sk):
     sems = ctx.get("semesters")
-    if not sems or ctx.get("flow"):       # one flow: semesters 1 to 8, as the column allows
+    if not sems or ctx.get("flow") or ctx.get("semester_limit"):       # the semesters the column allows
         return []
     out = []
     for i, r in enumerate(_rows(data, sk)):
@@ -996,8 +996,8 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
         from .schema import batch_flow_stage
         stage = batch_flow_stage(stage)
     from .schema import LAW_UG, with_semesters
-    if stage_key == "prog_curriculum" and deg == LAW_UG:
-        stage = with_semesters(stage, 10)        # a Law UG programme: semesters 1 to 10
+    if stage_key == "prog_curriculum" and stage.get("level") != "PG" and (deg == LAW_UG or ctx.get("semester_limit")):
+        stage = with_semesters(stage, 10)        # a Law UG or an FET UG programme: semesters 1 to 10
     if ctx.get("tracks") and stage_key == "prog_curriculum":
         # Tracks and Sub-tracks (Admin › Track based rules)
         from .schema import with_dse_basket
@@ -1113,7 +1113,8 @@ def build_context(submission: dict, programme: dict | None = None, rules_doc: di
             # Tracks and Sub-tracks: a BCA programme's only
             ctx["tracks"] = has_tracks(dept, programme) and not is_pg(deg)
             ctx["track_mode"] = track_mode(dept, programme) if not is_pg(deg) else None
-            from .schema import honours_on
+            from .schema import honours_on, semester_limit
+            ctx["semester_limit"] = semester_limit(dept, deg)
             ctx["no_honours"] = not honours_on(dept) and not is_pg(deg)
             from .schema import no_top_dse
             ctx["no_stream"] = no_top_dse(dept) and not is_pg(deg)     # Law and Allied Healthcare

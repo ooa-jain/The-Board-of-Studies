@@ -1691,8 +1691,17 @@ def _department_track_mode(department) -> str:
 
 def honours_on(department) -> bool:
     """Admin › Rules & UGC: does the department's UG offer Honours (semesters
-    7–8, Honours and Honours with Research)? Yes unless the Office says No."""
-    return (department or {}).get("honours") != "no"
+    7–8, Honours and Honours with Research)? Yes unless the Office says No.
+    A B.Tech is always 4 years: No Honours never cuts an FET department to 6 semesters."""
+    return is_fet(department) or (department or {}).get("honours") != "no"
+
+
+def semester_limit(department, degree_level):
+    """The semesters a UG Curriculum offers when not 8: 10 for Law and for
+    Engineering (FET). None: as the form has it."""
+    if is_pg(degree_level):
+        return None
+    return 10 if degree_level == LAW_UG or is_fet(department) else None
 
 
 def without_honours(stage: dict) -> dict:

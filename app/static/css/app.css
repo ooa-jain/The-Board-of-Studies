@@ -6261,6 +6261,7 @@ table.rt td.law-auto { padding-top: 12px; font-weight: 600; color: #40506b; whit
 .law-po-left.is-ok { color: #1f6b44; }
 .law-hours-wrap { margin-top: 14px; max-width: 640px; }
 .law-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 16px; align-items: start; }
+.law-two > .card, .law-two > .card + .card { margin-top: 18px; }
 .law-table td, .law-table th { padding: 7px 8px; }
 .law-table th.num, .law-table td.num, .law-mini th.num, .law-mini td.num, table.data.law-po th.num, table.data.law-po td.num { text-align: center; }
 .law-table tr.law-sem td { background: #0e2a5c; color: #fff; font-weight: 700; letter-spacing: .03em; }
@@ -6275,15 +6276,17 @@ tr.law-tot td { background: #fff7e0; font-weight: 700; color: #0e2a5c; }
   .law-cards table, .law-cards tbody { display: block; min-width: 0; }
   .law-cards thead { display: none; }
   .law-cards tr { display: block; padding: 10px 12px; border-bottom: 1px solid var(--line); }
-  .law-cards td { display: inline-block; border: 0; padding: 2px 10px 2px 0; background: none; }
-  .law-cards td.law-full { display: block; font-weight: 600; }
+  .law-cards table tr td { display: inline-block; border: 0 !important; padding: 2px 10px 2px 0 !important; background: none !important; }
+  .law-cards table tr td.law-full { display: block; font-weight: 600; }
   .law-cards td[data-label]::before { content: attr(data-label) " "; color: #5b6880; font-weight: 400; font-size: .74rem; }
-  .law-cards .law-hide, .law-cards td:empty { display: none; }
-  .law-cards tr.law-sem { background: #0e2a5c; }
-  .law-cards tr.law-dse { background: #eef4ff; }
-  .law-cards tr.law-tot { background: #fff7e0; }
-  .law-cards tr.law-kid .law-full { padding-left: 0; }
+  .law-cards table tr td.law-hide, .law-cards table tr td:empty { display: none; }
+  .law-cards tr.law-sem { background: #0e2a5c !important; }
+  .law-cards tr.law-dse { background: #eef4ff !important; }
+  .law-cards tr.law-tot { background: #fff7e0 !important; }
+  .law-cards table tr.law-kid td.law-full { padding-left: 0; }
   .rt-wrap table.cd-table.is-law, table.data.law-mini { min-width: 0; }
+  table.data.law-mini th, table.data.law-mini td { padding: 7px 4px !important; font-size: .68rem !important; white-space: normal !important; }
+  table.data.law-po { min-width: 600px; }
   .law-mini th, .law-mini td, .cd-table.is-law th, .cd-table.is-law td { padding: 6px 3px; font-size: .72rem; letter-spacing: 0; white-space: normal; }
   .cd-table.is-law th { font-size: .58rem; }
   .rt-wrap table.cd-table.law-po { min-width: 600px; }

@@ -142,6 +142,9 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **FET: semesters 1 to 10** (Dec 2026). "No Honours" cut a B.Tech's semester list at 6. `schema.honours_on` is always
+  yes for FET, `schema.semester_limit` gives FET UG and Law UG 10 semesters (page and check); Rules & UGC shows "B.Tech —
+  always 4 years" there. The programme list no longer shows "batch …" beside the degree.
 - **Law: the Curriculum follows the School of Law's Course Matrix** (Dec 2026). LL.M. and LL.B., current batch only.
   `app/law.py` decides who gets it (`is_law`, `applies`) and `law_stage` changes the stage for both the page and the
   check. One DSE row (Honours specialisation, optional) has a course for each specialisation, its credits count once;

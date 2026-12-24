@@ -39,7 +39,7 @@
   <a class="prog-row is-{{ p.state }}" href="{{ p.url }}" id="prog-{{ p.programme_code }}">
     <span class="prog-code mono">{{ p.programme_code }}</span>
     <span class="prog-name">{{ p.programme_name }}
-      {% if p.degree_level %}<small>{{ p.degree_label or p.degree_level }}{% if p.batch %} · batch {{ p.batch }}{% endif %}</small>{% endif %}
+      {% if p.degree_level %}<small>{{ p.degree_label or p.degree_level }}</small>{% endif %}
       {% for note in p.parts|selectattr('note')|map(attribute='note')|unique %}<small class="note-err">Returned: {{ note }}</small>{% endfor %}
     </span>
     <span class="prog-progress" title="{{ p.done }} of {{ p.total }} parts submitted">
