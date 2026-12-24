@@ -515,7 +515,7 @@
      listed in the annexure (STAGE.slots.section), each carrying the row's
      slot_id, its label, semester and (Minors) credits. */
   const SLOTS = STAGE.slots || null;
-  // Law's own Curriculum (app/law.py): its DSE specialisations, hours, free marks and PO mapping
+  // Law's own Curriculum (app/law.py): its DSE specialisations, free marks and PO mapping
   const LAW = STAGE.law || null;
   // the list the slot rows are in: the programme structure, or an earlier batch's course list
   const SLOT_FROM = (SLOTS && SLOTS.from) || "semester_structure";
@@ -4176,8 +4176,8 @@
           "Totals in red are outside the UGC Table 2 credits set by the Office — point at one to see the rule."));
       }
       }
-      // Law: one student's hours and credits, by specialisation
-      if (LAW && wants("classification")) lawHours(box, all);
+      // Law: one student's credits, by specialisation
+      if (LAW && wants("classification")) lawCredits(box, all);
       // the UGC Table 2 check: a button at the top of the Classification of Credits
       if (wants("classification")) ugcCheck(all);
       if (!wants("summary")) return;
@@ -4318,8 +4318,8 @@
 
   // ------------------------------------------------------------------- Law
   /* Law only (app/law.py): the Curriculum as the School of Law's Course
-     Matrix has it. What is worked out here — hours, the check, the total
-     marks, each specialisation's hours — is worked out the same way there. */
+     Matrix has it. What is worked out here — the total marks, each
+     specialisation's credits — is worked out the same way there. */
 
   const lawTxt = v => String(v == null ? "" : v).trim();
   const lawSpecs = () => ((state.details || {}).minor_streams || []).map(lawTxt).filter(Boolean);
@@ -4346,26 +4346,11 @@
     if (lawNoCredit(row) && row.credits !== 0) { row.credits = 0; changed = true; }
     return changed;
   }
-  const lawWeek = r => ["l", "t", "p", "e"].every(k => num(r[k]) === null) ? null
-    : ["l", "t", "p", "e"].reduce((a, k) => a + (num(r[k]) || 0), 0);
   function lawCalc(kind, r) {
-    const wk = lawWeek(r);
-    if (kind === "spec") {
-      if (!isSlot(r) || !slotFresh(r)) return lawSpec("");
-      const n = slotCourses(r).length;
-      return el("span", "small muted", n ? `${n} course${n === 1 ? "" : "s"}` : "Optional");
-    }
-    if (kind === "week") return el("span", null, wk === null ? "–" : fmt(wk));
-    if (kind === "sem") return el("span", null, wk === null ? "–" : fmt(wk * LAW.weeks));
     if (kind === "total") return el("span", null, r.total_marks === "" || r.total_marks == null ? "–" : String(r.total_marks));
-    const cr = num(r.credits), w = (CTX.calc || {}).weights || {};
-    if (wk === null || cr === null || lawNoCredit(r)) return el("span", null, "–");
-    const due = (num(r.l) || 0) * w.lecture + (num(r.t) || 0) * w.tutorial + (num(r.p) || 0) * w.practical + (num(r.e) || 0) * w.experiential;
-    const ok = Math.abs(due - cr) < 0.01;
-    const s = el("span", ok ? "law-ok" : "law-off", ok ? "✓" : "!");
-    s.title = ok ? "The hours make the credits" : `These hours make ${fmt(Math.round(due * 100) / 100)} credits (P in 2s, E in 3s)`;
-    s.setAttribute("aria-label", s.title);
-    return s;
+    if (!isSlot(r) || !slotFresh(r)) return lawSpec("");
+    const n = slotCourses(r).length;
+    return el("span", "small muted", n ? `${n} course${n === 1 ? "" : "s"}` : "Optional");
   }
   // over the structure: the specialisations' short names, and the fill button
   function lawTop(host) {
@@ -4575,13 +4560,13 @@
     refreshers.push(draw);
   }
 
-  function lawHours(box, all) {
+  function lawCredits(box, all) {
     const names = lawSpecs();
     rows("minors").forEach(c => { const n = lawTxt(c && c.minor_title); if (n && !names.includes(n)) names.push(n); });
     if (!names.length) return;
     const t = el("table", "cd-table is-law");
     const hr = el("tr");
-    [["Specialisation", ""], ["Notional hours", "num"], ["Credits", "num"]].forEach(([h, c]) => hr.appendChild(el("th", c, h)));
+    [["Specialisation", ""], ["Credits", "num"]].forEach(([h, c]) => hr.appendChild(el("th", c, h)));
     const head = el("thead");
     head.appendChild(hr);
     t.appendChild(head);
@@ -4597,12 +4582,11 @@
       td.appendChild(lawSpec(n));
       td.appendChild(document.createTextNode(" " + n));
       tr.appendChild(td);
-      tr.appendChild(el("td", "num cd-strong", fmt(own.reduce((a, r) => a + (lawWeek(r) || 0) * LAW.weeks, 0))));
-      tr.appendChild(el("td", "num", fmt(own.reduce((a, r) => a + (num(r.credits) || 0), 0))));
+      tr.appendChild(el("td", "num cd-strong", fmt(own.reduce((a, r) => a + (num(r.credits) || 0), 0))));
       tb.appendChild(tr);
     });
     t.appendChild(tb);
-    const w = el("div", "rt-wrap law-hours-wrap");
+    const w = el("div", "rt-wrap law-credits-wrap");
     w.appendChild(t);
     box.appendChild(w);
   }

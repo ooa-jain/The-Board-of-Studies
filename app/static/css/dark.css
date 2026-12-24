@@ -6869,13 +6869,6 @@ html[data-theme="dark"] .law-sp-own {
   background: #112434;
   color: #a9d0ef;
 }
-html[data-theme="dark"] .law-ok {
-  color: #88ddb1;
-}
-html[data-theme="dark"] .law-off {
-  background: #3a2e13;
-  color: #ffc966;
-}
 html[data-theme="dark"] .law-key {
   color: #aeb9ce;
 }

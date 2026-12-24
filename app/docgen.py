@@ -814,7 +814,7 @@ def _law_line(t, vals, left=(), bold=False, size=8.5, fill=None):
 
 
 def _law_credits(doc, cur, width, pg):
-    """Law: credits by category, and each specialisation's hours and credits."""
+    """Law: credits by category, and each specialisation's credits."""
     from .law import matrix
     m = matrix(cur, pg)
     c = m["by_category"]
@@ -826,18 +826,17 @@ def _law_credits(doc, cur, width, pg):
     _widths(t, [width / len(heads)] * len(heads))
     if m["specs"]:
         doc.add_paragraph()
-        t = _law_grid(doc, ["", "Specialisation", "Notional hours", "Credits"],
-                      "Hours and credits by specialisation")
+        t = _law_grid(doc, ["", "Specialisation", "Credits"], "Credits by specialisation")
         for s in m["specs"]:
-            _law_line(t, [s["short"], s["name"], s["hours"], s["credits"]], left=(1,), size=9)
-        _widths(t, [width * x for x in (0.08, 0.5, 0.2, 0.2)])
+            _law_line(t, [s["short"], s["name"], s["credits"]], left=(1,), size=9)
+        _widths(t, [width * x for x in (0.1, 0.65, 0.25)])
 
 
 def _law_structure(doc, cur, width, pg):
-    """Law's structure, as its Course Matrix: hours and marks a course, and a
+    """Law's structure, as its Course Matrix: credits and marks a course, and a
     DSE's course for each specialisation under it; its credits count once."""
     from .law import matrix
-    heads = ["Category", "Course Code", "Course Title", "For", "L", "T", "P", "E", "Credits", "Hrs / Week", "Hrs / Sem",
+    heads = ["Category", "Course Code", "Course Title", "For", "L", "T", "P", "E", "Credits",
              "CA", "ESE", "Total"]
     t = _law_grid(doc, heads)
     m = matrix(cur, pg)
@@ -849,12 +848,12 @@ def _law_structure(doc, cur, width, pg):
         for x in s["lines"]:
             note = " — a course for each specialisation" if x["kids"] else " — Honours specialisation (optional)"
             _law_line(t, [x["label"], x["code"], x["title"] + (note if x["dse"] else ""), "" if x["dse"] else "Common",
-                          x["l"], x["t"], x["p"], x["e"], x["credits"], x["week"], x["hours"], x["ca"], x["ese"], x["total"]],
+                          x["l"], x["t"], x["p"], x["e"], x["credits"], x["ca"], x["ese"], x["total"]],
                       left=(0, 1, 2), bold=x["dse"], fill=PALE if x["dse"] else None)
             for k in x["kids"]:
-                _law_line(t, ["", k["code"], k["title"], k["short"]] + [""] * 10, left=(1, 2))
-        _law_line(t, ["Total", "", "", "", "", "", "", "", s["credits"], s["week"], s["hours"], "", "", s["total"]], bold=True)
-    _widths(t, [width * x for x in (0.10, 0.09, 0.33, 0.07, 0.03, 0.03, 0.03, 0.03, 0.055, 0.055, 0.055, 0.04, 0.04, 0.045)])
+                _law_line(t, ["", k["code"], k["title"], k["short"]] + [""] * 8, left=(1, 2))
+        _law_line(t, ["Total", "", "", "", "", "", "", "", s["credits"], "", "", s["total"]], bold=True)
+    _widths(t, [width * x for x in (0.11, 0.10, 0.38, 0.08, 0.035, 0.035, 0.035, 0.035, 0.06, 0.04, 0.04, 0.05)])
     if m["specs"]:
         _para(doc, " · ".join(f"{s['short']}: {s['name']}" for s in m["specs"]), size=8.5, align=WD_ALIGN_PARAGRAPH.LEFT)
 

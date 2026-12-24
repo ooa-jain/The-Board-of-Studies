@@ -149,7 +149,7 @@ Status values: open, draft, submitted, returned, locked, approved.
   `app/law.py` decides who gets it (`is_law`, `applies`) and `law_stage` changes the stage for both the page and the
   check. One DSE row (Honours specialisation, optional) has a course for each specialisation, its credits count once;
   category No Credit (stored as Mandatory Non-Credit / Mandatory Non-Credit Course, credits 0); CA and ESE any number
-  or empty, total worked out; hours a week and a semester, and the check, worked out; PO mapping (`po_map` on the row,
+  or empty, total worked out; no hours or check columns (the Office took them out); PO mapping (`po_map` on the row,
   or on the DSE's course in `minors`) asked before submitting. A submitted Curriculum stays and is asked for it,
   without using "Edit again". "Fill from the LL.M. matrix" (`app/data/llm_matrix.json`) fills only what is empty. An
   LL.M. with no length chosen starts as 1 year. `law.matrix` gives the tables to the report, Word and Excel.

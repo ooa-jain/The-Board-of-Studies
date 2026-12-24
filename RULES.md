@@ -144,6 +144,10 @@ place that decides it. It is for the current batch, LL.M. and LL.B. Allied Healt
 - Test: `test_law_matrix.py::test_no_credit_stays_and_adds_nothing`
 - Test: `test_law_matrix.py::test_the_filled_llm_submits_and_keeps_what_was_saved`
 
+**7.5 No Hrs / Week, Hrs / Sem or Check columns in Law, and no notional hours.** The Office took them out (December 2026).
+- Rule: a column taken out goes from the page, the report, Word and Excel together.
+- Test: `test_law_matrix.py::test_no_hours_or_check_columns_anywhere`
+
 ## 8. Secrets
 
 - Passwords and keys live only in the server's `.env`. Never in the code, tests, documents, commits or chat.

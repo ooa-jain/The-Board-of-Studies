@@ -5,7 +5,7 @@ out (LL.M. and LL.B.).
   specialisation; its credits count once
 - a No Credit category; CA and ESE are any marks, or none, and the total is
   worked out from them
-- hours a week and a semester, and the credits from L, T, P and E, worked out
+- the total marks (CA + ESE), worked out; no hours columns (the Office took them out)
 - each course mapped to the programme outcomes: H, M, L or –
 
 `is_law` is the one place that decides which department it is. Allied
@@ -18,9 +18,8 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from . import ugc_rules as U
 from .schema import (DSE, FLOW_CATEGORIES, FLOW_LABELS, FLOW_SHORT, PG_ELECTIVE, PG_NON_CREDIT, PG_RESEARCH,
-                     TEACHING_WEEKS, is_flow, is_pg, outcome_items)
+                     is_flow, is_pg, outcome_items)
 
 SEC = "Skill Enhancement Courses (SEC)"
 NO_CREDIT_UG = "Mandatory Non-Credit Course"
@@ -134,7 +133,7 @@ def law_stage(stage, data=None, programme=None):
         labels = dict(PG_LABELS)
     else:
         cats, labels = FLOW_CATEGORIES + [NO_CREDIT_UG], dict(UG_LABELS)
-    s["law"] = {"weeks": TEACHING_WEEKS, "dse": dse_category(pg), "no_credit": PG_NON_CREDIT if pg else NO_CREDIT_UG,
+    s["law"] = {"dse": dse_category(pg), "no_credit": PG_NON_CREDIT if pg else NO_CREDIT_UG,
                 "short": {full: short for short, full, _ in SPECIALISATIONS},
                 "columns": [[c, n] for c, n in (PG_SHORT if pg else FLOW_SHORT).items()
                             if c in cats or c in used]}
@@ -206,13 +205,6 @@ def _structure(sec, pg, cats, labels):
         if n == "course_title":
             cols.append({"name": "_spec", "label": "Specialisation", "type": "readonly", "calc": "spec",
                          "help": "Common to all students, or a course for each specialisation"})
-        elif n == "credits":
-            cols += [{"name": "_week", "label": "Hrs / Week", "type": "readonly", "calc": "week",
-                      "help": "L + T + P + E, worked out"},
-                     {"name": "_sem", "label": "Hrs / Sem", "type": "readonly", "calc": "sem",
-                      "help": f"Hours a week × {TEACHING_WEEKS} weeks, worked out"},
-                     {"name": "_check", "label": "Check", "type": "readonly", "calc": "check",
-                      "help": "Do the hours make the credits? L 1, T 1, P ½, E ⅓"}]
     sec["columns"] = cols
     sec["rules"] = [r for r in sec.get("rules", []) if r not in ("marks_add_up", "credit_marks_ratio")] + ["law_courses"]
     sec["help"] = ("One row per course. DSE is the Honours specialisation and is optional: one DSE row holds a course "
@@ -307,7 +299,6 @@ ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
 def matrix(data, pg) -> dict:
     """Everything the sheet shows, worked out from a saved Curriculum."""
     data = rows_ready(data or {})
-    w = U.DEFAULT_OTHER_RULES["credit_from_hours"]
     kids_of = {}
     for k in _rows(data, "minors"):
         if _txt(k.get("course_title")) or _txt(k.get("course_code")):
@@ -322,16 +313,11 @@ def matrix(data, pg) -> dict:
         if sem is None:
             continue
         cat, dse = r.get("nep_category") or "", is_dse(r, pg)
-        hours = [_num(r.get(x)) for x in ("l", "t", "p", "e")]
-        week = sum(h or 0 for h in hours) if any(h is not None for h in hours) else None
         credits = _num(r.get("credits"))
         nc = cat in NO_CREDIT
-        due = sum((h or 0) * w[n] for h, n in zip(hours, ("lecture", "tutorial", "practical", "experiential")))
         line = {"sem": sem, "category": cat, "label": "No Credit" if nc else short.get(cat, cat),
                 "code": _txt(r.get("course_code")), "title": _txt(r.get("course_title")), "dse": dse, "no_credit": nc,
-                "l": hours[0], "t": hours[1], "p": hours[2], "e": hours[3], "credits": credits, "week": week,
-                "hours": None if week is None else week * TEACHING_WEEKS,
-                "check": None if nc or credits is None or week is None else abs(due - credits) < 0.01,
+                **{x: _num(r.get(x)) for x in ("l", "t", "p", "e")}, "credits": credits,
                 "ca": _num(r.get("cia")), "ese": _num(r.get("ese")), "total": _num(r.get("total_marks")), "kids": []}
         if dse:
             dse_no += 1
@@ -350,16 +336,15 @@ def matrix(data, pg) -> dict:
     cats += sorted({x["category"] for x in lines} - set(cats) - set(NO_CREDIT) - {""})
     by_cat = lambda ls: [sum(x["credits"] or 0 for x in ls if x["category"] == c) for c in cats]
     count = lambda ls: sum(1 for x in ls if x["no_credit"])
-    # one student's hours and credits: the common courses and that specialisation's
+    # one student's credits: the common courses and that specialisation's
     takes = lambda x, n: not x["kids"] or any(k["spec"] in (n, "") for k in x["kids"])
-    specs = [{"name": n, "short": spec_short(n), "hours": total([x for x in lines if takes(x, n)], "hours"),
-              "credits": total([x for x in lines if takes(x, n)], "credits")} for n in names]
+    specs = [{"name": n, "short": spec_short(n), "credits": total([x for x in lines if takes(x, n)], "credits")} for n in names]
     pos = po_columns(data)
     courses = [{"code": _txt(r.get("course_code")), "title": _txt(r.get("course_title")), "spec": spec,
                 "short": spec_short(spec) if spec else "Common", "levels": [level(r, k) for k, _ in pos]}
                for r, spec in mapped_courses(data, pg)]
     return {"semesters": [{"sem": s, "roman": ROMAN[s] if isinstance(s, int) and 0 < s <= 10 else str(s), "lines": ls,
-                           **{k: total(ls, k) for k in ("credits", "week", "hours", "total")}}
+                           **{k: total(ls, k) for k in ("credits", "total")}}
                           for s, ls in sorted(sems.items())],
             "courses": len(lines), "credits": total(lines, "credits"),
             "by_category": {"heads": [short.get(c, c) for c in cats],

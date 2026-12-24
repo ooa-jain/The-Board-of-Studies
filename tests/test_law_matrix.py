@@ -1,7 +1,6 @@
 """Law only: the Curriculum as the School of Law's Course Matrix has it — one
 DSE (the Honours specialisation, optional) with a course for each
-specialisation, No Credit courses, any marks, hours worked out, and each
-course mapped to the POs. Every other department, and Law's own earlier
+specialisation, No Credit courses, any marks, and each course mapped to the POs. Every other department, and Law's own earlier
 batches, are as they were."""
 
 import io
@@ -142,11 +141,10 @@ def test_the_totals_are_the_sheet_s():
     from app.law import matrix
     m = matrix(_filled(), True)
     assert [s["credits"] for s in m["semesters"]] == [24, 18] and m["credits"] == 42      # a DSE counts once
-    assert [(s["short"], s["hours"], s["credits"]) for s in m["specs"]] == [(x, 1080, 42) for x in ("Cl", "IP", "CC", "CA")]
+    assert [(s["short"], s["credits"]) for s in m["specs"]] == [(x, 42) for x in ("Cl", "IP", "CC", "CA")]
     assert dict(m["po"]["counts"]) == {"High": [27, 7, 9, 16, 16, 5, 6], "Medium": [2, 22, 15, 10, 13, 19, 4],
                                        "Low": [0, 0, 5, 3, 0, 5, 19], "No mapping": [0] * 7}
     assert m["by_category"]["heads"] == ["Core", "DSE", "SEC", "Research / Dissertation"]
-    assert all(x["check"] for s in m["semesters"] for x in s["lines"])
 
 
 def test_one_specialisation_shows_only_its_own():
@@ -223,7 +221,6 @@ def test_no_credit_stays_and_adds_nothing(app, law, code, nc, core):
     assert shown["semester_structure"][1]["nep_category"] == nc
     m = matrix(kept, code == "LLMCOM")
     assert m["credits"] == 4 and m["by_category"]["total"]["no_credit"] == 2
-    assert m["semesters"][0]["hours"] == 60 + 30                     # its hours still show
     # a course with credits is still asked its hours
     errors, _ = _submit(law, code.replace("LLMCOM", "LLMCLJ").replace("BALLBH", "LLMCLJ"),
                         {**data, "details": {"degree_level": "PG - 1 Year", "batch": "2027-2028"},
@@ -299,9 +296,9 @@ def test_the_report_word_and_excel_show_the_same(app, law):
         word = _words(curriculum_docx(db, "LAW", year, "LLMCOM").getvalue())
         book = load_workbook(department_excel("LAW", year))
         report = _words(submission_word("LAW", year).getvalue())
-    assert m["credits"] == 42 and m["specs"][0]["hours"] == 1080
+    assert m["credits"] == 42 and m["specs"][0]["credits"] == 42
     cells = [str(c.value) for r in book["Programmes"].iter_rows() for c in r if c.value is not None]
-    for text in ("Transnational Organized Crimes", "Criminal Law and Criminal Justice", "No Credit", "Moot Court", "1080", "Dissertation"):
+    for text in ("Transnational Organized Crimes", "Criminal Law and Criminal Justice", "No Credit", "Moot Court", "Credits by specialisation", "Dissertation"):
         assert text in word and text in report and any(text in c for c in cells), text
     assert "SEMESTER II" in word and "PO7" in word and "PO7" in cells
     # the page the Office and the shared link open
@@ -320,6 +317,39 @@ def test_the_office_s_report_shows_the_matrix(app, law):
         db = get_db()
         dept, year = db.departments.find_one({"dept_code": "LAW"}), db.submissions.find_one({"dept_code": "LAW"})["academic_year"]
         html = render_template("admin/_programme_body.html", **programme_context(db, dept, year, "LLMCOM", _NoLinks()))
-    for text in ("Total — Semester II", "Hours and credits by specialisation", "PO mapping of the courses", "26LLCA101"):
+    for text in ("Total — Semester II", "Credits by specialisation", "PO mapping of the courses", "26LLCA101"):
         assert text in html, text
     assert "Specialisation Electives — Annexure I" not in html
+
+
+@pytest.mark.parametrize("code", ["LLMCOM", "BALLBH"])
+def test_no_hours_or_check_columns_anywhere(app, law, code):
+    """The Office took out Hrs / Week, Hrs / Sem and Check: page, report, Word and Excel."""
+    from flask import render_template
+    from openpyxl import load_workbook
+
+    from app.db import get_db
+    from app.docgen import curriculum_docx
+    from app.exporter import _NoLinks, department_excel, submission_word
+    from app.report import programme_context
+    slot = _row(nep_category=UG_DSE, course_code="", course_title="DSE 1", slot_id="s1", po_map=None)
+    kid = {"minor_title": "Criminal Law", "course_code": "LW701", "course_title": "Evidence", "semester": 1, "credits": 4,
+           "slot_id": "s1", "slot": "DSE 1", "po_map": {"PO1": "M"}}
+    data = _filled() if code == "LLMCOM" else _ug([_row(), slot], [kid], minor_streams=["Criminal Law"])
+    assert not _submit(law, code, data)[0]
+    stage, _ = _stage(law, code)
+    cols = [c for s in stage["sections"] if s["key"] == "semester_structure" for c in s["columns"]]
+    assert {"l", "t", "p", "e", "credits", "cia", "ese", "total_marks", "_spec"} <= {c["name"] for c in cols}
+    with app.test_request_context():
+        db = get_db()
+        dept, year = db.departments.find_one({"dept_code": "LAW"}), db.submissions.find_one({"dept_code": "LAW"})["academic_year"]
+        html = render_template("admin/_law_matrix.html", law=programme_context(db, dept, year, code, _NoLinks())["law"])
+        sheet = load_workbook(department_excel("LAW", year))["Programmes"]
+        shown = {"page": " | ".join(c["label"] for c in cols), "report": html,
+                 "Word": _words(curriculum_docx(db, "LAW", year, code).getvalue()),
+                 "department Word": _words(submission_word("LAW", year).getvalue()),
+                 "Excel": " | ".join(str(c.value) for r in sheet.iter_rows() for c in r if c.value is not None)}
+    for where, text in shown.items():
+        assert "Credits" in text, where
+        for gone in ("Hrs", "Check", "Notional"):
+            assert gone not in text, (where, gone)

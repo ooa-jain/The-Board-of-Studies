@@ -6231,8 +6231,6 @@ table.rv-flash { animation: rv-flash-t 1.6s ease-out 1; }
 .law-sp-CC { background: #e2f3e8; color: #1f6b44; }
 .law-sp-CA { background: #fff0d1; color: #805300; }
 .law-sp-own { background: #dcefff; color: #17507d; }
-.law-ok { color: #1f6b44; font-weight: 700; }
-.law-off { display: inline-block; min-width: 20px; border-radius: 5px; background: #fff0d1; color: #805300; font-weight: 700; text-align: center; }
 .law-top { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin: 0 0 10px; }
 .law-key { display: flex; gap: 6px 16px; flex-wrap: wrap; margin: 0; font-size: .8rem; color: #40506b; }
 .card-body > .law-key { padding: 12px 14px; }
@@ -6259,7 +6257,7 @@ table.rt td.law-auto { padding-top: 12px; font-weight: 600; color: #40506b; whit
 .law-po-course { min-width: 220px; }
 .law-po-left { font-size: .84rem; font-weight: 600; color: #805300; }
 .law-po-left.is-ok { color: #1f6b44; }
-.law-hours-wrap { margin-top: 14px; max-width: 640px; }
+.law-credits-wrap { margin-top: 14px; max-width: 640px; }
 .law-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 16px; align-items: start; }
 .law-two > .card, .law-two > .card + .card { margin-top: 18px; }
 .law-table td, .law-table th { padding: 7px 8px; }
