@@ -99,12 +99,6 @@ headings (every cell needs `data-label`). Check by eye.
 **4.2 A mail link to the query page must stop when it is old, forged or its address is removed.**
 - Test: `test_queries.py::test_a_desk_link_stops_when_forged_old_or_removed`
 
-**4.3 A mail to departments goes only when the Office presses Send, and only to addresses it can match.**
-- Rule: a name in a mailing list that matches no department, or two, is shown and left out, never guessed. Passwords in
-  such a file are never read. Keep the lists and addresses out of the code; the Office uploads them.
-- Test: `test_progress_mail.py::test_the_two_files_are_matched_and_no_password_is_kept`
-- Test: `test_progress_mail.py::test_each_department_gets_the_mail_of_where_it_stands`
-
 ## 5. Skill mapping
 
 **5.1 A feature is for every department, programme and batch, not the Test login alone.**

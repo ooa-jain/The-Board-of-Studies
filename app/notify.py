@@ -319,10 +319,9 @@ def add_html(msg: EmailMessage, subject: str, body: str) -> None:
         msg.get_payload()[1].add_related(logo.read_bytes(), "image", "png", cid=f"<{LOGO_CID}>")
 
 
-def deliver_mail(to, subject, body, c=None, cc=()) -> list[str]:
+def deliver_mail(to, subject, body, c=None) -> None:
     """Send one mail through the first server that takes it; raises the
-    last error when none does. Returns the addresses the server did not accept
-    while it took the others."""
+    last error when none does."""
     servers = smtp_servers(c)
     if not servers:
         raise RuntimeError("Email is not set up on the server — add SMTP_HOST and SMTP_FROM "
@@ -335,8 +334,6 @@ def deliver_mail(to, subject, body, c=None, cc=()) -> list[str]:
                                    f"{sv.get('pw_name', 'SMTP_PASSWORD')} to .env and restart the portal.")
             msg = EmailMessage()
             msg["Subject"], msg["From"], msg["To"] = subject, sv["from"], ", ".join(to)
-            if cc:
-                msg["Cc"] = ", ".join(cc)
             msg.set_content(body)
             add_html(msg, subject, body)
             cls = smtplib.SMTP_SSL if sv["ssl"] else smtplib.SMTP
@@ -345,7 +342,8 @@ def deliver_mail(to, subject, body, c=None, cc=()) -> list[str]:
                     s.starttls()
                 if sv["user"]:
                     s.login(sv["user"], sv["password"])
-                return list(s.send_message(msg) or {})
+                s.send_message(msg)
+            return
         except Exception as e:              # try the next server
             last = e
     raise last

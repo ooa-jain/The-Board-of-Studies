@@ -6947,22 +6947,6 @@ html[data-theme="dark"] .law-cards tr.law-tot {
   background: #322911 !important;
 }
 }
-html[data-theme="dark"] .pm-left {
-  border-left: 4px solid #d99a1c;
-}
-html[data-theme="dark"] .pm-frame {
-  border: 1px solid #28344b;
-  background: #141a26;
-}
-html[data-theme="dark"] .pm-row {
-  border-top: 1px solid #2e3542;
-}
-html[data-theme="dark"] .pm-row:first-child {
-  border-top: 0;
-}
-html[data-theme="dark"] .pm-bar {
-  background: #151923;
-}
 
 /* ---- erp.css ---- */
 html[data-theme="dark"] body.erp {
