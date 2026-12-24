@@ -43,6 +43,10 @@
 </div>
 {% endif %}
 
+{% if unmatched %}<details class="card pm-left mb-2"><summary>Rows of the files left out: no single department matches the name</summary>
+  <ul>{% for u in unmatched %}<li>{{ u }}</li>{% endfor %}</ul>
+  <p class="small muted">Their SPOCs get no mail. Correct the name in the file and read the list again.</p></details>{% endif %}
+
 <section class="card mb-2"><div class="card-head"><h3>What the mails say</h3></div><div class="card-body pm-previews">
   {% for title, html in previews %}
   <details><summary>{{ title }}</summary><iframe class="pm-frame" title="{{ title }}" sandbox srcdoc="{{ html }}"></iframe></details>
@@ -58,7 +62,7 @@
     {% for x in groups[kind] %}{% set d = x.row.dept %}
     <div class="pm-row">
       {% if edit %}<input type="checkbox" name="dept" value="{{ d.dept_code }}" aria-label="{{ d.dept_name }}"
-        {% if not x.mail.to or x.sending %}disabled{% elif not x.sent %}checked{% endif %}>{% endif %}
+        {% if not x.mail.to or x.sending %}disabled{% endif %}>{% endif %}
       <div class="pm-name"><strong>{{ d.dept_name }}</strong><span class="small muted">{{ x.row.percent }}% complete</span></div>
       <div class="pm-people">{{ people(x.mail) }}</div>
       <div class="pm-last">

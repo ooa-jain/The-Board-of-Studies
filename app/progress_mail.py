@@ -125,6 +125,9 @@ def save_list(found: dict, depts: list[dict], elsewhere: set) -> dict:
 
     def by_dept(name):
         hit = by_name.get(dept_key(name), [])
+        if len(hit) > 1:                   # the same name twice: the one on the mailing list, if only one is
+            listed = {m["dept_code"] for m in db.mail_list.find({"hod.0": {"$exists": True}})}
+            hit = [c for c in hit if c in listed] if len(listed & set(hit)) == 1 else hit
         if len(hit) == 1:
             return hit[0]
         unmatched.append(name + (" (more than one department has this name)" if hit else ""))
@@ -147,6 +150,8 @@ def save_list(found: dict, depts: list[dict], elsewhere: set) -> dict:
         for code in codes:
             db.mail_list.update_one({"dept_code": code}, {"$set": got.get(code, empty)}, upsert=True)
         count[part] = len(got)
+    # kept, so that the page goes on saying who was left out
+    db.settings.update_one({"_id": "progress_mail"}, {"$set": {"unmatched": unmatched}}, upsert=True)
     return {"count": count, "unmatched": unmatched}
 
 

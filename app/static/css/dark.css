@@ -6947,6 +6947,9 @@ html[data-theme="dark"] .law-cards tr.law-tot {
   background: #322911 !important;
 }
 }
+html[data-theme="dark"] .pm-left {
+  border-left: 4px solid #d99a1c;
+}
 html[data-theme="dark"] .pm-frame {
   border: 1px solid #28344b;
   background: #141a26;

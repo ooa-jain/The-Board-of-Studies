@@ -86,6 +86,16 @@ def test_the_two_files_are_matched_and_no_password_is_kept(app, office):
     assert "Department of Magic" in page and "k@example.edu" not in str(recs)     # reported, never guessed
 
 
+def test_two_departments_of_one_name_are_told_apart_by_the_mailing_list(app, office):
+    make_department(app, "COM2", "Department of Commerce")
+    page = _upload(office, SPOCS)                                        # the SPOC file alone cannot say which
+    assert not any(r.get("spoc") for c, r in _records(app).items() if c.startswith("COM"))
+    assert "more than one department has this name" in page
+    _upload(office, LIST, SPOCS)                                         # only one of the two is on the mailing list
+    recs = _records(app)
+    assert len(recs["COM"]["spoc"]) == 3 and not recs["COM2"]["spoc"]
+
+
 def test_each_department_gets_the_mail_of_where_it_stands(app, office):
     _upload(office, LIST, SPOCS)
     assert office.out == []                                              # reading the list sends nothing
@@ -96,8 +106,7 @@ def test_each_department_gets_the_mail_of_where_it_stands(app, office):
     assert "let's finish it" in subject and "Dear Dr. Asha, Dr One, Dr Two and Dr Three" in body
     assert "Congratulations on your progress" in body and "Curriculum" in body and "https://portal.example.com" in body
     page = office.get("/admin/progress-mail").get_data(as_text=True)
-    box = page[page.index('value="COM"'):][:200]
-    assert "Sent" in page and "checked" not in box                       # not ticked for a second time
+    assert ">Sent<" in page and "checked>" not in page                   # nothing is ticked until the Office does
 
 
 def test_a_complete_department_is_congratulated(app):

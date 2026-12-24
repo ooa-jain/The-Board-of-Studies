@@ -3225,8 +3225,7 @@ def progress_mail():
     for r, rec in _progress_mail_rows():
         last = (rec or {}).get("last") or {}
         m = mail_for(r, rec, _year(), _portal_url())
-        groups[r["fill"]].append({"row": r, "mail": m, "last": last, "sending": is_sending(rec),
-                                  "sent": last.get("status") == "sent" and last.get("kind") == r["fill"]})
+        groups[r["fill"]].append({"row": r, "mail": m, "last": last, "sending": is_sending(rec)})
     for g in groups.values():
         g.sort(key=lambda x: (-x["row"]["percent"], x["row"]["dept"].get("dept_name", "")))
     logo = url_for("static", filename="img/jain-logo.png")
@@ -3234,7 +3233,9 @@ def progress_mail():
                 for s, b in samples(_year(), _portal_url())]
     me = get_db().users.find_one({"username": _actor()}, {"email": 1}) or {}
     return render_template("admin/progress_mail.html", groups=groups, kinds=KINDS, place=PLACE, previews=previews,
-                           ready=smtp_ready(), my_email=me.get("email") or "",
+                           ready=smtp_ready(),
+                           unmatched=(get_db().settings.find_one({"_id": "progress_mail"}) or {}).get("unmatched") or [],
+                           my_email=me.get("email") or "",
                            have_list=any(x["mail"] and x["mail"]["to"] for g in groups.values() for x in g))
 
 
@@ -3269,8 +3270,6 @@ def progress_mail_list():
     audit(_actor(), "progress_mail.list", "", res["count"])
     said = [f"{res['count'][k]} departments with {w}" for k, w in (("hod", "HoD and CC"), ("spoc", "SPOCs")) if k in res["count"]]
     flash(f"{PLACE}: " + ", ".join(said) + ".", "success")
-    if res["unmatched"]:
-        flash("Not matched to a department here, so left out: " + "; ".join(res["unmatched"]) + ".", "warning")
     return back
 
 
