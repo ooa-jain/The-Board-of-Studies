@@ -6222,3 +6222,71 @@ table.rv-flash { animation: rv-flash-t 1.6s ease-out 1; }
 
 /* Department Information: the faculty in a row of its own, then UG, PG and the totals in pairs */
 #sections .field[data-field="faculty_count"] { grid-column: 1 / -1; }
+
+/* Law only: the Curriculum as the School of Law's Course Matrix has it (app/law.py) */
+.law-sp { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: .74rem; font-weight: 700; white-space: nowrap; }
+.law-sp-Common { background: #edf0f4; color: #40506b; }
+.law-sp-Cl { background: #fde8e6; color: #9b2c2c; }
+.law-sp-IP { background: #e8e4fb; color: #4c3a9e; }
+.law-sp-CC { background: #e2f3e8; color: #1f6b44; }
+.law-sp-CA { background: #fff0d1; color: #805300; }
+.law-sp-own { background: #dcefff; color: #17507d; }
+.law-ok { color: #1f6b44; font-weight: 700; }
+.law-off { display: inline-block; min-width: 20px; border-radius: 5px; background: #fff0d1; color: #805300; font-weight: 700; text-align: center; }
+.law-top { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin: 0 0 10px; }
+.law-key { display: flex; gap: 6px 16px; flex-wrap: wrap; margin: 0; font-size: .8rem; color: #40506b; }
+.card-body > .law-key { padding: 12px 14px; }
+.law-fill, .law-rest { margin-left: auto; }
+table.rt th.law-auto, table.rt td.law-auto { background: #f4f7fb; text-align: center; }
+table.rt td.law-auto { padding-top: 12px; font-weight: 600; color: #40506b; white-space: nowrap; }
+.rt-slot > div > .law-kids { display: block; min-width: 260px; }
+.slot-panel.is-law { width: min(980px, 100%); }
+.slot-panel.is-law .slot-title { min-width: 280px; }
+#sec-semester_structure table.rt.is-law [data-field=nep_category] select { min-width: 190px; width: 190px; }
+.law-kid-line { display: flex; align-items: baseline; gap: 7px; margin-top: 6px; font-size: .8rem; line-height: 1.35; }
+.law-kids > .small { display: block; margin-top: 5px; }
+.law-lv { display: inline-block; min-width: 30px; line-height: 24px; border-radius: 6px; font-weight: 700; text-align: center; }
+.law-lv-H { background: #0e2a5c; color: #fff; }
+.law-lv-M { background: #9fb8e4; color: #0e2a5c; }
+.law-lv-L { background: #e6edf9; color: #40506b; }
+.law-lv-none { background: transparent; color: #5b6880; }
+.law-po select.law-lv { width: 44px; min-width: 44px; height: 30px; line-height: 1; padding: 0; border: 1px solid #cdd6e4;
+  text-align-last: center; font-size: .84rem; cursor: pointer; appearance: none; -webkit-appearance: none; background-image: none; }
+.law-po select.law-lv option { background: #fff; color: #0e2a5c; }
+.law-po select.law-lv-todo { background: #fffaf0; border-style: dashed; border-color: #e0a83c; color: #805300; }
+.law-po select.law-lv:disabled { opacity: 1; cursor: default; }
+.law-po td.num { padding: 5px 4px; }
+.law-po-course { min-width: 220px; }
+.law-po-left { font-size: .84rem; font-weight: 600; color: #805300; }
+.law-po-left.is-ok { color: #1f6b44; }
+.law-hours-wrap { margin-top: 14px; max-width: 640px; }
+.law-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 16px; align-items: start; }
+.law-table td, .law-table th { padding: 7px 8px; }
+.law-table th.num, .law-table td.num, .law-mini th.num, .law-mini td.num, table.data.law-po th.num, table.data.law-po td.num { text-align: center; }
+.law-table tr.law-sem td { background: #0e2a5c; color: #fff; font-weight: 700; letter-spacing: .03em; }
+.law-table tr.law-dse td { background: #eef4ff; font-weight: 700; color: #0e2a5c; }
+.law-table tr.law-dse td .muted { font-weight: 400; }
+.law-table tr.law-kid td { border-bottom-style: dashed; }
+.law-table tr.law-kid .law-full { padding-left: 18px; }
+tr.law-tot td { background: #fff7e0; font-weight: 700; color: #0e2a5c; }
+@media (max-width: 760px) {
+  /* each course a card of its own; the small tables fit the screen */
+  .law-cards { overflow: visible; }
+  .law-cards table, .law-cards tbody { display: block; min-width: 0; }
+  .law-cards thead { display: none; }
+  .law-cards tr { display: block; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .law-cards td { display: inline-block; border: 0; padding: 2px 10px 2px 0; background: none; }
+  .law-cards td.law-full { display: block; font-weight: 600; }
+  .law-cards td[data-label]::before { content: attr(data-label) " "; color: #5b6880; font-weight: 400; font-size: .74rem; }
+  .law-cards .law-hide, .law-cards td:empty { display: none; }
+  .law-cards tr.law-sem { background: #0e2a5c; }
+  .law-cards tr.law-dse { background: #eef4ff; }
+  .law-cards tr.law-tot { background: #fff7e0; }
+  .law-cards tr.law-kid .law-full { padding-left: 0; }
+  .rt-wrap table.cd-table.is-law, table.data.law-mini { min-width: 0; }
+  .law-mini th, .law-mini td, .cd-table.is-law th, .cd-table.is-law td { padding: 6px 3px; font-size: .72rem; letter-spacing: 0; white-space: normal; }
+  .cd-table.is-law th { font-size: .58rem; }
+  .rt-wrap table.cd-table.law-po { min-width: 600px; }
+  .law-po-course { min-width: 130px; }
+  .slot-panel.is-law .slot-title { min-width: 200px; }
+}

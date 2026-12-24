@@ -42,6 +42,16 @@
 </div>
 {% endif %}
 
+{% if po_todo %}
+{# Law: a Curriculum submitted before the PO mapping was asked #}
+<div class="alert alert-info skill-ask">
+  <div><strong>Add the PO mapping.</strong> These are submitted and stay submitted. Open each one to add its PO mapping.
+    <ul class="skill-ask-list">
+    {% for t in po_todo %}<li><a href="{{ t.url }}">{{ t.code }} · {{ t.title }}</a> <span class="small muted">{{ t.left }} course{{ '' if t.left == 1 else 's' }} yet to be mapped</span></li>{% endfor %}
+    </ul></div>
+</div>
+{% endif %}
+
 {% set words = {'submitted': 'Completed', 'draft': 'In progress', 'returned': 'Returned',
                 'open': 'Not started', 'locked': 'Locked', 'optional': 'Optional'} %}
 {% if resume %}

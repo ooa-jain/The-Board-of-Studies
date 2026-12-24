@@ -1,0 +1,85 @@
+{# Law's Curriculum as its Course Matrix lays it out (app/law.py: matrix). #}
+{% macro num(v) %}{{ '–' if v is none else v }}{% endmacro %}
+{% macro spec(short, full='') %}<span class="law-sp law-sp-{{ short if short in ('Common', 'Cl', 'IP', 'CC', 'CA') else 'own' }}" title="{{ full or 'Every student' }}">{{ short }}</span>{% endmacro %}
+
+<section class="card mb-2">
+  <div class="card-head"><h3>Programme structure</h3>
+    <span class="spacer small muted">{{ law.credits }} credits</span></div>
+  <div class="card-body tight">
+    {% if law.specs %}<p class="law-key">{% for s in law.specs %}<span>{{ spec(s.short, s.name) }} {{ s.name }}</span>{% endfor %}</p>{% endif %}
+    {% if law.semesters %}
+    <div class="table-wrap law-cards">
+    <table class="data law-table">
+      <thead><tr><th>Category</th><th>Code</th><th>Course title</th><th>Specialisation</th>
+        <th class="num">L</th><th class="num">T</th><th class="num">P</th><th class="num">E</th><th class="num">Credits</th>
+        <th class="num">Hrs / Week</th><th class="num">Hrs / Sem</th><th class="num">Check</th>
+        <th class="num">CA</th><th class="num">ESE</th><th class="num">Total</th></tr></thead>
+      <tbody>
+      {% for s in law.semesters %}
+        <tr class="law-sem"><td colspan="15">Semester {{ s.roman }}</td></tr>
+        {% for x in s.lines %}
+        <tr class="{{ 'law-dse' if x.dse else '' }}">
+          <td class="law-hide">{{ x.label }}</td><td class="mono small{{ ' law-hide' if x.dse or not x.code }}">{{ x.code }}</td>
+          <td class="law-full">{{ x.title }}{% if x.dse %} <span class="small muted">· {{ 'choose the course of your specialisation' if x.kids else 'Honours specialisation, optional' }}</span>{% endif %}</td>
+          <td class="{{ 'law-hide' if x.dse }}">{% if not x.dse %}{{ spec('Common') }}{% endif %}</td>
+          {% for k, h in (('l', 'L'), ('t', 'T'), ('p', 'P'), ('e', 'E'), ('credits', 'Credits'), ('week', 'Hrs / Week'), ('hours', 'Hrs / Sem')) %}<td class="num" data-label="{{ h }}">{{ num(x[k]) }}</td>{% endfor %}
+          <td class="num" data-label="Check">{% if x.check is none %}–{% elif x.check %}<span class="law-ok">✓</span>{% else %}<span class="law-off" title="The hours do not make these credits">!</span>{% endif %}</td>
+          {% for k, h in (('ca', 'CA'), ('ese', 'ESE'), ('total', 'Total')) %}<td class="num" data-label="{{ h }}">{{ num(x[k]) }}</td>{% endfor %}
+        </tr>
+        {% for k in x.kids %}
+        <tr class="law-kid"><td class="law-hide"></td><td class="mono small">{{ k.code }}</td><td class="law-full">{{ k.title }}</td><td>{{ spec(k.short, k.spec) }}</td><td colspan="11" class="law-hide"></td></tr>
+        {% endfor %}
+        {% endfor %}
+        <tr class="law-tot"><td class="law-full" colspan="8">Total — Semester {{ s.roman }}</td>
+          <td class="num" data-label="Credits">{{ s.credits }}</td><td class="num" data-label="Hrs / Week">{{ s.week }}</td><td class="num" data-label="Hrs / Sem">{{ s.hours }}</td>
+          <td class="law-hide" colspan="3"></td><td class="num" data-label="Marks">{{ s.total }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}<p class="small muted">No courses entered yet.</p>{% endif %}
+  </div>
+</section>
+
+{% if law.semesters %}
+<div class="law-two">
+<section class="card mb-2">
+  <div class="card-head"><h3>Credits by category</h3></div>
+  <div class="card-body tight"><div class="table-wrap">
+    <table class="data law-mini">
+      <thead><tr><th>Semester</th>{% for h in law.by_category.heads %}<th class="num">{{ h }}</th>{% endfor %}<th class="num">No Credit courses</th><th class="num">Total credits</th></tr></thead>
+      <tbody>
+      {% for r in law.by_category.rows %}<tr><td>{{ r.sem }}</td>{% for v in r['values'] %}<td class="num">{{ v or '–' }}</td>{% endfor %}<td class="num">{{ r.no_credit or '–' }}</td><td class="num"><strong>{{ r.credits }}</strong></td></tr>{% endfor %}
+      <tr class="law-tot"><td>Total</td>{% for v in law.by_category.total['values'] %}<td class="num">{{ v }}</td>{% endfor %}<td class="num">{{ law.by_category.total.no_credit or '–' }}</td><td class="num">{{ law.by_category.total.credits }}</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+{% if law.specs %}
+<section class="card mb-2">
+  <div class="card-head"><h3>Hours and credits by specialisation</h3></div>
+  <div class="card-body tight"><div class="table-wrap">
+    <table class="data law-mini">
+      <thead><tr><th>Specialisation</th><th class="num">Notional hours</th><th class="num">Credits</th></tr></thead>
+      <tbody>{% for s in law.specs %}<tr><td>{{ spec(s.short, s.name) }} {{ s.name }}</td><td class="num"><strong>{{ s.hours }}</strong></td><td class="num">{{ s.credits }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+</section>
+{% endif %}
+</div>
+{% endif %}
+
+{% if law.po %}
+<section class="card mb-2">
+  <div class="card-head"><h3>PO mapping of the courses</h3><span class="spacer small muted">H high · M medium · L low · – no mapping</span></div>
+  <div class="card-body tight"><div class="table-wrap">
+    <table class="data law-po">
+      <thead><tr><th>Course</th><th>For</th>{% for k, words in law.po.cols %}<th class="num" title="{{ words }}">{{ k }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for c in law.po.rows %}<tr><td><span class="mono small">{{ c.code }}</span> {{ c.title }}</td><td>{{ spec(c.short, c.spec) }}</td>{% for v in c.levels %}<td class="num"><span class="law-lv law-lv-{{ v if v in ('H', 'M', 'L') else 'none' }}">{{ '–' if v in ('-', '') else v }}</span></td>{% endfor %}</tr>{% endfor %}
+      {% for name, ns in law.po.counts %}<tr class="law-tot"><td colspan="2">{{ name }}</td>{% for n in ns %}<td class="num">{{ n }}</td>{% endfor %}</tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+</section>
+{% endif %}

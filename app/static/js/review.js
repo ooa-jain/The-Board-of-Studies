@@ -25,7 +25,7 @@
                      (Array.isArray(v) && !v.length) ||
                      (typeof v === "object" && !Array.isArray(v) && !isFile(v) && !Object.keys(v).length);
   // sections worked out from others: shown on the form, not entered
-  const DERIVED = ["credit_distribution", "credit_matrix", "revision_summary"];
+  const DERIVED = ["law_po", "credit_distribution", "credit_matrix", "revision_summary"];
 
   function shown(def) {
     return def && !def.hidden && def.type !== "hidden";
@@ -124,7 +124,8 @@
   function tableBlock(section, rows, opts) {
     rows = Array.isArray(rows) ? rows.filter(r => r && Object.values(r).some(x => !empty(x))) : [];
     if (!rows.length) return el("p", "rv-empty", "No rows entered.");
-    const cols = (section.columns || []).filter(shown);
+    // Law's worked-out columns (hours, the check) are on the form; the total stays
+    const cols = (section.columns || []).filter(c => shown(c) && (!c.calc || c.calc === "total"));
     // long text columns (modules, outcomes, books) read better as a list under each row
     const longCols = cols.filter(c => ["textarea", "module_compare"].includes(c.type) || c.rows > 2);
     const shortCols = cols.filter(c => !longCols.includes(c)).slice(0, 9);

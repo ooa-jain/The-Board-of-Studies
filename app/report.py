@@ -274,7 +274,12 @@ def programme_context(db, dept, year, programme_code, links):
     # a PG programme in the PG Course Matrix's terms: its course groups and items 1 to 12
     from .schema import batch_flow, for_level, category_groups, is_pg
     deg = (cur.get("details") or {}).get("degree_level") or programme.get("degree_level")
-    cur = category_groups(cur, deg, flow=batch_flow(dept, deg))
+    # Law: its own Course Matrix, in its own categories (app/law.py)
+    law = bool(programme.get("law"))
+    cur = category_groups(cur, deg, flow=law or batch_flow(dept, deg), law=law)
+    if law:
+        from .law import matrix, rows_ready
+        cur = rows_ready(cur)
     # in the template's own order, items 1 to 12
     profile = [(f["label"], _field_text(f, (cur.get(sec["key"]) or {}).get(f["name"])))
                for sec in for_level(STAGE_BY_KEY["prog_curriculum"], deg)["sections"]
@@ -292,6 +297,7 @@ def programme_context(db, dept, year, programme_code, links):
             and links.generated("v", code),
             "profile": profile,
             "semesters": sorted(semesters.items(), key=lambda kv: str(kv[0])),
+            "law": matrix(cur, is_pg(deg)) if law else None,
             "minors": cur.get("minors") or [],
             # Tracks and Sub-tracks: a BCA programme's only
             "dse_basket": [m for m in (cur.get("dse_basket") or []) if isinstance(m, dict)]

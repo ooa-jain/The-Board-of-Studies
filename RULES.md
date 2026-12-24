@@ -109,12 +109,31 @@ headings (every cell needs `data-label`). Check by eye.
 **5.3 A new rule must not undo what is already submitted.** Ask the department to add it, without using "Edit again".
 - Test: `test_skill_mandatory.py::test_a_submitted_syllabus_stays_and_asks_for_it`
 
-## 6. Secrets
+## 6. Law
+
+**6.1 Law has its own Curriculum; no other department gets it.** `is_law` and `applies` in `app/law.py` are the one
+place that decides it. It is for the current batch, LL.M. and LL.B. Allied Healthcare is not Law.
+- Test: `test_law_matrix.py::test_other_departments_are_as_they_were`
+- Test: `test_law_matrix.py::test_law_s_earlier_batches_do_not_change`
+
+**6.2 The DSE is the Honours specialisation and is optional.** Never make it needed for submitting.
+- Test: `test_law_matrix.py::test_the_honours_specialisation_may_stay_empty`
+
+**6.3 CA and ESE in Law are any number, or empty.** They need not make 100. Other departments keep the 100 rule.
+- Test: `test_law_matrix.py::test_marks_are_any_number_or_none`
+
+**6.4 No Credit and SEC must stay as chosen.**
+- What could go wrong: read without `law=`, a saved No Credit or SEC turns into a Core course.
+- Rule: whatever reads Law's categories passes `law=` (as `flow=` in 1.2).
+- Test: `test_law_matrix.py::test_no_credit_stays_and_adds_nothing`
+- Test: `test_law_matrix.py::test_the_filled_llm_submits_and_keeps_what_was_saved`
+
+## 7. Secrets
 
 - Passwords and keys live only in the server's `.env`. Never in the code, tests, documents, commits or chat.
 - If one is shared by mistake, change it on the server.
 
-## 7. Code
+## 8. Code
 
 - `none` is a reserved word in Jinja: do not use it as a macro argument or a loop variable.
 - A new admin page must be added to `access.ENDPOINTS`.
@@ -122,7 +141,7 @@ headings (every cell needs `data-label`). Check by eye.
 - Look at the indentation after adding lines inside an `if`: lines below can move into the wrong block.
 - When words on a page change, change the tests that read them in the same commit.
 
-## 8. Finishing a change
+## 9. Finishing a change
 
 1. Run the nearest tests, then the full suite. Never skip or remove a test to make it pass.
 2. Open the page in a browser as the person who uses it, on a computer and on a phone.

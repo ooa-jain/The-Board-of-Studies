@@ -39,6 +39,7 @@
   </div>
 </section>
 
+{% if law %}{% include "admin/_law_matrix.html" %}{% else %}
 <section class="card mb-2">
   <div class="card-head"><h3>Programme structure</h3>
     <span class="spacer small muted">{{ semesters|map(attribute=1)|map('length')|sum }} courses</span></div>
@@ -72,6 +73,8 @@
     </table>
   </div>
 </section>
+{% endif %}
+
 {% endif %}
 
 <section class="card mb-2">

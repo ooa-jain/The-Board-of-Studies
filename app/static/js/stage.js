@@ -515,6 +515,8 @@
      listed in the annexure (STAGE.slots.section), each carrying the row's
      slot_id, its label, semester and (Minors) credits. */
   const SLOTS = STAGE.slots || null;
+  // Law's own Curriculum (app/law.py): its DSE specialisations, hours, free marks and PO mapping
+  const LAW = STAGE.law || null;
   // the list the slot rows are in: the programme structure, or an earlier batch's course list
   const SLOT_FROM = (SLOTS && SLOTS.from) || "semester_structure";
   const SLOT_NAME = /^(Minor|Track Specialisation|DSE|Specialisation Elective)[\s-]*\d+$/i;
@@ -559,7 +561,18 @@
     b.type = "button";
     b.title = `The courses offered in ${slotLabel(r)}`;
     b.addEventListener("click", () => slotPopup(r));
-    return b;
+    if (!LAW) return b;
+    // Law: the DSE's course for each specialisation, listed under its button
+    const box = el("div", "law-kids");
+    box.appendChild(b);
+    slotCourses(r).forEach(c => {
+      const line = el("div", "law-kid-line");
+      line.appendChild(lawSpec(c.minor_title));
+      line.appendChild(el("span", null, [c.course_code, c.course_title].filter(Boolean).join(" · ")));
+      box.appendChild(line);
+    });
+    if (!n) box.appendChild(el("span", "small muted", "Honours specialisation — optional, may stay empty"));
+    return box;
   }
   // after a pop-up: the whole page again, where it was
   function slotRedraw() {
@@ -604,19 +617,21 @@
       // Law and Allied Healthcare: no DSE stream, just each course's code and title
       const NS = !!SLOTS.no_stream;
       const minors = () => NS ? [] : ((state.details || {}).minor_streams || []).map(x => String(x || "").trim()).filter(Boolean);
-      const draft = slotCourses(r).map(c => ({ minor: c.minor_title || "", code: c.course_code || "", title: c.course_title || "", fixed: true }));
+      const draft = slotCourses(r).map(c => ({ minor: c.minor_title || "", code: c.course_code || "", title: c.course_title || "", fixed: true, po: c.po_map }));
       // a row ready for every minor of the programme
       minors().forEach(m => { if (!draft.some(d => d.minor.trim() === m)) draft.push({ minor: m, code: "", title: "", fixed: true }); });
       if (!draft.length) draft.push({ minor: "", code: "", title: "" });
       const dl = el("datalist");
       dl.id = "slot-minors";
       minors().forEach(m => dl.appendChild(el("option", null, m)));
-      body.appendChild(el("p", "slot-help", NS
+      body.appendChild(el("p", "slot-help", LAW
+        ? `Optional. ${label}'s course for each specialisation: a student takes one, so its credits count once. Leave a line empty if there is no course for it. A course with no specialisation is for every student.`
+        : NS
         ? `Each course offered in ${label}: its course code and title. Semester, L-T-P-E and credits are fixed — this row's.`
         : `Each ${W.toLowerCase()}'s course in ${label}: its course code and title. Semester, L-T-P-E and credits are fixed — this row's.`));
       const t = el("table", "rt slot-table");
       const hr = el("tr");
-      (NS ? ["#", "Course code", "Course title *", ""] : ["#", `${W} *`, "Course code", "Course title *", ""])
+      (NS ? ["#", "Course code", "Course title *", ""] : ["#", LAW ? W : `${W} *`, "Course code", "Course title *", ""])
         .forEach(h => hr.appendChild(el("th", null, h)));
       const thead = el("thead");
       thead.appendChild(hr);
@@ -633,7 +648,7 @@
           let m;
           if (d.fixed && d.minor.trim()) m = el("span", "slot-fixed", d.minor);
           else {
-            m = inp(d.minor, `${W} (e.g. Data Science)`, "slot-minor", v => { d.minor = v; });
+            m = inp(d.minor, `${W} (e.g. ${LAW ? "Criminal Law" : "Data Science"})`, "slot-minor", v => { d.minor = v; });
             m.setAttribute("list", "slot-minors");
           }
           [NS ? null : m, inp(d.code, "Course code", "slot-code", v => { d.code = v; }),
@@ -650,7 +665,7 @@
       };
       draw();
       if (!ro) {
-        const add = el("button", "btn btn-ghost btn-sm", NS ? "+ Add a course" : `+ Add a ${W.toLowerCase()}'s course`);
+        const add = el("button", "btn btn-ghost btn-sm", NS || LAW ? "+ Add a course" : `+ Add a ${W.toLowerCase()}'s course`);
         add.type = "button";
         add.addEventListener("click", () => {
           draft.push({ minor: "", code: "", title: "" });
@@ -661,16 +676,17 @@
         body.appendChild(add);
       }
       save = () => {
-        const keep = draft.filter(d => d.minor.trim() || d.code.trim() || d.title.trim());
-        if (keep.some(d => (!NS && !d.minor.trim()) || !d.title.trim())) {
-          window.alert(NS ? "Give each course its title, or remove the row."
+        const keep = draft.filter(d => (!LAW && d.minor.trim()) || d.code.trim() || d.title.trim());
+        if (keep.some(d => (!NS && !LAW && !d.minor.trim()) || !d.title.trim())) {
+          window.alert(NS || LAW ? "Give each course its title, or remove the row."
             : `Give each course its ${W.toLowerCase()} and its title, or remove the row.`);
           return false;
         }
         const all = rows(SLOTS.section);
         for (let k = all.length - 1; k >= 0; k--) if (all[k] && all[k].slot_id === r.slot_id) all.splice(k, 1);
         keep.forEach(d => all.push({ minor_title: NS ? "" : d.minor.trim(), course_code: d.code.trim(), course_title: d.title.trim(),
-          semester: r.semester, credits: num(r.credits), slot_id: r.slot_id, slot: label }));
+          semester: r.semester, credits: num(r.credits), slot_id: r.slot_id, slot: label,
+          ...(d.po ? { po_map: d.po } : {}) }));
         // a minor named here for the first time joins Programme details › Minors
         if (!state.details || typeof state.details !== "object") state.details = {};
         const have = minors();
@@ -814,6 +830,7 @@
     }
     ctl = Review.modal({ title: `${label} — courses`, sub, body, foot: ro ? null : foot });
     ctl.panel.classList.add("slot-panel");
+    if (LAW) ctl.panel.classList.add("is-law");
     if (SLOTS.tracks) ctl.panel.classList.add("is-wide");
     const first = body.querySelector("input");
     if (first && !ro) first.focus();
@@ -841,7 +858,7 @@
       words.appendChild(el("span", "small muted", list.length
         ? `${n} course${n === 1 ? "" : "s"} in ${list.length} ${SLOTS.label} slot${list.length === 1 ? "" : "s"}` +
           ` (${list.map(r => slotLabel(r)).join(", ")})`
-        : `No ${SLOTS.label} rows yet — choose “${SLOTS.category}” as a course category in the programme structure.`));
+        : `No ${SLOTS.label} rows yet — choose “${SLOTS.category_label || SLOTS.category}” as a course category in the programme structure.`));
       if (loose) words.appendChild(el("span", "sg-sum-warn", `${loose} course${loose === 1 ? "" : "s"} not in any ${SLOTS.label} — open the annexure to remove ${loose === 1 ? "it" : "them"}.`));
       card.appendChild(words);
       const go = el("button", "btn btn-gold btn-sm sg-view", "View annexure →");
@@ -867,7 +884,7 @@
       const list = slotList();
       const all = rows(section.key);
       const ids = new Set(list.map(r => r.slot_id));
-      if (!list.length) box.appendChild(el("p", "sg-help", `No ${SLOTS.label} rows yet — in the programme structure above, choose “${SLOTS.category}” as a row's course category, and enter its courses in the pop-up.`));
+      if (!list.length) box.appendChild(el("p", "sg-help", `No ${SLOTS.label} rows yet — in the programme structure above, choose “${SLOTS.category_label || SLOTS.category}” as a row's course category, and enter its courses in the pop-up.`));
       const cell = (tr, txt, cls) => { const td = el("td", cls, txt); tr.appendChild(td); return td; };
       // one table: Slot · Sem · a column for each name, the slot's courses in it
       const grid = (title, cls, names, pickRow) => {
@@ -913,7 +930,9 @@
         if (!SLOTS.tracks) {
           const named = ((state.details || {}).minor_streams || []).map(t).filter(Boolean);
           all.forEach(c => { if (c && ids.has(c.slot_id) && t(c.minor_title) && !named.includes(t(c.minor_title))) named.push(t(c.minor_title)); });
-          grid(`Annexure I — ${SLOTS.label}`, "sg-minor", named.length ? named : [SLOTS.word || "Minor"], (c, n) => t(c.minor_title) === n || (!named.length));
+          // Law: a DSE course with no specialisation is for every student
+          if (LAW && named.length && all.some(c => c && ids.has(c.slot_id) && !t(c.minor_title))) named.push("Common");
+          grid(`Annexure I — ${SLOTS.label}`, "sg-minor", named.length ? named : [SLOTS.word || "Minor"], (c, n) => t(c.minor_title) === n || (!named.length) || (LAW && n === "Common" && !t(c.minor_title)));
         } else {
           const tree = (state.details || {}).dse_tracks || {};
           TR.forEach((tk, i) => {
@@ -1232,6 +1251,7 @@
             if (items[i].trim() && !window.confirm(`Remove ${name}?${later}`)) return;
             items.splice(i, 1);
             if (!items.length) items.push("");
+            if (LAW && prefix === "PO") lawPoGone(i + 1);
             draw();
             emit();
           });
@@ -2590,7 +2610,7 @@
         empty: "Fill in the modules and the average works itself out.",
       });
     }
-    const fixedTotal = (section.columns || []).some(c => c.name === "total_marks" && c.fixed_value != null);
+    const fixedTotal = (section.columns || []).some(c => c.name === "total_marks" && (c.fixed_value != null || c.calc));
     if (has("total_marks") && has("cia") && has("ese") && !fixedTotal) {
       out.push({
         field: "total_marks", title: "Total marks",
@@ -2994,14 +3014,15 @@
       host.appendChild(note);
     }
     const wrap = el("div", "rt-wrap");
-    const table = el("table", "rt");
+    const table = el("table", "rt" + (LAW && section.key === "semester_structure" ? " is-law" : ""));
     const thead = el("thead");
     const htr = el("tr");
     htr.appendChild(el("th", null, "#"));
     section.columns.forEach(c => {
       // a long label can carry a short heading; the full one is its tooltip
-      const th = el("th", null, (c.short || c.label) + (c.required ? " *" : ""));
+      const th = el("th", null, (c.short || c.label) + (c.required || c.starred ? " *" : ""));
       if (c.short) th.title = c.label;
+      if (c.calc) th.className = "law-auto";
       if (COURSE_LINKS[c.type]) {
         // one way into all the syllabi / the whole Course Revision for the
         // table; each row says Yes or No, and opens that course
@@ -3034,6 +3055,7 @@
     const tbody = el("tbody");
     table.appendChild(tbody);
     wrap.appendChild(table);
+    if (LAW && section.key === "semester_structure") lawTop(host);
     host.appendChild(wrap);
     const foot = el("div", "rt-foot");
     const count = el("span", "rt-count");
@@ -3107,6 +3129,7 @@
     function settle(row) {
       let changed = false;
       FIXED.forEach(c => { if (row[c.name] !== c.fixed_value) { row[c.name] = c.fixed_value; changed = true; } });
+      if (LAW && section.key === "semester_structure" && lawSettle(row)) changed = true;
       return changed;
     }
     /* CA and ESE are both typed; once both are in, they must make 100
@@ -3315,7 +3338,7 @@
       const tr = el("tr");
       tr.dataset.row = i;
       tr._row = row;
-      const cells = {};
+      const cells = {}, calcs = [];
       tr.appendChild(el("td", "rt-idx", String(shown)));
 
       section.columns.forEach(c => {
@@ -3332,6 +3355,16 @@
         }
         const holder = el("div");
         holder.dataset.field = c.name;
+        if (c.calc) {
+          // Law: worked out from what is typed, never typed
+          const show = () => { holder.textContent = ""; holder.appendChild(lawCalc(c.calc, row)); };
+          show();
+          calcs.push(show);
+          td.className = "law-auto";
+          td.appendChild(holder);
+          tr.appendChild(td);
+          return;
+        }
         if (slot && slotFresh(row) && (c.name === "course_code" || c.name === "course_title")) {
           td.className = "rt-slot";
           holder.appendChild(c.name === "course_code" ? el("span", "slot-chip", slotLabel(row)) : slotButton(row));
@@ -3404,6 +3437,10 @@
           }
           if (DERIVED[c.name]) markManual(row, c.name, cells);
           derive(RULES, row, cells);
+          if (LAW) {
+            if (settle(row) && cells.credits) cells.credits.value = row.credits ?? "";
+            calcs.forEach(f => f());
+          }
           touch();
           showTotals();
         });
@@ -3494,7 +3531,7 @@
           });
         });
       }
-      if (!CTX.readonly && derive(RULES, row, cells)) touch();
+      if (!CTX.readonly && derive(RULES, row, cells)) { calcs.forEach(f => f()); touch(); }
       checkPair(row, cells, null);                  // marked, without the pop-up, as the page opens
       return tr;
     }
@@ -3935,10 +3972,10 @@
   // no Honours blocks and no UGC Table 2 — the tables total what is entered
   const FLOW = !!STAGE.flow;
   const ONE_LIST = IS_PG || FLOW;
-  const freshRow = section => (IS_PG && section && section.key === "semester_structure")
+  const freshRow = section => (IS_PG && !LAW && section && section.key === "semester_structure")
     ? { cia: 60, ese: 40, total_marks: 100 } : {};
   // the columns of the template's "Classification of Credits" table
-  const DIST_GROUPS = IS_PG ? [
+  const DIST_GROUPS = LAW ? LAW.columns : IS_PG ? [
     // the PG Course Matrix's own categories (its Mandatory Non-Credit
     // column counts courses, after these)
     ["Generic Core", "Generic Core"],
@@ -4024,9 +4061,10 @@
 
       const sumBy = (rows, fn) => rows.reduce((a, r) => a + (fn(r) || 0), 0);
       // a No UGC programme: a column for each category it uses, not all sixteen
-      const COLS = FLOW ? (DIST_GROUPS.filter(([cat]) => all.some(r => inGroup(r, cat))).length
+      const COLS = FLOW || LAW ? (DIST_GROUPS.filter(([cat]) => all.some(r => inGroup(r, cat))).length
         ? DIST_GROUPS.filter(([cat]) => all.some(r => inGroup(r, cat))) : DIST_GROUPS.slice(0, 1)) : DIST_GROUPS;
-      const nc = rows => rows.filter(r => r.nep_category === NC_COURSE || r.nep_category === PG_NC ||
+      const nc = LAW ? rows => rows.filter(r => r.nep_category === LAW.no_credit).length || ""
+        : rows => rows.filter(r => r.nep_category === NC_COURSE || r.nep_category === PG_NC ||
         (num(r.credits) === 0 && r.nep_category !== NC_AUDIT)).length || "";
       const audit = rows => rows.filter(r => r.nep_category === NC_AUDIT).length || "";
       // the PG Course Matrix: Mandatory Non-Credit (a count) before TOTAL CREDITS,
@@ -4034,9 +4072,9 @@
 
       // --- classification of credits (a PG programme's too: the same columns, its own semesters)
       if (wants("classification")) {
-      const t1 = el("table", "cd-table");
+      const t1 = el("table", "cd-table" + (LAW ? " is-law" : ""));
       const h = el("tr");
-      (IS_PG ? ["Semester", ...COLS.map(g => g[1]), "Mandatory Non-Credit", "TOTAL CREDITS"]
+      (IS_PG || LAW ? ["Semester", ...COLS.map(g => g[1]), LAW ? "No Credit courses" : "Mandatory Non-Credit", "TOTAL CREDITS"]
         : ["Semester", ...COLS.map(g => g[1]), "Total Credits",
            "No. of Mandatory Non-Credit Course/s", "No. of Mandatory Non-Credit Audit Course"])
         .forEach(x => h.appendChild(el("th", x === "Semester" ? null : "num", x)));
@@ -4050,9 +4088,9 @@
         tr.appendChild(el("td", null, String(sem)));
         COLS.forEach(([cat]) => tr.appendChild(el("td", "num",
           fmt(sumBy(rows.filter(r => inGroup(r, cat)), r => num(r.credits))))));
-        if (IS_PG) tr.appendChild(el("td", "num", String(nc(rows))));
+        if (IS_PG || LAW) tr.appendChild(el("td", "num", String(nc(rows))));
         tr.appendChild(el("td", "num cd-strong", fmt(sumBy(rows, r => num(r.credits)))));
-        if (!IS_PG) {
+        if (!IS_PG && !LAW) {
           tr.appendChild(el("td", "num", String(nc(rows))));
           tr.appendChild(el("td", "num", String(audit(rows))));
         }
@@ -4102,9 +4140,9 @@
         const all = sumBy(counted, r => num(r.credits));
         const totTd = el("td", "num", fmt(all));
         ugcMark(totTd, all, deg, "total");
-        if (IS_PG) tot.appendChild(el("td", "num", String(nc(counted))));
+        if (IS_PG || LAW) tot.appendChild(el("td", "num", String(nc(counted))));
         tot.appendChild(totTd);
-        if (!IS_PG) {
+        if (!IS_PG && !LAW) {
           tot.appendChild(el("td", "num", String(nc(counted))));
           tot.appendChild(el("td", "num", String(audit(counted))));
         }
@@ -4138,6 +4176,8 @@
           "Totals in red are outside the UGC Table 2 credits set by the Office — point at one to see the rule."));
       }
       }
+      // Law: one student's hours and credits, by specialisation
+      if (LAW && wants("classification")) lawHours(box, all);
       // the UGC Table 2 check: a button at the top of the Classification of Credits
       if (wants("classification")) ugcCheck(all);
       if (!wants("summary")) return;
@@ -4274,6 +4314,297 @@
       if (e.detail === "semester_structure") paint();
     });
     paint();
+  }
+
+  // ------------------------------------------------------------------- Law
+  /* Law only (app/law.py): the Curriculum as the School of Law's Course
+     Matrix has it. What is worked out here — hours, the check, the total
+     marks, each specialisation's hours — is worked out the same way there. */
+
+  const lawTxt = v => String(v == null ? "" : v).trim();
+  const lawSpecs = () => ((state.details || {}).minor_streams || []).map(lawTxt).filter(Boolean);
+  const lawNoCredit = r => r.nep_category === LAW.no_credit;
+  function lawShort(name) {
+    const hit = Object.keys(LAW.short).find(k => k.toLowerCase() === lawTxt(name).toLowerCase());
+    if (hit) return LAW.short[hit];
+    const w = (lawTxt(name).match(/[\p{L}]+/gu) || []).filter(x => !["and", "of", "the", "in", "for", "law"].includes(x.toLowerCase()));
+    return w.slice(0, 3).map(x => x[0]).join("").toUpperCase() || lawTxt(name).slice(0, 3);
+  }
+  function lawSpec(name) {
+    const s = lawTxt(name) ? lawShort(name) : "Common";
+    const known = ["Common", "Cl", "IP", "CC", "CA"].includes(s);
+    const b = el("span", "law-sp law-sp-" + (known ? s : "own"), s);
+    b.title = lawTxt(name) || "Every student";
+    return b;
+  }
+  // Total = CA + ESE (empty when both are); a No Credit course has 0 credits
+  function lawSettle(row) {
+    const ca = num(row.cia), ese = num(row.ese);
+    const total = ca === null && ese === null ? "" : (ca || 0) + (ese || 0);
+    let changed = false;
+    if ((row.total_marks ?? "") !== total) { row.total_marks = total; changed = true; }
+    if (lawNoCredit(row) && row.credits !== 0) { row.credits = 0; changed = true; }
+    return changed;
+  }
+  const lawWeek = r => ["l", "t", "p", "e"].every(k => num(r[k]) === null) ? null
+    : ["l", "t", "p", "e"].reduce((a, k) => a + (num(r[k]) || 0), 0);
+  function lawCalc(kind, r) {
+    const wk = lawWeek(r);
+    if (kind === "spec") {
+      if (!isSlot(r) || !slotFresh(r)) return lawSpec("");
+      const n = slotCourses(r).length;
+      return el("span", "small muted", n ? `${n} course${n === 1 ? "" : "s"}` : "Optional");
+    }
+    if (kind === "week") return el("span", null, wk === null ? "–" : fmt(wk));
+    if (kind === "sem") return el("span", null, wk === null ? "–" : fmt(wk * LAW.weeks));
+    if (kind === "total") return el("span", null, r.total_marks === "" || r.total_marks == null ? "–" : String(r.total_marks));
+    const cr = num(r.credits), w = (CTX.calc || {}).weights || {};
+    if (wk === null || cr === null || lawNoCredit(r)) return el("span", null, "–");
+    const due = (num(r.l) || 0) * w.lecture + (num(r.t) || 0) * w.tutorial + (num(r.p) || 0) * w.practical + (num(r.e) || 0) * w.experiential;
+    const ok = Math.abs(due - cr) < 0.01;
+    const s = el("span", ok ? "law-ok" : "law-off", ok ? "✓" : "!");
+    s.title = ok ? "The hours make the credits" : `These hours make ${fmt(Math.round(due * 100) / 100)} credits (P in 2s, E in 3s)`;
+    s.setAttribute("aria-label", s.title);
+    return s;
+  }
+  // over the structure: the specialisations' short names, and the fill button
+  function lawTop(host) {
+    const bar = el("div", "law-top");
+    const key = el("div", "law-key");
+    lawSpecs().forEach(n => {
+      const x = el("span");
+      x.appendChild(lawSpec(n));
+      x.appendChild(document.createTextNode(" " + n));
+      key.appendChild(x);
+    });
+    bar.appendChild(key);
+    if (LAW.fill && !CTX.readonly) {
+      const b = el("button", "btn btn-ghost btn-sm law-fill", "Fill from the LL.M. matrix");
+      b.type = "button";
+      b.title = "Puts in the courses, their PO mapping and the POs of the School of Law's Course Matrix. What you typed stays.";
+      b.addEventListener("click", lawFill);
+      bar.appendChild(b);
+    }
+    if (bar.lastChild !== key || key.childNodes.length) host.appendChild(bar);
+  }
+  // fills only what is empty: a course already entered keeps what is typed in it
+  function lawFill() {
+    const F = LAW.fill, S = rows("semester_structure"), K = rows("minors");
+    const blank = v => v === "" || v == null;
+    const typed = S.filter(r => lawTxt(r.course_title) || lawTxt(r.course_code) || lawTxt(r.nep_category));
+    if (typed.length && !window.confirm(`Your ${typed.length} course row${typed.length === 1 ? " stays" : "s stay"} as typed. Courses of the LL.M. matrix that are not in your list are added, and only empty boxes are filled. Go on?`)) return;
+    S.splice(0, S.length, ...typed);
+    if (!state.details || typeof state.details !== "object") state.details = {};
+    if (!state.profile || typeof state.profile !== "object") state.profile = {};
+    const mine = lawPos().map(p => p[1]);
+    // the sheet's levels belong to the sheet's POs: not to a department's own
+    const samePos = !mine.length || mine.join("\n") === F.po.join("\n");
+    if (!mine.length) state.profile.programme_outcomes = F.po.slice();
+    const have = lawSpecs();
+    state.details.minor_streams = have.concat(F.specs.filter(x => !have.some(h => h.toLowerCase() === x.toLowerCase())));
+    const same = (r, c) => (lawTxt(r.course_code) && lawTxt(r.course_code).toUpperCase() === c.code.toUpperCase()) ||
+      lawTxt(r.course_title).toLowerCase() === c.title.toLowerCase();
+    let added = 0;
+    const put = (r, c) => {
+      ["semester", "l", "t", "p", "e", "credits"].forEach(k => { if (blank(r[k])) r[k] = c[k]; });
+      if (blank(r.cia) && blank(r.ese)) { r.cia = c.cia; r.ese = c.ese; }
+      if (blank(r.nep_category)) r.nep_category = c.category;
+    };
+    const map = (r, c) => { if (samePos) r.po_map = Object.assign({}, c.po_map, r.po_map); };
+    const groups = {};
+    F.courses.forEach(c => {
+      if (!c.dse) {
+        let r = S.find(x => same(x, c));
+        if (!r) { r = { course_code: c.code, course_title: c.title }; S.push(r); added++; }
+        if (blank(r.course_code)) r.course_code = c.code;
+        put(r, c);
+        map(r, c);
+        return;
+      }
+      if (S.some(x => same(x, c))) return;            // entered as a row of its own
+      if (!groups[c.dse]) {
+        // this DSE's row: the one that has one of its courses, or the same one of that semester
+        const nth = new Set(F.courses.filter(x => x.dse && x.semester === c.semester && x.dse < c.dse).map(x => x.dse)).size;
+        const inSem = S.filter(x => isSlot(x) && slotFresh(x) && num(x.semester) === c.semester);
+        const kin = F.courses.filter(x => x.dse === c.dse);
+        let r = S.find(x => isSlot(x) && x.slot_id && K.some(k => k.slot_id === x.slot_id && kin.some(y => same(k, y)))) || inSem[nth];
+        if (!r) { r = { nep_category: SLOTS.category }; S.push(r); }
+        if (!r.slot_id) r.slot_id = "s" + Math.random().toString(36).slice(2, 10);
+        put(r, c);
+        groups[c.dse] = r;
+      }
+      const r = groups[c.dse], kids = K.filter(k => k.slot_id === r.slot_id);
+      let k = kids.find(x => same(x, c));
+      if (!k && kids.some(x => lawTxt(x.minor_title).toLowerCase() === c.spec.toLowerCase())) return;   // the department's own course
+      if (!k) {
+        k = { minor_title: c.spec, course_code: c.code, course_title: c.title, slot_id: r.slot_id };
+        K.push(k);
+        added++;
+      }
+      map(k, c);
+    });
+    S.forEach(lawSettle);
+    syncSlots();
+    touch();
+    slotRedraw();
+    if (window.Toast) window.Toast.success(`${added} course${added === 1 ? "" : "s"} of the LL.M. matrix added. Check them; Undo takes them back.`, { title: "Filled" });
+  }
+
+  // --- the PO mapping: [["PO1", its words]] for each PO described under 1.A
+  function lawPos() {
+    const v = (state.profile || {}).programme_outcomes;
+    const items = Array.isArray(v) ? v.map(x => lawTxt(x && typeof x === "object" ? x.text : x)) : lawTxt(v) ? lawTxt(v).split("\n").map(lawTxt).filter(Boolean) : [];
+    return items.map((t, i) => [`PO${i + 1}`, t]).filter(p => p[1]);
+  }
+  // each course entered, with the row that keeps its mapping
+  function lawCourses() {
+    const out = [];
+    rows("semester_structure").forEach(r => {
+      if (!r) return;
+      if (isSlot(r) && !lawTxt(r.course_code)) slotCourses(r).filter(c => lawTxt(c.course_title) || lawTxt(c.course_code)).forEach(c => out.push([c, c.minor_title]));
+      else if (lawTxt(r.course_title) || lawTxt(r.course_code)) out.push([r, ""]);
+    });
+    return out;
+  }
+  // a PO taken out: the ones after it move up in every course's mapping
+  function lawPoGone(n) {
+    rows("semester_structure").concat(rows("minors")).forEach(r => {
+      if (!r || !r.po_map) return;
+      const now = {};
+      Object.keys(r.po_map).forEach(k => {
+        const i = Number(k.slice(2));
+        if (i !== n) now[`PO${i > n ? i - 1 : i}`] = r.po_map[k];
+      });
+      r.po_map = now;
+    });
+  }
+  function renderLawPo(section, host) {
+    const LV = [["", "·"], ["H", "H"], ["M", "M"], ["L", "L"], ["-", "–"]];
+    const box = el("div", "law-po-box");
+    host.appendChild(box);
+    const paintSel = s => { s.className = "law-lv law-lv-" + (s.value === "-" ? "none" : s.value || "todo"); };
+    let seen = null;
+    function draw() {
+      const pos = lawPos(), list = lawCourses();
+      const key = JSON.stringify([pos, list.map(([r, s]) => [r.course_code, r.course_title, s])]);
+      if (key === seen) return;
+      seen = key;
+      box.textContent = "";
+      if (!pos.length || !list.length) {
+        box.appendChild(el("p", "pl-empty", !pos.length ? "Add the POs under 1.A first; each becomes a column here."
+          : "Add the courses in the programme structure first; each becomes a row here."));
+        return;
+      }
+      const left = el("span", "law-po-left");
+      const counts = {};
+      const count = () => {
+        const n = list.filter(([r]) => pos.some(([k]) => !(r.po_map || {})[k])).length;
+        left.textContent = n ? `${n} of ${list.length} courses yet to be mapped` : `All ${list.length} courses are mapped`;
+        left.classList.toggle("is-ok", !n);
+        const rest = box.querySelector(".law-rest");
+        if (rest) rest.hidden = !n;
+        LV.slice(1).forEach(([v]) => pos.forEach(([k]) => { counts[v + k].textContent = String(list.filter(([r]) => (r.po_map || {})[k] === v).length); }));
+      };
+      const bar = el("div", "law-top");
+      bar.appendChild(left);
+      if (!CTX.readonly) {
+        const rest = el("button", "btn btn-ghost btn-sm law-rest", "Mark the empty ones –");
+        rest.type = "button";
+        rest.title = "Every box still empty becomes “–”, no mapping";
+        rest.addEventListener("click", () => {
+          list.forEach(([r]) => pos.forEach(([k]) => { r.po_map = r.po_map || {}; if (!r.po_map[k]) r.po_map[k] = "-"; }));
+          seen = null;
+          touch();
+        });
+        bar.appendChild(rest);
+      }
+      box.appendChild(bar);
+      const t = el("table", "cd-table law-po");
+      const hr = el("tr");
+      hr.appendChild(el("th", null, "Course"));
+      hr.appendChild(el("th", null, "For"));
+      pos.forEach(([k, words]) => { const th = el("th", "num", k); th.title = words; hr.appendChild(th); });
+      const head = el("thead");
+      head.appendChild(hr);
+      t.appendChild(head);
+      const tb = el("tbody");
+      list.forEach(([r, spec]) => {
+        const tr = el("tr");
+        const c = el("td", "law-po-course");
+        c.appendChild(el("strong", null, lawTxt(r.course_code)));
+        c.appendChild(document.createTextNode(" " + lawTxt(r.course_title)));
+        tr.appendChild(c);
+        const f = el("td");
+        f.appendChild(lawSpec(spec));
+        tr.appendChild(f);
+        pos.forEach(([k]) => {
+          const td = el("td", "num");
+          const s = el("select");
+          LV.forEach(([v, n]) => s.appendChild(new Option(n, v)));
+          s.value = (r.po_map || {})[k] || "";
+          s.disabled = !!CTX.readonly;
+          s.setAttribute("aria-label", `${lawTxt(r.course_code) || lawTxt(r.course_title)}, ${k}`);
+          paintSel(s);
+          s.addEventListener("change", () => {
+            r.po_map = Object.assign({}, r.po_map, { [k]: s.value });
+            if (!s.value) delete r.po_map[k];
+            paintSel(s);
+            count();
+            touch();
+          });
+          td.appendChild(s);
+          tr.appendChild(td);
+        });
+        tb.appendChild(tr);
+      });
+      [["H", "High"], ["M", "Medium"], ["L", "Low"], ["-", "No mapping"]].forEach(([v, name]) => {
+        const tr = el("tr", "total");
+        const td = el("td", null, name);
+        td.colSpan = 2;
+        tr.appendChild(td);
+        pos.forEach(([k]) => { counts[v + k] = el("td", "num"); tr.appendChild(counts[v + k]); });
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb);
+      const w = el("div", "rt-wrap");
+      w.appendChild(t);
+      box.appendChild(w);
+      count();
+    }
+    draw();
+    refreshers.push(draw);
+  }
+
+  function lawHours(box, all) {
+    const names = lawSpecs();
+    rows("minors").forEach(c => { const n = lawTxt(c && c.minor_title); if (n && !names.includes(n)) names.push(n); });
+    if (!names.length) return;
+    const t = el("table", "cd-table is-law");
+    const hr = el("tr");
+    [["Specialisation", ""], ["Notional hours", "num"], ["Credits", "num"]].forEach(([h, c]) => hr.appendChild(el("th", c, h)));
+    const head = el("thead");
+    head.appendChild(hr);
+    t.appendChild(head);
+    const tb = el("tbody");
+    names.forEach(n => {
+      // the common courses, and each DSE that has a course for it
+      const own = all.filter(r => {
+        const kids = isSlot(r) && slotFresh(r) ? slotCourses(r) : [];
+        return !kids.length || kids.some(k => [n, ""].includes(lawTxt(k.minor_title)));
+      });
+      const tr = el("tr");
+      const td = el("td");
+      td.appendChild(lawSpec(n));
+      td.appendChild(document.createTextNode(" " + n));
+      tr.appendChild(td);
+      tr.appendChild(el("td", "num cd-strong", fmt(own.reduce((a, r) => a + (lawWeek(r) || 0) * LAW.weeks, 0))));
+      tr.appendChild(el("td", "num", fmt(own.reduce((a, r) => a + (num(r.credits) || 0), 0))));
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb);
+    const w = el("div", "rt-wrap law-hours-wrap");
+    w.appendChild(t);
+    box.appendChild(w);
   }
 
   // ------------------------------------------------------------ credit matrix
@@ -7386,7 +7717,7 @@
   /* A wide table is easier to fill in on the whole screen. Expand lifts the
      section itself into a large pop-up — the same inputs, still saving as
      you type — and Close (or Esc) puts it back where it was. */
-  const WIDE_SECTIONS = ["table", "credit_distribution", "credit_matrix", "revision_summary"];
+  const WIDE_SECTIONS = ["table", "law_po", "credit_distribution", "credit_matrix", "revision_summary"];
   let expanded = null;
 
   function expandable(block, heading, title) {
@@ -7554,6 +7885,8 @@
         renderRevisionSummary(section, block);
       } else if (section.type === "credit_distribution") {
         renderCreditDistribution(section, block);
+      } else if (section.type === "law_po") {
+        renderLawPo(section, block);
       } else if (section.type === "programme_list") {
         renderProgrammeList(section, block);
       } else if (section.display === "cards") {
@@ -7613,7 +7946,7 @@
               const raw = (state[sec] || {})[name];
               if (Array.isArray(raw)) {
                 const ns = raw.map(x => String(x || "").trim()).filter(Boolean);
-                return ns.length ? "Minors: " + ns.join(" / ") : "";
+                return ns.length && !LAW ? "Minors: " + ns.join(" / ") : "";
               }
               const v = String(raw || "").trim();
               const tag = CTX.no_degree_tag ? "" : TAGS[(state.details || {}).degree_level];   // FET: no Honours with Research
@@ -8619,7 +8952,7 @@
       // to add the skill mapping: not one of the three times
       const free = ro.dataset.skills !== "0";
       const left = Number(ro.dataset.left) - 1;
-      const msg = (free ? "Open this submitted Syllabus to add its skill mapping? Submit it again when you are done.\n\n"
+      const msg = (free ? `Open this submitted ${LAW ? "Curriculum to add its PO" : "Syllabus to add its skill"} mapping? Submit it again when you are done.\n\n`
         : "Open this submitted stage for editing again? Submit it again when you are done.\n\n") +
         (free ? "This does not use one of your three “Edit again” times." : left > 0 ? `You can do this ${left} more time${left === 1 ? "" : "s"} after this.`
                   : "This is the last time you can open it yourself — after that, ask the Office of Academic Affairs.") +

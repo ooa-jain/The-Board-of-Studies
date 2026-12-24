@@ -138,7 +138,7 @@ def programme_batches(programme=None, s=None, dept=None) -> list:
     asked only for semesters it does not have (Sem 5–6, Sem 7), and keeps a
     batch's semesters up to its last; a UG programme has them all."""
     existing = batches(s, dept)["existing"]
-    last = programme_semesters(programme) if programme else None
+    last = ((programme or {}).get("batch_semesters") or programme_semesters(programme)) if programme else None
     if not last:
         return existing
     out = []
@@ -468,6 +468,10 @@ def curriculum_degree(data, catalogue_degree="", department=None):
     deg = str(details.get("degree_level") or "")
     if deg and not details.get("_degree_auto"):
         return deg
+    if catalogue_degree == "PG" and not deg:
+        from .law import default_length, is_law
+        if is_law(department):                        # Law's LL.M.: one year, as its Course Matrix
+            return default_length(data)
     if _DEGREE_LEVEL.get(catalogue_degree):           # a PG programme of the catalogue
         return deg or _DEGREE_LEVEL[catalogue_degree]
     if department is not None and is_fet(department) and not deg.startswith("PG"):
@@ -496,6 +500,11 @@ def programmes_of(submission: dict, department: dict | None = None):
         from .schema import LAW_UG, is_law_ug
         if is_law_ug({**p, "degree_level": row["degree_level"]}):
             row["degree_level"] = LAW_UG          # Law: 10 semesters
+        from .law import applies, is_law
+        if applies(department, row["degree_level"]):
+            row["law"] = True                     # Law's own Curriculum (app/law.py)
+        if is_law(department) and p.get("degree") == "PG":
+            row["batch_semesters"] = 4            # its earlier batches ran two years: they stay
         row["specialisation"] = details.get("specialisation", "")
         row["batch"] = details.get("batch", "")
         row["degree_tag"] = degree_tag(row["degree_level"])
@@ -652,7 +661,11 @@ def apply_defaults(stage_key, data, programme=None, flow=False):
         or (programme or {}).get("degree_level")
     stage = for_level(STAGE_BY_KEY.get(stage_key) or {}, deg)
     if stage_key == "prog_curriculum":
-        data = category_groups(data, deg, flow=flow)
+        law = bool((programme or {}).get("law"))
+        data = category_groups(data, deg, flow=flow, law=law)
+        if law:
+            from .law import rows_ready
+            data = rows_ready(data)
     elif stage.get("existing_batch"):
         data = category_groups(data, deg, "batch_courses", flow=flow)
 
@@ -662,6 +675,8 @@ def apply_defaults(stage_key, data, programme=None, flow=False):
         if isinstance(raw, list):
             # the minors: "Minors: Analytics / Digital Marketing"
             names = [str(x).strip() for x in raw if str(x or "").strip()]
+            if (programme or {}).get("law"):
+                return ""                    # Law's specialisations are listed in its own Annexure
             return ("Minors: " + " / ".join(names)) if names else ""
         v = str(raw or "").strip()
         if name == "programme_name":
@@ -904,6 +919,29 @@ def open_for_skills(stage_key, state) -> list:
     return skill_gaps(state.get("data"))
 
 
+def open_for_po(stage_key, state, programme=None) -> list:
+    """Law: what the PO mapping of a submitted Curriculum still needs."""
+    if (state or {}).get("status") != "submitted" or stage_key != "prog_curriculum" or not (programme or {}).get("law"):
+        return []
+    from .law import po_gaps
+    return po_gaps(state.get("data"), programme.get("level") == "PG")
+
+
+def po_to_add(submission, department=None) -> list:
+    """Law's Curricula submitted before the PO mapping was asked, for the
+    department's reminder: [{code, name, key, title, left}]."""
+    from .law import is_law
+    if (submission or {}).get("status") == "sealed" or not is_law(department):
+        return []
+    out = []
+    for p in programmes_of(submission, department):
+        left = open_for_po("prog_curriculum", programme_stage_state(submission, p["programme_code"], "prog_curriculum"), p)
+        if left:
+            out.append({"code": p["programme_code"], "name": p.get("programme_name") or p["programme_code"],
+                        "key": "prog_curriculum", "title": STAGE_BY_KEY["prog_curriculum"]["title"], "left": len(left)})
+    return out
+
+
 def skills_to_add(submission, department=None) -> list:
     """The Syllabi submitted before their skill mapping was done, for the
     department's reminder: [{code, name, key, title, left}]. None once the
@@ -942,6 +980,10 @@ def reopen_by_department(dept_code, academic_year, stage_key, programme_code=Non
         return None, "Only a submitted stage can be opened again."
     # to add the skill mapping it was submitted without: not one of the three
     free = bool(open_for_skills(stage_key, state))
+    if not free and stage_key == "prog_curriculum":
+        dept = get_db().departments.find_one({"dept_code": dept_code})
+        prog = next((p for p in programmes_of(sub, dept) if p["programme_code"] == programme_code), None)
+        free = bool(open_for_po(stage_key, state, prog))         # Law: to add its PO mapping
     if reopens_left(state) <= 0 and not free:
         return None, (f"You have already opened this stage again {REOPEN_LIMIT} times. "
                       "Ask the Office of Academic Affairs to send it back.")

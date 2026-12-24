@@ -603,7 +603,9 @@ def _dashboard_ctx():
             (f" · {c['programme_code']}" if c.get("programme_code") else "")
     from .queries import unseen_replies
     query_replies = unseen_replies(dept["dept_code"])
-    from .workflow import skills_to_add
+    from .workflow import po_to_add, skills_to_add
+    po_todo = [{**t, "url": url_for("dept.stage", stage_key=t["key"], programme_code=t["code"])}
+               for t in po_to_add(sub, dept)]
     skill_todo = [{**t, "url": url_for("dept.stage", stage_key=t["key"], programme_code=t["code"])}
                   for t in skills_to_add(sub, dept)]
     drive = None                      # no Drive import on the live portal
@@ -622,7 +624,7 @@ def _dashboard_ctx():
                           "done": all(st["status"] == "submitted" for st in needed),
                           "submitted": sum(st["status"] == "submitted" for st in needed), "parts": len(needed)})
     return dict(dept=dept, submission=sub, open_comments=open_comments, query_replies=query_replies,
-                person=_person(), skill_todo=skill_todo,
+                person=_person(), skill_todo=skill_todo, po_todo=po_todo,
                            prog_rows=prog_rows, prog_heads=prog_heads,
                            drive=drive and {"title": drive["title"],
                                             "folder": (drive.get("source") or {}).get("folder"),
@@ -768,6 +770,8 @@ def stage(stage_key, programme_code=None):
         pg = is_pg(course_deg)
         from .schema import batch_flow
         own_groups = batch_flow(dept, course_deg)          # FET: PCC, BSC … are shown as chosen
+        # Law's current batch: its own list too (an earlier batch of Law keeps the old one)
+        law_own = bool(programme.get("law")) and not stage_def.get("existing_batch")
         own = (data.get("batch_courses") or []) if stage_def.get("existing_batch") and isinstance(data, dict) else []
         # the programme structure's own courses, code → title, to match an
         # earlier batch's course to the current one of the same name
@@ -780,7 +784,7 @@ def stage(stage_key, programme_code=None):
                 if code.upper() not in course_map:
                     course_map[code.upper()] = {"semester": r.get("semester"),
                                                 "group": course_category(r.get("nep_category"), r.get("credits"),
-                                                                         flow=own_groups, pg=pg),
+                                                                         flow=own_groups or law_own, pg=pg, law=law_own),
                                                 "title": title}
         # the DSE basket's courses (the test department): grouped by track
         from .workflow import basket_courses
@@ -799,7 +803,7 @@ def stage(stage_key, programme_code=None):
                     if code.upper() not in course_map:
                         course_map[code.upper()] = {"semester": slot.get("semester"),
                                                     "group": course_category(slot.get("nep_category"),
-                                                                             slot.get("credits"), flow=own_groups, pg=pg),
+                                                                             slot.get("credits"), flow=own_groups or law_own, pg=pg, law=law_own),
                                                     "title": title, "track": label}
         # back to where the course link was clicked: the programme structure,
         # or an earlier batch's curriculum (its course list)
@@ -921,14 +925,19 @@ def stage(stage_key, programme_code=None):
     if stage_key == "prog_curriculum" and page_stage.get("level") != "PG":
         page_stage = with_slots(page_stage, mode)
         from .schema import no_top_dse, without_top_dse
-        if no_top_dse(dept):
+        if no_top_dse(dept) and not (programme or {}).get("law"):
             page_stage = without_top_dse(page_stage)    # Law and Allied Healthcare: no DSE box on top
         # Admin › Rules & UGC: no Honours — the 3-year degree only
         from .schema import honours_on, without_honours
         if not honours_on(dept):
             page_stage = without_honours(page_stage)
     if stage_key == "prog_curriculum":
-        data = category_groups(data, deg, flow=flow)
+        law = bool((programme or {}).get("law"))
+        data = category_groups(data, deg, flow=flow, law=law)
+        if law:
+            from .law import law_stage, rows_ready
+            page_stage = law_stage(page_stage, data, programme)
+            data = rows_ready(data)
         if flow:
             data = flow_rows(data)
     elif stage_def.get("existing_batch"):
@@ -1424,7 +1433,7 @@ def _reopen_info(sub, stage_def, state, status, programme):
     """The submitted page's "Edit again" button: where it posts and how many
     times are left; None where it does not show (not submitted, a container
     stage, or a sealed record)."""
-    from .workflow import REOPEN_LIMIT, open_for_skills, reopens_left
+    from .workflow import REOPEN_LIMIT, open_for_po, open_for_skills, reopens_left
     if status != "submitted" or stage_def.get("parts") or (sub or {}).get("status") == "sealed":
         return None
     if stage_def.get("parent") and not programme:
@@ -1434,7 +1443,9 @@ def _reopen_info(sub, stage_def, state, status, programme):
         kw["programme_code"] = programme["programme_code"]
     return {"url": url_for("dept.api_reopen", **kw), "left": reopens_left(state), "limit": REOPEN_LIMIT,
             # submitted without its skill mapping: opened to add it, not one of the three
-            "skills": len(open_for_skills(stage_def["key"], state))}
+            "skills": len(open_for_skills(stage_def["key"], state)),
+            # Law: submitted before the PO mapping was asked
+            "po": len(open_for_po(stage_def["key"], state, programme))}
 
 
 def _skill_tags(stage_key, programme):

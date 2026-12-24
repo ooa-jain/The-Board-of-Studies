@@ -924,11 +924,43 @@ def r_slot_courses(data, ctx, sk):
     have = {str(r.get("slot_id") or "") for r in rows}
     for sid, label, slot in slots:
         # a row with a course of its own (a pack's elective) is that course: it has no pop-up
+        # (Law's DSE, the Honours specialisation, may stay empty)
+        if ctx.get("law"):
+            continue
         if sid not in have and not str(slot.get("course_code") or "").strip():
             out.append(warn(f"{label} (semester {slot.get('semester') or '?'}) has no courses yet — "
                             f"open it from the programme structure (→ Courses) and add them.",
                             section=structure, row=None))
     return out
+
+
+def r_law_courses(data, ctx, sk):
+    """Law: a course's hours and credits are asked, unless it is a No Credit
+    course; a wrong hours split in the LL.B. is a note, not a stop."""
+    from .law import NO_CREDIT
+    w = U.DEFAULT_OTHER_RULES["credit_from_hours"]
+    out = []
+    for i, r in enumerate(_rows(data, sk)):
+        if r.get("nep_category") in NO_CREDIT:
+            continue
+        name = r.get("course_code") or r.get("course_title") or f"in row {i + 1}"
+        left = [k.upper() if len(k) == 1 else "Credits" for k in ("l", "t", "p", "e", "credits") if _num(r.get(k)) is None]
+        if left:
+            out.append(err(f"Course {name}: enter {', '.join(left)} — or choose No Credit if it carries none.",
+                           section=sk, row=i, field="l" if left[0] != "Credits" else "credits"))
+        elif ctx.get("flow"):
+            due = sum(_num(r.get(k)) * w[n] for k, n in (("l", "lecture"), ("t", "tutorial"), ("p", "practical"),
+                                                         ("e", "experiential")))
+            if abs(due - _num(r.get("credits"))) >= 0.01:
+                out.append(warn(f"Course {name}: L-T-P-E works out to {due:.3g} credits, and {_num(r.get('credits')):g} "
+                                f"is entered. You can still submit.", section=sk, row=i, field="credits"))
+    return out
+
+
+def r_law_po_map(data, ctx, sk):
+    """Law: each course entered is mapped to each programme outcome."""
+    from .law import po_gaps
+    return [err(m, section=sk) for m in po_gaps(data, not ctx.get("flow"))]
 
 
 RULES = {name[2:]: fn for name, fn in list(globals().items())
@@ -977,7 +1009,8 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
     if stage_key == "prog_curriculum" and ctx.get("track_mode"):
         from .schema import with_slots
         stage = with_slots(stage, ctx["track_mode"])
-    if stage_key == "prog_curriculum" and ctx.get("no_stream"):
+    law = bool(ctx.get("law")) and stage_key == "prog_curriculum"
+    if stage_key == "prog_curriculum" and ctx.get("no_stream") and not law:
         from .schema import without_top_dse
         stage = without_top_dse(stage)
     if stage_key == "prog_curriculum" and ctx.get("no_honours"):
@@ -987,10 +1020,13 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
         # an earlier batch of Sem 3–4: the Minor buckets (a PG programme's Specialisation Electives)
         from .schema import batch_has_slots, is_pg, with_batch_slots
         from .workflow import programme_batches
-        b = next((x for x in programme_batches({"degree_level": deg} if deg else None)
+        b = next((x for x in programme_batches({"degree_level": deg, "batch_semesters": ctx.get("batch_semesters")} if deg else None)
                   if x["key"] == stage_key), None)
         if b and batch_has_slots(b["semesters"]):
             stage = with_batch_slots(stage, "pg" if is_pg(deg) else "flow_plain" if as_current else "ugc")
+    if law:
+        from .law import law_stage
+        stage = law_stage(stage, data, {"programme_name": ctx.get("programme_name")})
     if stage.get("slots"):
         # whose slot rows these are: the department's mode, or a PG programme's own
         ctx["slot_mode"] = stage["slots"].get("mode")
@@ -999,7 +1035,7 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
     from .keyword_match import relax
     stage = relax(stage)
     if stage_key == "prog_curriculum":
-        data = category_groups(data, deg, flow=flow)
+        data = category_groups(data, deg, flow=flow, law=law)
     elif stage.get("existing_batch"):
         data = category_groups(data, deg, "batch_courses", flow=as_current)
 
@@ -1061,6 +1097,8 @@ def build_context(submission: dict, programme: dict | None = None, rules_doc: di
     if programme:
         deg = programme.get("degree_level")
         ctx["degree_level"] = deg
+        ctx["law"], ctx["programme_name"] = bool(programme.get("law")), programme.get("programme_name")
+        ctx["batch_semesters"] = programme.get("batch_semesters")
         # a "No UGC" department's UG programme: one flow, no UGC Table 2
         try:
             from .db import get_db

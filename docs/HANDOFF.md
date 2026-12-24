@@ -142,6 +142,15 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Law: the Curriculum follows the School of Law's Course Matrix** (Dec 2026). LL.M. and LL.B., current batch only.
+  `app/law.py` decides who gets it (`is_law`, `applies`) and `law_stage` changes the stage for both the page and the
+  check. One DSE row (Honours specialisation, optional) has a course for each specialisation, its credits count once;
+  category No Credit (stored as Mandatory Non-Credit / Mandatory Non-Credit Course, credits 0); CA and ESE any number
+  or empty, total worked out; hours a week and a semester, and the check, worked out; PO mapping (`po_map` on the row,
+  or on the DSE's course in `minors`) asked before submitting. A submitted Curriculum stays and is asked for it,
+  without using "Edit again". "Fill from the LL.M. matrix" (`app/data/llm_matrix.json`) fills only what is empty. An
+  LL.M. with no length chosen starts as 1 year. `law.matrix` gives the tables to the report, Word and Excel.
+
 - **The batches moved up one year** (Dec 2026). Current 2027–2028; 2026–2027 (Sem 3–4); 2025–2026 (Sem 5–6); FET only,
   2024–2025 (Sem 7–8, `FACULTY_BATCHES`). `app/batch_shift.py` runs from `_bootstrap`, once: each `prog_syllabus_bYYYY`
   goes to the next year as it is, with its versions, comments, updates, query links and "where you left off"; Programme

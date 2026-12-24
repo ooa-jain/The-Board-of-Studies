@@ -6845,6 +6845,115 @@ html[data-theme="dark"] .skr-side.is-prev {
   border-top: 1px solid #2e3542;
 }
 }
+html[data-theme="dark"] .law-sp-Common {
+  background: #191e28;
+  color: #aeb9ce;
+}
+html[data-theme="dark"] .law-sp-Cl {
+  background: #301310;
+  color: #dd8888;
+}
+html[data-theme="dark"] .law-sp-IP {
+  background: #161132;
+  color: #bdb4e4;
+}
+html[data-theme="dark"] .law-sp-CC {
+  background: #163421;
+  color: #88ddb1;
+}
+html[data-theme="dark"] .law-sp-CA {
+  background: #3a2e13;
+  color: #ffc966;
+}
+html[data-theme="dark"] .law-sp-own {
+  background: #112434;
+  color: #a9d0ef;
+}
+html[data-theme="dark"] .law-ok {
+  color: #88ddb1;
+}
+html[data-theme="dark"] .law-off {
+  background: #3a2e13;
+  color: #ffc966;
+}
+html[data-theme="dark"] .law-key {
+  color: #aeb9ce;
+}
+html[data-theme="dark"] table.rt th.law-auto,
+html[data-theme="dark"] table.rt td.law-auto {
+  background: #0f1928;
+}
+html[data-theme="dark"] table.rt td.law-auto {
+  color: #aeb9ce;
+}
+html[data-theme="dark"] .law-lv-H {
+  background: #1e55b8;
+  color: #ffffff;
+}
+html[data-theme="dark"] .law-lv-M {
+  background: #9fb8e4;
+  color: #a6c1f2;
+}
+html[data-theme="dark"] .law-lv-L {
+  background: #111d32;
+  color: #aeb9ce;
+}
+html[data-theme="dark"] .law-lv-none {
+  background: transparent;
+  color: #a4adbe;
+}
+html[data-theme="dark"] .law-po select.law-lv {
+  border: 1px solid #2d3a54;
+  background-image: none;
+}
+html[data-theme="dark"] .law-po select.law-lv option {
+  background: #121519;
+  color: #a6c1f2;
+}
+html[data-theme="dark"] .law-po select.law-lv-todo {
+  background: #29200e;
+  border-color: #e0a83c;
+  color: #ffc966;
+}
+html[data-theme="dark"] .law-po-left {
+  color: #ffc966;
+}
+html[data-theme="dark"] .law-po-left.is-ok {
+  color: #88ddb1;
+}
+html[data-theme="dark"] .law-table tr.law-sem td {
+  background: #1e55b8;
+  color: #ffffff;
+}
+html[data-theme="dark"] .law-table tr.law-dse td {
+  background: #0e182a;
+  color: #a6c1f2;
+}
+html[data-theme="dark"] tr.law-tot td {
+  background: #322911;
+  color: #a6c1f2;
+}
+@media (max-width: 760px) {
+html[data-theme="dark"] .law-cards tr {
+  border-bottom: 1px solid #2e3542;
+}
+html[data-theme="dark"] .law-cards td {
+  border: 0;
+  background: none;
+}
+html[data-theme="dark"] .law-cards td[data-label]::before {
+  color: #a4adbe;
+}
+html[data-theme="dark"] .law-cards tr.law-sem {
+  background: #1e55b8;
+}
+html[data-theme="dark"] .law-cards tr.law-dse {
+  background: #0e182a;
+}
+html[data-theme="dark"] .law-cards tr.law-tot {
+  background: #322911;
+}
+}
 
 /* ---- erp.css ---- */
 html[data-theme="dark"] body.erp {

@@ -313,12 +313,15 @@ def _pg_category(value, credits=None, title=""):
     return "Generic Core"
 
 
-def course_category(value, credits=None, title="", flow=False, pg=False):
+def course_category(value, credits=None, title="", flow=False, pg=False, law=False):
     """A course group as one of the course categories: a group already one of
     them stays; any other word (an older draft's, a pack's own) becomes the
     category it stands for. A course with no credits is counted as non-credit
     by its zero, whichever category it sits in. A PG programme's course is
-    one of the PG Course Matrix's six categories (PG_CATEGORIES)."""
+    one of the PG Course Matrix's six categories (PG_CATEGORIES). Law keeps
+    SEC in its LL.M. and No Credit in its LL.B. (app/law.py)."""
+    if law and str(value or "").strip() == ("Skill Enhancement Courses (SEC)" if pg else "Mandatory Non-Credit Course"):
+        return str(value).strip()
     if pg:
         return _pg_category(value, credits, title)
     v = str(value or "").strip()
@@ -1289,7 +1292,7 @@ def for_level(stage: dict, degree_level) -> dict:
     return with_slots(s, "pg")
 
 
-def category_groups(data: dict, degree_level, key="semester_structure", flow=False) -> dict:
+def category_groups(data: dict, degree_level, key="semester_structure", flow=False, law=False) -> dict:
     """A programme's structure (or an earlier batch's course list, with
     key="batch_courses") with every course group one of the course categories
     (an older draft's Discipline Specific Elective and the like are read as the
@@ -1306,7 +1309,7 @@ def category_groups(data: dict, degree_level, key="semester_structure", flow=Fal
         if isinstance(r, dict):
             r = dict(r)
             r["nep_category"] = course_category(r.get("nep_category"), r.get("credits"), r.get("course_title"),
-                                                flow=flow and not pg, pg=pg)
+                                                flow=flow and not pg, pg=pg, law=law)
             if pg:
                 r.pop("track", None)
         out.append(r)
@@ -1728,6 +1731,8 @@ def slot_kind(mode) -> dict:
     if mode == "pg":
         return {"category": PG_ELECTIVE, "label": "Specialisation Elective", "section": "minors", "tracks": False,
                 "word": "Stream"}
+    if mode == "law_pg":               # Law's LL.M.: the sheet's DSE 1, 2 … (app/law.py)
+        return {"category": PG_ELECTIVE, "label": "DSE", "section": "minors", "tracks": False, "word": "Specialisation"}
     if mode == "flow":
         return {"category": DSE, "label": "Track Specialisation", "section": "dse_basket", "tracks": True,
                 "word": "Track"}

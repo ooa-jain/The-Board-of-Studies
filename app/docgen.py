@@ -419,7 +419,7 @@ def _credits(rows):
     return sum(_num(r.get("credits")) or 0 for r in rows)
 
 
-def _profile_table(doc, cur, width, degree_level=None, programme_name=None):
+def _profile_table(doc, cur, width, degree_level=None, programme_name=None, law=False):
     from .schema import PG_REGULATIONS, for_level, is_pg
     prof = cur.get("profile") or {}
     details = cur.get("details") or {}
@@ -449,11 +449,11 @@ def _profile_table(doc, cur, width, degree_level=None, programme_name=None):
             continue
         if f["name"] == "duration_months":
             m = _num(value)
-            value = f"{_fmt(m / 12)} years / {_fmt(m)} months" if m else ""
+            value = f"{_fmt(m / 12)} {'year' if m == 12 else 'years'} / {_fmt(m)} months" if m else ""
         if f["name"] == "course_specialisation" and not value:
             minors = [str(x).strip() for x in (details.get("minor_streams") or []) if str(x or "").strip()] \
                 if isinstance(details.get("minor_streams"), list) else []
-            word = "Specialisation Elective streams" if is_pg(degree_level) else "Minors"
+            word = "Specialisations" if law else "Specialisation Elective streams" if is_pg(degree_level) else "Minors"
             value = " — ".join(x for x in (details.get("programme_name"), details.get("specialisation"),
                                           (f"{word}: " + " / ".join(minors)) if minors else "") if x)
         if value in (None, "") and f["name"] in defaults:
@@ -786,6 +786,96 @@ def _pg_category_table(doc, rows, width):
     _widths(t, [w] * len(heads))
 
 
+def _law_grid(doc, heads, title=None):
+    """A Law table's first rows: its title band and its heads, which repeat on each page."""
+    t = doc.add_table(rows=0, cols=len(heads))
+    _borders(t)
+    t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    if title:
+        _band(t, title, GREEN, size=10)
+    hr = t.add_row()
+    if not title:
+        hr._tr.get_or_add_trPr().append(OxmlElement("w:tblHeader"))
+    for i, h in enumerate(heads):
+        _write(hr.cells[i], h, bold=True, size=8.5, align=WD_ALIGN_PARAGRAPH.CENTER)
+        _shade(hr.cells[i], GREEN)
+    return t
+
+
+def _law_line(t, vals, left=(), bold=False, size=8.5, fill=None):
+    row = t.add_row()
+    # a course is not cut between two pages
+    row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
+    for i, v in enumerate(vals):
+        _write(row.cells[i], v if isinstance(v, str) else "–" if v is None else str(v), bold=bold, size=size,
+               align=None if i in left else WD_ALIGN_PARAGRAPH.CENTER)
+        if fill:
+            _shade(row.cells[i], fill)
+
+
+def _law_credits(doc, cur, width, pg):
+    """Law: credits by category, and each specialisation's hours and credits."""
+    from .law import matrix
+    m = matrix(cur, pg)
+    c = m["by_category"]
+    heads = ["Semester"] + c["heads"] + ["No Credit courses", "Total Credits"]
+    t = _law_grid(doc, heads, "Credits by category")
+    for x in c["rows"]:
+        _law_line(t, [x["sem"], *[v or "–" for v in x["values"]], x["no_credit"] or "–", x["credits"]], size=9)
+    _law_line(t, ["TOTAL", *c["total"]["values"], c["total"]["no_credit"] or "–", c["total"]["credits"]], bold=True, size=9)
+    _widths(t, [width / len(heads)] * len(heads))
+    if m["specs"]:
+        doc.add_paragraph()
+        t = _law_grid(doc, ["", "Specialisation", "Notional hours", "Credits"],
+                      "Hours and credits by specialisation")
+        for s in m["specs"]:
+            _law_line(t, [s["short"], s["name"], s["hours"], s["credits"]], left=(1,), size=9)
+        _widths(t, [width * x for x in (0.08, 0.5, 0.2, 0.2)])
+
+
+def _law_structure(doc, cur, width, pg):
+    """Law's structure, as its Course Matrix: hours and marks a course, and a
+    DSE's course for each specialisation under it; its credits count once."""
+    from .law import matrix
+    heads = ["Category", "Course Code", "Course Title", "For", "L", "T", "P", "E", "Credits", "Hrs / Week", "Hrs / Sem",
+             "CA", "ESE", "Total"]
+    t = _law_grid(doc, heads)
+    m = matrix(cur, pg)
+    for s in m["semesters"]:
+        _band(t, f"SEMESTER {s['roman']}", NAVY, color="FFFFFF")
+        for x in s["lines"]:
+            note = " — a course for each specialisation" if x["kids"] else " — Honours specialisation (optional)"
+            _law_line(t, [x["label"], x["code"], x["title"] + (note if x["dse"] else ""), "" if x["dse"] else "Common",
+                          x["l"], x["t"], x["p"], x["e"], x["credits"], x["week"], x["hours"], x["ca"], x["ese"], x["total"]],
+                      left=(0, 1, 2), bold=x["dse"], fill=PALE if x["dse"] else None)
+            for k in x["kids"]:
+                _law_line(t, ["", k["code"], k["title"], k["short"]] + [""] * 10, left=(1, 2))
+        _law_line(t, ["Total", "", "", "", "", "", "", "", s["credits"], s["week"], s["hours"], "", "", s["total"]], bold=True)
+    _widths(t, [width * x for x in (0.10, 0.09, 0.33, 0.07, 0.03, 0.03, 0.03, 0.03, 0.055, 0.055, 0.055, 0.04, 0.04, 0.045)])
+    if m["specs"]:
+        _para(doc, " · ".join(f"{s['short']}: {s['name']}" for s in m["specs"]), size=8.5, align=WD_ALIGN_PARAGRAPH.LEFT)
+
+
+def _law_po(doc, cur, width, pg):
+    """Law: how strongly each course meets each programme outcome, and the count."""
+    from .law import matrix
+    m = matrix(cur, pg)
+    po = m["po"]
+    if not po:
+        return
+    _page_break(doc)
+    _para(doc, "PO Mapping of the Courses", bold=True, size=13, color=NAVY, after=4)
+    _para(doc, "H: High · M: Medium · L: Low · –: No mapping", size=9, after=4)
+    names = [k for k, _ in po["cols"]]
+    t = _law_grid(doc, ["Course Code", "Course Title", "For"] + names)
+    for x in po["rows"]:
+        _law_line(t, [x["code"], x["title"], x["short"], *[v if v in ("H", "M", "L") else "–" for v in x["levels"]]], left=(0, 1))
+    for name, ns in po["counts"]:
+        _law_line(t, ["", name, "", *ns], left=(1,), bold=True, fill=PALE)
+    each = 0.45 / len(names)
+    _widths(t, [width * 0.10, width * 0.37, width * 0.08] + [width * each] * len(names))
+
+
 @with_signoff
 def curriculum_docx(db, dept_code, year, programme_code):
     rec = programme_record(db, dept_code, year, programme_code)
@@ -795,9 +885,13 @@ def curriculum_docx(db, dept_code, year, programme_code):
     from .schema import category_groups, flow_rows, is_flow, is_pg
     deg = (cur.get("details") or {}).get("degree_level") or prog.get("degree_level")
     flow = is_flow(_dept) and not is_pg(deg)
-    cur = category_groups(cur, deg, flow=flow)
+    law = bool(prog.get("law"))
+    cur = category_groups(cur, deg, flow=flow, law=law)
     if flow:
         cur = flow_rows(cur)
+    if law:
+        from .law import rows_ready
+        cur = rows_ready(cur)
     if is_pg(deg):
         return _pg_curriculum_docx(prog, cur, deg)
     name, spec, batch = _title_line(prog, cur)
@@ -813,12 +907,14 @@ def curriculum_docx(db, dept_code, year, programme_code):
         # the minors on offer, under the title: Analytics / Digital Marketing / …
         _para(doc, _minor_line(cur), size=12)
     _para(doc, f"Programme Structure {batch}".strip(), bold=True, size=14, after=6)
-    _profile_table(doc, cur, width, programme_name=prog.get("programme_name"))
+    _profile_table(doc, cur, width, programme_name=prog.get("programme_name"), law=law)
 
     rows = [r for r in (cur.get("semester_structure") or [])
             if isinstance(r, dict) and _num(r.get("semester")) is not None]
     _page_break(doc)
-    if rows:
+    if rows and law:
+        _law_credits(doc, cur, width, pg=False)
+    elif rows:
         _classification_table(doc, rows, width, flow=flow)
     else:
         _para(doc, "Classification of Credits — the programme structure is not entered yet.",
@@ -827,7 +923,10 @@ def curriculum_docx(db, dept_code, year, programme_code):
     _page_break(doc)
     _para(doc, "Programme Structure", bold=True, size=13, color=NAVY, after=6)
     if rows:
-        _structure_table(doc, rows, width, flow=flow)
+        if law:
+            _law_structure(doc, cur, width, pg=False)
+        else:
+            _structure_table(doc, rows, width, flow=flow)
         doc.add_paragraph()
         _summary_table(doc, rows, width)
     else:
@@ -836,8 +935,10 @@ def curriculum_docx(db, dept_code, year, programme_code):
     from .schema import basket_title, track_mode
     # Minors in UGC (no track); the track annexure in the two track modes
     mode = track_mode(_dept, prog)          # Tracks and Sub-tracks: a BCA programme's only
+    if law and rows:
+        _law_po(doc, cur, width, pg=False)
     minors = [m for m in (cur.get("minors") or []) if isinstance(m, dict)] \
-        if mode in ("ugc", "flow_plain") else []
+        if mode in ("ugc", "flow_plain") and not law else []      # Law's DSE courses are in its structure
     if minors:
         _page_break(doc)
         _minors_table(doc, minors, width, (cur.get("details") or {}).get("minor_streams") or (),
@@ -870,22 +971,30 @@ def _pg_curriculum_docx(prog, cur, deg):
         _para(doc, f"Programme Structure {batch}".strip(), bold=True, size=14 if first else 12, after=6)
 
     heading(first=True)
-    _profile_table(doc, cur, width, deg, programme_name=prog.get("programme_name"))
+    _profile_table(doc, cur, width, deg, programme_name=prog.get("programme_name"), law=bool(prog.get("law")))
     rows = [r for r in (cur.get("semester_structure") or [])
             if isinstance(r, dict) and _num(r.get("semester")) is not None]
     if rows:
         doc.add_paragraph()
-        _pg_category_table(doc, rows, width)
+        if prog.get("law"):
+            _law_credits(doc, cur, width, pg=True)
+        else:
+            _pg_category_table(doc, rows, width)
         _page_break(doc)
         heading()
-        _pg_semester_tables(doc, rows, width)
+        if prog.get("law"):
+            _law_structure(doc, cur, width, pg=True)
+        else:
+            _pg_semester_tables(doc, rows, width)
         _page_break(doc)
         heading()
         _para(doc, "SUMMARY", bold=True, size=12, after=4)
         _summary_table(doc, rows, width, title=None)
         # the Specialisation Electives' courses, each in its slot (as a DSE annexure)
         from .schema import slot_rows
-        slots = {sid for sid, _, _ in slot_rows(rows, "pg")}
+        slots = {sid for sid, _, _ in slot_rows(rows, "pg")} if not prog.get("law") else set()
+        if prog.get("law"):
+            _law_po(doc, cur, width, pg=True)
         electives = [m for m in (cur.get("minors") or []) if isinstance(m, dict) and m.get("slot_id") in slots]
         if electives:
             _page_break(doc)
