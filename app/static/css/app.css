@@ -6291,3 +6291,29 @@ tr.law-tot td { background: #fff7e0; font-weight: 700; color: #0e2a5c; }
   .law-po-course { min-width: 130px; }
   .slot-panel.is-law .slot-title { min-width: 200px; }
 }
+
+/* ---------------------------------------------------- Progress mail (admin) */
+.pm-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.pm-steps form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pm-steps label { flex-basis: 100%; }
+.pm-steps input { flex: 1; min-width: 0; }
+.pm-steps p { margin: 8px 0 0; }
+.pm-previews { display: grid; gap: 8px; }
+.pm-previews summary { cursor: pointer; font-weight: 600; }
+.pm-frame { width: 100%; height: 480px; border: 1px solid #dde3ee; border-radius: 8px; margin-top: 8px; background: #f2f4f8; }
+.pm-all { display: inline-flex; align-items: center; gap: 6px; margin-left: 14px; }
+.pm-row { display: grid; grid-template-columns: 22px minmax(180px, 1.1fr) 2fr minmax(120px, .8fr); gap: 12px; padding: 10px 14px;
+  border-top: 1px solid var(--line); align-items: start; }
+.pm-row:first-child { border-top: 0; }
+.pm-row > input { margin-top: 4px; }
+.pm-name span, .pm-last .small { display: block; }
+.pm-to { display: inline-block; margin: 0 10px 2px 0; font-size: 13px; overflow-wrap: anywhere; }
+.pm-cc { overflow-wrap: anywhere; }
+.pm-last .q-mailtag { margin-top: 0; }
+.pm-none { padding: 12px 14px; margin: 0; }
+.pm-bar { position: sticky; bottom: 0; padding: 12px 0; background: var(--page, #f5f6f9); z-index: 2; }
+@media (max-width: 760px) {
+  .pm-steps { grid-template-columns: 1fr; }
+  .pm-row { grid-template-columns: 22px 1fr; }
+  .pm-row > :nth-child(n+3) { grid-column: 2; }
+}

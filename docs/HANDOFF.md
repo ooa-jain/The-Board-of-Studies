@@ -142,6 +142,11 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Progress mail** (Dec 2026). Admin › Progress mail (`app/progress_mail.py`): Bangalore departments that are complete get
+  a congratulations mail, those in progress a "let's finish it" mail with what is left; none to those yet to start or the
+  test login. To: HoD, SPOC 1, SPOC 2; CC as in the list. The Office uploads its two Excel files (credentials mailing
+  list, SPOC nominations); matched by username, SPOCs by department name; only names and addresses are kept
+  (`mail_list`). Test mail to one address; nothing goes out until Send is pressed.
 - **FET: semesters 1 to 10** (Dec 2026). "No Honours" cut a B.Tech's semester list at 6. `schema.honours_on` is always
   yes for FET, `schema.semester_limit` gives FET UG and Law UG 10 semesters (page and check); Rules & UGC shows "B.Tech —
   always 4 years" there. The programme list no longer shows "batch …" beside the degree.

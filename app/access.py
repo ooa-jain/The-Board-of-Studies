@@ -89,6 +89,8 @@ ENDPOINTS = {
     "query_mail_add": ("comments", "edit"), "query_mail_remove": ("comments", "edit"),
     "query_comment": ("comments", "edit"),
     "query_screenshot": ("comments", "view"),
+    "progress_mail": ("comments", "view"), "progress_mail_list": ("comments", "edit"),
+    "progress_mail_test": ("comments", "edit"), "progress_mail_send": ("comments", "edit"),
     "calendar": ("calendar", "view"),
     "flow": ("flow", "view"), "flow_data": ("flow", "view"), "flow_excel": ("flow", "view"),
     "updates": ("updates", "view"), "updates_json": ("updates", "view"), "updates_read": ("updates", "edit"),

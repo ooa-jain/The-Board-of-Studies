@@ -186,6 +186,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM9.5 8.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.4M12 14.5v.01"/></svg><span class="side-text">Queries</span>
       <b class="nav-bell-count" {% if not queries_open %}hidden{% endif %}>{{ queries_open if queries_open < 100 else '99+' }}</b>
     </a>{% endif %}
+    {% if can('comments') %}{{ side_link(url_for('admin.progress_mail'), 'Progress mail', 'M3 6h18v12H3zM3 7l9 6 9-6', ep == 'admin.progress_mail') }}{% endif %}
     {% if can('settings') %}{{ side_link(url_for('admin.app_settings'), 'Settings', 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2', ep in ('admin.app_settings', 'admin.rules', 'admin.keywords', 'admin.connectors', 'admin.audit_log', 'admin.storage') or ep.startswith('admin.team')) }}{% endif %}
     <button class="side-link side-install" type="button" id="app-install" hidden title="Install the portal as an app">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg><span class="side-text">Install app</span></button>
