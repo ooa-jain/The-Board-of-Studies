@@ -114,31 +114,42 @@ headings (every cell needs `data-label`). Check by eye.
 **5.3 A new rule must not undo what is already submitted.** Ask the department to add it, without using "Edit again".
 - Test: `test_skill_mandatory.py::test_a_submitted_syllabus_stays_and_asks_for_it`
 
-## 6. Law
+## 6. The test login
 
-**6.1 Law has its own Curriculum; no other department gets it.** `is_law` and `applies` in `app/law.py` are the one
+**6.1 Copy department brings the department's pages, not only its programme list.**
+- What went wrong: with the test login copying a department on UGC with track and No Honours, its Curriculum opened
+  empty, while the department's own page in the admin showed its courses. Only the programme list and school were
+  copied, and the test login's old Department Information kept its old programmes.
+- Rule: `copy_test_pages` in `app/admin.py` copies Department Information and every programme page (current and
+  earlier batches) as drafts, without uploads; the test programme stays. The real department is only read.
+- Test: `test_test_login.py::test_the_test_login_shows_the_copied_department_s_pages_as_they_are`
+- Test: `test_test_login.py::test_copying_another_department_replaces_the_test_login_s_pages`
+
+## 7. Law
+
+**7.1 Law has its own Curriculum; no other department gets it.** `is_law` and `applies` in `app/law.py` are the one
 place that decides it. It is for the current batch, LL.M. and LL.B. Allied Healthcare is not Law.
 - Test: `test_law_matrix.py::test_other_departments_are_as_they_were`
 - Test: `test_law_matrix.py::test_law_s_earlier_batches_do_not_change`
 
-**6.2 The DSE is the Honours specialisation and is optional.** Never make it needed for submitting.
+**7.2 The DSE is the Honours specialisation and is optional.** Never make it needed for submitting.
 - Test: `test_law_matrix.py::test_the_honours_specialisation_may_stay_empty`
 
-**6.3 CA and ESE in Law are any number, or empty.** They need not make 100. Other departments keep the 100 rule.
+**7.3 CA and ESE in Law are any number, or empty.** They need not make 100. Other departments keep the 100 rule.
 - Test: `test_law_matrix.py::test_marks_are_any_number_or_none`
 
-**6.4 No Credit and SEC must stay as chosen.**
+**7.4 No Credit and SEC must stay as chosen.**
 - What could go wrong: read without `law=`, a saved No Credit or SEC turns into a Core course.
 - Rule: whatever reads Law's categories passes `law=` (as `flow=` in 1.2).
 - Test: `test_law_matrix.py::test_no_credit_stays_and_adds_nothing`
 - Test: `test_law_matrix.py::test_the_filled_llm_submits_and_keeps_what_was_saved`
 
-## 7. Secrets
+## 8. Secrets
 
 - Passwords and keys live only in the server's `.env`. Never in the code, tests, documents, commits or chat.
 - If one is shared by mistake, change it on the server.
 
-## 8. Code
+## 9. Code
 
 - `none` is a reserved word in Jinja: do not use it as a macro argument or a loop variable.
 - A new admin page must be added to `access.ENDPOINTS`.
@@ -146,7 +157,7 @@ place that decides it. It is for the current batch, LL.M. and LL.B. Allied Healt
 - Look at the indentation after adding lines inside an `if`: lines below can move into the wrong block.
 - When words on a page change, change the tests that read them in the same commit.
 
-## 9. Finishing a change
+## 10. Finishing a change
 
 1. Run the nearest tests, then the full suite. Never skip or remove a test to make it pass.
 2. Open the page in a browser as the person who uses it, on a computer and on a phone.

@@ -1045,7 +1045,8 @@ def copy_test_department(db, copy_of, mode):
     """The test department takes on a real department's programmes (its own
     list, as the Office keeps it) and school, and the chosen mode:
     ugc (Minors), ugc_tracks (Minors and the DSE basket) or flow (No UGC,
-    DSE basket only). Nothing of the real department changes."""
+    DSE basket only). Nothing of the real department changes. Its pages
+    follow with copy_test_pages."""
     from .workflow import master_programmes
     src = db.departments.find_one({"dept_code": copy_of}) if copy_of != TEST_CODE else None
     mode = mode if mode in TEST_MODES else "flow"
@@ -1060,6 +1061,64 @@ def copy_test_department(db, copy_of, mode):
         if progs:
             upd["programmes_master"] = progs
     db.departments.update_one({"dept_code": TEST_CODE}, {"$set": upd})
+
+
+def _without_uploads(value):
+    """A page's data without its uploaded files: a file stays in its own
+    department's folder, so the test login would only show a broken link."""
+    def upload(v):
+        return isinstance(v, dict) and bool(v.get("stored")) and bool(v.get("name"))
+    if isinstance(value, dict):
+        return {k: _without_uploads(v) for k, v in value.items()
+                if not upload(v) and not (isinstance(v, list) and v and all(upload(x) for x in v))}
+    if isinstance(value, list):
+        return [_without_uploads(v) for v in value if not upload(v)]
+    return value
+
+
+def copy_test_pages(db, src, year):
+    """The test login's pages become the copied department's, as it has
+    filled them this year: Department Information (so its programmes offered)
+    and every page of every programme — Curriculum, Syllabus, earlier batches.
+    All are drafts, to try on, without uploaded files. The test programme
+    stays. The real department is only read. Returns how many programme pages
+    were copied."""
+    import copy
+    from .demo_dept import TEST_DEMO
+    from .workflow import programmes_of
+    demo = TEST_DEMO["programme_code"]
+    source = db.submissions.find_one({"dept_code": src["dept_code"], "academic_year": year}) or {}
+    test = get_or_create_submission(TEST_CODE, year)
+    at = now()
+
+    def page(data):
+        return {"data": _without_uploads(copy.deepcopy(data)), "status": "draft", "updated_at": at, "started_at": at}
+
+    programmes = {}
+    for code, parts in (source.get("programmes") or {}).items():
+        if not isinstance(parts, dict) or str(code).upper() == demo:
+            continue
+        pages = {k: page(st["data"]) for k, st in parts.items()
+                 if isinstance(st, dict) and isinstance(st.get("data"), dict)}
+        if pages:
+            programmes[code] = pages
+    copied = sum(len(p) for p in programmes.values())
+    if demo in (test.get("programmes") or {}):
+        programmes[demo] = test["programmes"][demo]
+    info = (source.get("stages") or {}).get("dept_info") or {}
+    data = page(info["data"])["data"] if isinstance(info.get("data"), dict) else {}
+    rows = data.get("programmes_offered")
+    if not isinstance(rows, list):
+        # the department has not saved its list yet: the programmes the Office keeps for it
+        rows = [{"programme_code": p["programme_code"], "programme_name": p["programme_name"],
+                 "degree": p.get("degree") or "UG", "source": "catalogue", "decision": "keep"}
+                for p in programmes_of(source, src)]
+    data["programmes_offered"] = [dict(TEST_DEMO)] + [
+        r for r in rows if isinstance(r, dict) and str(r.get("programme_code") or "").strip().upper() != demo]
+    db.submissions.update_one({"_id": test["_id"]}, {"$set": {
+        "programmes": programmes, "stages.dept_info": page(data),
+        "status": "in_progress", "updated_at": at}})
+    return copied
 
 
 def prepare_test_department(db):
@@ -1095,8 +1154,12 @@ def test_settings():
         flash("Choose a department and a mode.", "error")
         return redirect(url_for("admin.departments"))
     copy_test_department(db, copy_of, mode)
-    audit(_actor(), "test_login.settings", TEST_CODE, detail={"copy_of": copy_of, "mode": mode})
-    flash(f"The test login now copies {copy_of}, mode: {mode}. Sign in again to see it.", "success")
+    # its pages as the department filled them, to see them under the chosen mode
+    pages = copy_test_pages(db, db.departments.find_one({"dept_code": copy_of}), _year())
+    audit(_actor(), "test_login.settings", TEST_CODE, detail={"copy_of": copy_of, "mode": mode, "pages": pages})
+    flash(f"The test login now copies {copy_of}, mode: {mode}, with its programmes and the "
+          f"{pages} programme page{'s' if pages != 1 else ''} it has filled (as drafts, without uploads). "
+          "Sign in again to see it.", "success")
     return redirect(url_for("admin.departments"))
 
 
