@@ -114,7 +114,7 @@ headings (every cell needs `data-label`). Check by eye.
 **5.3 A new rule must not undo what is already submitted.** Ask the department to add it, without using "Edit again".
 - Test: `test_skill_mandatory.py::test_a_submitted_syllabus_stays_and_asks_for_it`
 
-## 6. The test login
+## 6. The test login and new departments
 
 **6.1 Copy department brings the department's pages, not only its programme list.**
 - What went wrong: with the test login copying a department on UGC with track and No Honours, its Curriculum opened
@@ -124,6 +124,14 @@ headings (every cell needs `data-label`). Check by eye.
   earlier batches) as drafts, without uploads; the test programme stays. The real department is only read.
 - Test: `test_test_login.py::test_the_test_login_shows_the_copied_department_s_pages_as_they_are`
 - Test: `test_test_login.py::test_copying_another_department_replaces_the_test_login_s_pages`
+
+**6.2 A department added to the master list must also reach the live portal.**
+- What could go wrong: `seed.py` is run by hand, so a new department stays in the code only. And made at every start, it
+  would come back after the Office removes it.
+- Rule: add its code to `ADDED_DEPTS` in `app/db.py`, its login name to `usernames.json`, its programmes to
+  `programmes.json`. It is made once, with a login. Never write its password anywhere.
+- Test: `test_interior_design.py::test_a_live_portal_gets_the_login_once`
+- Test: `test_interior_design.py::test_removed_by_the_office_it_does_not_come_back`
 
 ## 7. Law
 

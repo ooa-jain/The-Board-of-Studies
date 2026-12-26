@@ -225,6 +225,10 @@ SEED_DEPARTMENTS = [
      "Kochi", "Kochi Campus", "AD-KCH"),
     ("Faculty of Creativity and Design",
      "School of Design, Media and Creative Arts",
+     "Department of Interior Design",
+     "Bangalore", "JP Nagar Campus", "ID-JPN"),            # its own login (Office, December 2026)
+    ("Faculty of Creativity and Design",
+     "School of Design, Media and Creative Arts",
      "Jainology",
      "Bangalore", "Lalbagh Campus", "JAIN-KCH"),           # moved from Kochi
     ("Faculty of Creativity and Design",

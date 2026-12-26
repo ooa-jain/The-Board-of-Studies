@@ -142,6 +142,9 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Interior Design (JP Nagar) has its own login** (Dec 2026). `ID-JPN`, `BNG_sdmca_id`, with BSINTD and MSINTD; Art and
+  Design keeps both too (the Office's choice), so filled in both they count twice. `db._add_departments` creates it on
+  the live portal at the first start, once; its password is on Departments › Credential sheet.
 - **FET: semesters 1 to 10** (Dec 2026). "No Honours" cut a B.Tech's semester list at 6. `schema.honours_on` is always
   yes for FET, `schema.semester_limit` gives FET UG and Law UG 10 semesters (page and check); Rules & UGC shows "B.Tech —
   always 4 years" there. The programme list no longer shows "batch …" beside the degree.

@@ -4301,5 +4301,31 @@
   "school": "School of Design, Media and Creative Arts",
   "location": "JP Nagar Campus",
   "kochi": false
+ },
+ {
+  "programme_code": "BSINTD",
+  "year_introduced": "2009",
+  "category": "Independent",
+  "degree": "UG",
+  "programme_name": "Bachelor of Science (Honours / Honours with Research) in Interior Design",
+  "minors": "",
+  "department": "Department of Interior Design",
+  "faculty": "Faculty of Creativity and Design",
+  "school": "School of Design, Media and Creative Arts",
+  "location": "JP Nagar Campus",
+  "kochi": false
+ },
+ {
+  "programme_code": "MSINTD",
+  "year_introduced": "2025",
+  "category": "Independent",
+  "degree": "PG",
+  "programme_name": "Master of Science in Interior Design",
+  "minors": "",
+  "department": "Department of Interior Design",
+  "faculty": "Faculty of Creativity and Design",
+  "school": "School of Design, Media and Creative Arts",
+  "location": "JP Nagar Campus",
+  "kochi": false
  }
 ]

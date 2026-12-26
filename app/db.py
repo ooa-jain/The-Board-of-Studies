@@ -344,6 +344,37 @@ def _apply_master_changes(d):
         d.departments.update_one({"dept_code": code, "place": old}, {"$set": {"place": place, "campus": campus}})
 
 
+# departments the Office added to the master list after the portal went live
+ADDED_DEPTS = ("ID-JPN",)
+
+
+def _add_departments(d):
+    """A department new on the master list reaches a portal already in use,
+    with its login: once only, whichever worker starts first, and never again
+    if the Office removes it. A new, empty portal gets it from the master
+    list like every other department."""
+    if not d.departments.find_one({"test": {"$ne": True}}, {"_id": 1}):
+        return
+    for code in ADDED_DEPTS:
+        if not d.settings.update_one({"_id": "app", "added_depts": {"$ne": code}},
+                                     {"$addToSet": {"added_depts": code}}).modified_count:
+            continue                            # done before, or by another worker
+        try:
+            from .admin import _master_list
+            faculty, school, name, place, campus, _ = next(r for r in _master_list() if r[5] == code)
+            # already there, perhaps typed by the Office under a code of its own
+            if d.departments.find_one({"$or": [{"dept_code": code}, {"dept_name": name, "campus": campus}]}, {"_id": 1}):
+                continue
+            t = now()
+            d.departments.insert_one({"dept_code": code, "faculty": faculty, "school": school, "dept_name": name,
+                                      "place": place, "campus": campus, "active": True,
+                                      "created_at": t, "updated_at": t})
+        except Exception:
+            d.settings.update_one({"_id": "app"}, {"$pull": {"added_depts": code}})      # the next start tries again
+            raise
+        issue_department_login(d, d.departments.find_one({"dept_code": code}))
+
+
 def _bootstrap(app):
     d = _db
     if not d.settings.find_one({"_id": "app"}, {"_id": 1}):
@@ -365,6 +396,8 @@ def _bootstrap(app):
             _remove_demo(d)
             from .admin import prepare_test_department     # No UGC + B.Tech, to try tracks
             prepare_test_department(d)
+            with app.app_context():
+                _add_departments(d)
         except Exception:                 # never stop the portal from starting
             app.logger.exception("Could not bring the logins up to date")
     # the first admin — not a team member the Office added later

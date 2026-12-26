@@ -33,6 +33,11 @@ COLUMNS = {
 }
 
 
+# Interior Design (JP Nagar) has its own login; the workbook lists its
+# programmes under Art and Design, which keeps them too (Office, December 2026)
+ALSO_IN = {"BSINTD": "Department of Interior Design", "MSINTD": "Department of Interior Design"}
+
+
 def clean(v):
     if v is None:
         return ""
@@ -58,6 +63,8 @@ def main(path):
             continue
         rec["kochi"] = rec["kochi"].lower() == "yes"
         out.append(rec)
+    out += [{**r, "department": ALSO_IN[r["programme_code"]], "kochi": False}
+            for r in out if r["programme_code"] in ALSO_IN]
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

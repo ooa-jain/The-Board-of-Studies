@@ -209,7 +209,7 @@ def test_restore_every_department_after_removing_them(app, client):
     with app.app_context():
         db = get_db()
         n = db.departments.count_documents({})
-        assert n == 48
+        assert n == 49
         cse = db.departments.find_one({"dept_code": "CSE-JGC"})
         assert cse["username"] == "BNG_fet_cse" and re.fullmatch(r"[a-z0-9]{10}", cse["initial_password"])
         assert db.departments.find_one({"dept_code": "CSE-KCH"})["username"] == "KOC_scse_cse"
@@ -230,7 +230,7 @@ def test_usernames_follow_the_offices_sheet():
     import json
     from pathlib import Path
     names = json.loads((Path(__file__).parent.parent / "app" / "data" / "usernames.json").read_text())
-    assert len(names) == 48 and len(set(names.values())) == 48
+    assert len(names) == 49 and len(set(names.values())) == 49
     assert names["BG-JCR"] == "BNG_sos_btg" and names["CSE-KCH"] == "KOC_scse_cse"
     # three parts always; the sheet's repeats get a number, in the sheet's order
     assert all(u.count("_") == 2 for u in names.values())

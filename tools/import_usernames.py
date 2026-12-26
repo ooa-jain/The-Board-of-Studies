@@ -34,7 +34,8 @@ BY_CODE = {"MS-LBG": "BNG_cms_msug", "MS-CBS-SHR": "BNG_cms_mspg", "MS-KCH": "KO
            "CSE-JGC": "BNG_fet_cse", "ISE-JGC": "BNG_fet_ise",
            "BG-JCR": "BNG_sos_btg", "BG-KCH": "KOC_sos_btg", "CSI-JYN": "BNG_scsit_csit",
            "DESI-YLH": "BNG_sdmca_des", "ECON-JYN": "BNG_shss_eco",
-           "CERS-KCH": "BNG_shss_cerse", "JAIN-KCH": "BNG_sdmca_jain"}
+           "CERS-KCH": "BNG_shss_cerse", "JAIN-KCH": "BNG_sdmca_jain",
+           "ID-JPN": "BNG_sdmca_id"}              # not in the sheet: added by the Office, December 2026
 
 
 # departments the portal now names differently from the sheet
@@ -78,6 +79,8 @@ def main(path):
         user = CORRECTIONS.get(user, user)
         seen[user] += 1
         out[code] = BY_CODE.get(code) or (user if seen[user] == 1 else f"{user}{seen[user]}")
+    out.update({code: BY_CODE[code] for code in missing if code in BY_CODE})
+    missing = [code for code in missing if code not in BY_CODE]
     if len(set(out.values())) != len(out):
         dupes = [u for u, n in Counter(out.values()).items() if n > 1]
         sys.exit(f"still repeated: {dupes}")
