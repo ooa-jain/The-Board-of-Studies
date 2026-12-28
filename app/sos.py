@@ -134,8 +134,8 @@ def stream_name(course) -> str:
 
 
 TRACKS_FIELD = {
-    "name": "sos_tracks", "label": "Tracks and streams", "type": "sos_tracks", "wide": True, "max_items": 12,
-    "help": "Add each track the programme offers, then the streams under it. "
+    "name": "sos_tracks", "label": "Name of the tracks", "type": "sos_tracks", "wide": True, "max_items": 12,
+    "help": "Type a track's name and click Add, then add the streams under it. "
             "Their courses are typed in each Minor's pop-up, in the programme structure below.",
 }
 

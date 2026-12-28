@@ -5672,7 +5672,21 @@ table.sheet .bta-sel.is-auto, table.sheet .co-pick.is-auto > .co-sum { border-st
 .st-head { display: grid; grid-template-columns: 28px minmax(0, 1fr) 28px; gap: 8px; align-items: center; width: 100%; }
 .st-head input { font-weight: 700; }
 .st-stream { display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 8px; align-items: center; width: 100%; padding-left: 36px; }
-.st-card > .btn { margin-left: 36px; }
+.st-grid:empty, .st-streams:empty { display: none; }
+.st-streams { display: grid; gap: 8px; width: 100%; }
+.st-add-wrap { width: 100%; max-width: 510px; }
+.st-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.st-say { display: block; font-size: .82rem; color: #b45309; }
+.st-say:not(:empty) { margin-top: 4px; }
+.st-card > .st-add-wrap { padding-left: 36px; padding-right: 36px; }
+.st-card.is-hit, .st-stream.is-hit { animation: st-hit 1s ease; border-radius: 12px; }
+@keyframes st-hit { 30% { box-shadow: 0 0 0 3px #f59e0b88; } }
+@media (prefers-reduced-motion: no-preference) {
+  .st-card.is-new, .st-stream.is-new { animation: st-in .38s cubic-bezier(.2, .9, .3, 1.15) backwards; }
+  .st-card.is-out, .st-stream.is-out { animation: st-out .2s ease forwards; pointer-events: none; }
+  @keyframes st-in { from { opacity: 0; transform: translateY(14px) scale(.96); } }
+  @keyframes st-out { to { opacity: 0; transform: scale(.95); } }
+}
 .st-loose-box { width: 100%; }
 .st-loose-box:empty { display: none; }
 .st-loose { border: 1px solid #f0c9a6; border-radius: 12px; background: #fff8f1; padding: 10px 14px; display: grid; gap: 8px; width: 100%; }

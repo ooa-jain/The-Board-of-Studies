@@ -144,7 +144,7 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 - **School of Sciences: tracks and pop-ups** (Dec 2026). UG programmes of the School of Sciences, both places
   (`app/sos.py`; `applies` decides, `sos_stage` changes the form for the page and the check). Current batch: Programme
-  details › Tracks and streams (`details.sos_tracks`), and the Minor pop-up asks Track and Stream (`minors.track_name`,
+  details › Name of the tracks (`details.sos_tracks`; type a name, Add, its card comes in, streams added inside it), and the Minor pop-up asks Track and Stream (`minors.track_name`,
   `minor_title`). Every batch: Major (DSE), SEC (TD/PCL) and Multi-Disciplinary open a pop-up with code, title, L-T-P-E,
   credits, CA and ESE (`choice_courses`, joined to its row by `slot_id`); all have the same credits, counted once. The row
   carries its first course's figures so that totals are right. Shown in Annexure II, Syllabus, report, Word and Excel.

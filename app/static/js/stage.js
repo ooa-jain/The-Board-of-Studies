@@ -838,13 +838,18 @@
     if (c && tidy(c.minor_title) === stream && !tidy(c.track_name)) c.track_name = track;
   });
   function sosTracks(def, value, onChange) {
-    const tree = sosTree();
+    // kept as objects while on the page, so that a card or a line can be added
+    // or taken away without drawing the others again
+    const tree = sosTree().map(t => ({ name: t.name, streams: t.streams.filter(tidy).map(name => ({ name })) }))
+      .filter(t => tidy(t.name) || t.streams.length);
     let loose = sosLoose();
     const ro = !!CTX.readonly;
+    const max = def.max_items || 12;
     const box = el("div", "st-box");
+    const grid = el("div", "st-grid");
     const looseBox = el("div", "st-loose-box");
     const changed = () => {
-      sosStore(tree, loose);
+      sosStore(tree.map(t => ({ name: t.name, streams: t.streams.map(x => x.name) })), loose);
       onChange(state.details.sos_tracks);
       window.dispatchEvent(new CustomEvent("stage:buckets"));
     };
@@ -857,83 +862,137 @@
       list.forEach(c => all.splice(all.indexOf(c), 1));
       return true;
     };
-    const field = (v, ph, label, onIn) => {
+    const field = (v, ph, onIn) => {
       const i = el("input");
       i.type = "text";
       i.value = v;
       i.placeholder = ph;
-      i.setAttribute("aria-label", label);
+      i.setAttribute("aria-label", ph);
       i.disabled = ro;
       i.addEventListener("input", () => onIn(i.value));
       return i;
     };
-    const cross = (title, go) => {
+    const cross = (what, name, go) => {
       const x = el("button", "ol-x", "×");
       x.type = "button";
-      x.title = title;
-      x.setAttribute("aria-label", title);
+      x.title = `Remove ${what}`;
+      x.setAttribute("aria-label", `Remove ${tidy(name) || what}`);
       x.addEventListener("click", go);
       return x;
     };
-    const plus = (text, go) => {
-      const b = el("button", "btn btn-ghost btn-sm", text);
-      b.type = "button";
-      b.addEventListener("click", go);
-      return b;
+    // the new ones come in one after the other; the others stay still
+    const enter = (node, n) => {
+      node.classList.add("is-new");
+      node.style.animationDelay = `${n * 90}ms`;
+      node.addEventListener("animationend", () => node.classList.remove("is-new"), { once: true });
     };
-    function draw() {
-      box.textContent = "";
-      const grid = el("div", "st-grid");
-      tree.forEach((t, i) => {
-        const card = el("div", "st-card");
-        const head = el("div", "st-head");
-        head.appendChild(el("span", "nl-num", String(i + 1)));
-        head.appendChild(field(t.name, "Track name", `Track ${i + 1}`, v => {
-          mine(t.name).forEach(c => { c.track_name = tidy(v); });
-          t.name = v;
-          drawLoose();
-          changed();
-        }));
-        if (!ro) head.appendChild(cross(`Remove ${tidy(t.name) || "this track"}`, () => {
-          if (!remove("track", t.name, mine(t.name))) return;
-          tree.splice(i, 1);
-          draw();
-          changed();
-        }));
-        card.appendChild(head);
-        t.streams.forEach((s, k) => {
-          const line = el("div", "st-stream");
-          line.appendChild(field(s, "Stream name", `Track ${i + 1}, stream ${k + 1}`, v => {
-            mine(t.name, t.streams[k]).forEach(c => { c.minor_title = tidy(v); });
-            t.streams[k] = v;
-            changed();
-          }));
-          if (!ro) line.appendChild(cross(`Remove ${tidy(s) || "this stream"}`, () => {
-            if (!remove("stream", t.streams[k], mine(t.name, t.streams[k]))) return;
-            t.streams.splice(k, 1);
-            draw();
-            changed();
-          }));
-          card.appendChild(line);
+    const leave = node => {
+      node.classList.add("is-out");
+      setTimeout(() => node.remove(), 200);
+    };
+    const flash = node => {
+      node.classList.remove("is-hit");
+      void node.offsetWidth;
+      node.classList.add("is-hit");
+    };
+    /* A box to type names in, and its Add button. Enter adds too, commas part
+       several names, and a name still in the box when it is left is added. */
+    function adder(what, list, room, add) {
+      const wrap = el("div", "st-add-wrap");
+      const line = el("div", "st-add");
+      const i = el("input");
+      i.type = "text";
+      i.placeholder = `Type a ${what} name`;
+      i.setAttribute("aria-label", `Type a ${what} name`);
+      const b = el("button", what === "track" ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm", "Add");
+      b.type = "button";
+      b.setAttribute("aria-label", `Add the ${what}`);
+      const say = el("span", "st-say");
+      say.setAttribute("role", "status");
+      const go = () => {
+        if (!box.isConnected) return;        // the page was drawn again
+        const names = i.value.split(",").map(tidy).filter(Boolean);
+        i.value = "";
+        say.textContent = "";
+        const twice = [], over = [];
+        let n = 0;
+        names.forEach(name => {
+          const there = list().find(x => tidy(x.name).toLowerCase() === name.toLowerCase());
+          if (there) { twice.push(name); flash(there.node); return; }
+          if (list().length >= room) { over.push(name); return; }
+          add(name, n);
+          n += 1;
         });
-        if (!ro) card.appendChild(plus("+ Add stream", () => {
-          t.streams.push("");
-          draw();
-          const all = box.querySelectorAll(".st-card")[i].querySelectorAll(".st-stream input");
-          all[all.length - 1].focus();
-        }));
-        grid.appendChild(card);
+        if (over.length) { i.value = over.join(", "); say.textContent = `Only ${room} can be added`; }
+        else if (twice.length) say.textContent = `Already added: ${twice.join(", ")}`;
+        if (n) { drawLoose(); changed(); }
+      };
+      b.addEventListener("click", () => { go(); i.focus(); });
+      // the button takes no focus from the box, so its click is the one that adds
+      b.addEventListener("mousedown", ev => ev.preventDefault());
+      i.addEventListener("keydown", ev => {
+        if (ev.key !== "Enter" || ev.isComposing) return;
+        ev.preventDefault();
+        go();
       });
-      if (tree.length) box.appendChild(grid);
-      else if (ro) box.appendChild(el("p", "small muted", "No tracks entered."));
-      if (!ro && tree.length < (def.max_items || 12)) box.appendChild(plus("+ Add track", () => {
-        tree.push({ name: "", streams: [] });
-        draw();
-        const all = box.querySelectorAll(".st-head input");
-        all[all.length - 1].focus();
+      i.addEventListener("input", () => { say.textContent = ""; });
+      i.addEventListener("blur", go);
+      line.appendChild(i);
+      line.appendChild(b);
+      wrap.appendChild(line);
+      wrap.appendChild(say);
+      return wrap;
+    }
+    const number = () => tree.forEach((t, i) => { t.num.textContent = String(i + 1); });
+
+    function addStream(t, x, n) {
+      const line = el("div", "st-stream");
+      x.node = line;
+      line.appendChild(field(x.name, "Stream name", v => {
+        mine(t.name, x.name).forEach(c => { c.minor_title = tidy(v); });
+        x.name = v;
+        changed();
       }));
-      box.appendChild(looseBox);
-      drawLoose();
+      if (!ro) line.appendChild(cross("this stream", x.name, () => {
+        if (!t.streams.includes(x) || !remove("stream", x.name, mine(t.name, x.name))) return;
+        t.streams.splice(t.streams.indexOf(x), 1);
+        leave(line);
+        changed();
+      }));
+      t.list.appendChild(line);
+      if (n !== undefined) enter(line, n);
+    }
+    function addCard(t, n) {
+      const card = el("div", "st-card");
+      t.node = card;
+      t.num = el("span", "nl-num");
+      t.list = el("div", "st-streams");
+      const head = el("div", "st-head");
+      head.appendChild(t.num);
+      head.appendChild(field(t.name, "Track name", v => {
+        mine(t.name).forEach(c => { c.track_name = tidy(v); });
+        t.name = v;
+        drawLoose();
+        changed();
+      }));
+      if (!ro) head.appendChild(cross("this track", t.name, () => {
+        if (!tree.includes(t) || !remove("track", t.name, mine(t.name))) return;
+        tree.splice(tree.indexOf(t), 1);
+        leave(card);
+        number();
+        drawLoose();
+        changed();
+      }));
+      card.appendChild(head);
+      card.appendChild(t.list);
+      t.streams.forEach(x => addStream(t, x));
+      if (!ro) card.appendChild(adder("stream", () => t.streams, 40, (name, k) => {
+        const x = { name };
+        t.streams.push(x);
+        addStream(t, x, k);
+      }));
+      grid.appendChild(card);
+      if (n !== undefined) enter(card, n);
     }
     // the minors named before the tracks, each to be put under one
     function drawLoose() {
@@ -953,10 +1012,14 @@
           sel.addEventListener("change", () => {
             const t = tree[Number(sel.value)];
             if (sel.value === "" || !t) return;
-            t.streams = t.streams.filter(x => tidy(x)).concat([s]);
             loose = loose.filter(x => x !== s);
             sosPlace(s, tidy(t.name));
-            draw();
+            if (!t.streams.some(x => tidy(x.name) === s)) {
+              const x = { name: s };
+              t.streams.push(x);
+              addStream(t, x, 0);
+            }
+            drawLoose();
             changed();
           });
           line.appendChild(sel);
@@ -965,7 +1028,19 @@
       });
       looseBox.appendChild(card);
     }
-    draw();
+
+    if (!ro) box.appendChild(adder("track", () => tree, max, (name, n) => {
+      const t = { name, streams: [] };
+      tree.push(t);
+      addCard(t, n);
+      number();
+    }));
+    else if (!tree.length) box.appendChild(el("p", "small muted", "No tracks entered."));
+    tree.forEach(t => addCard(t));
+    number();
+    box.appendChild(grid);
+    box.appendChild(looseBox);
+    drawLoose();
     return box;
   }
   // a Minor's pop-up in the current batch: Track, Stream, code and title
@@ -985,7 +1060,7 @@
     sosLoose().forEach(s => { if (!draft.some(d => d.stream === s)) draft.push({ track: "", stream: s, code: "", title: "", fixT: false, fixS: true }); });
     if (!draft.length) draft.push({ track: "", stream: "", code: "", title: "" });
     body.appendChild(el("p", "slot-help", `The course each track and stream offers in ${label}. Semester, L-T-P-E and credits are this row's. ` +
-      "A track or stream typed here is added to Programme details › Tracks and streams."));
+      "A track or stream typed here is added to Programme details › Name of the tracks."));
     const listOf = (id, names) => {
       const dl = el("datalist");
       dl.id = id;

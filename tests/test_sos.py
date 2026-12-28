@@ -93,6 +93,7 @@ def test_tracks_are_for_the_current_batch_only(app, client):
     stage, _d = _open(client, "prog_curriculum")
     fields = {f["name"]: f for f in next(s for s in stage["sections"] if s["key"] == "details")["fields"]}
     assert "sos_tracks" in fields and fields["minor_streams"]["hidden"] and stage["choice"]["tracks"]
+    assert fields["sos_tracks"]["label"] == "Name of the tracks" and "click Add" in fields["sos_tracks"]["help"]
     for key in BATCHES:
         stage, _d = _open(client, key)
         assert not stage["choice"]["tracks"] and "sos_tracks" not in json.dumps(stage["sections"]), key

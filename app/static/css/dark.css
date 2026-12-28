@@ -6085,6 +6085,9 @@ html[data-theme="dark"] .st-card {
   border: 1px solid #2e3542;
   background: #121519;
 }
+html[data-theme="dark"] .st-say {
+  color: #f8a96d;
+}
 html[data-theme="dark"] .st-loose {
   border: 1px solid #5e4732;
   background: #281b0d;
