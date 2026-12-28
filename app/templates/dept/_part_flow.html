@@ -64,8 +64,8 @@
 <nav class="pflow-batches" aria-label="Batches">
   <span class="pflow-batches-k">Batch</span>
   <a class="pflow-batch{{ ' is-here' if not on_older }}" href="{{ url_for('dept.stage', stage_key='prog_curriculum', programme_code=code) }}"
-     {% if not on_older %}aria-current="true"{% endif %}>Current{% if cur and cur.tag %} · {{ cur.tag }}{% endif %}</a>
-  <span class="pflow-batches-k is-sub">Earlier</span>
+     {% if not on_older %}aria-current="true"{% endif %} title="The current batch">{{ cur.tag if cur and cur.tag else 'Current' }}</a>
+  <span class="pflow-batches-line" aria-hidden="true"></span>
   {% for ob in older %}
   <a class="pflow-batch is-{{ ob.status }}{{ ' is-here' if ob.key == here }}" href="{{ url_for('dept.stage', stage_key=ob.key, programme_code=code) }}"
      {% if ob.key == here %}aria-current="true"{% endif %} title="Batch of {{ ob.tag }}{% if ob.sems %} · {{ ob.sems }}{% endif %} — {{ words.get(ob.status, ob.status) }}"><i class="pmap-dot"></i>{{ ob.tag }}{% if ob.sems %}<small class="pflow-sems">{{ ob.sems }}</small>{% endif %}</a>

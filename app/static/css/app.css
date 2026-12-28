@@ -2167,6 +2167,12 @@ input.is-sum-off, input.is-sum-off:focus { border-color: #c0392b; background: #f
 .hint-pop[hidden] { display: none; }
 .hint-title { color: #0e2a5c; font-size: .8rem; }
 .hint-line { color: #44536b; }
+.tab-fill { display: inline-flex; align-items: center; gap: 8px; justify-self: start; margin-top: 6px; padding: 5px 12px 5px 6px;
+  border: 1px solid var(--line); border-radius: 999px; background: #fff; color: #0e2a5c; font: inherit; font-size: .8rem; font-weight: 600; line-height: 1.2; cursor: pointer; }
+.tab-fill[hidden] { display: none; }
+.tab-fill kbd { padding: 3px 8px; border-radius: 999px; background: #e8eefb; font: inherit; font-size: .74rem; }
+.tab-fill:hover { border-color: #1d4ed8; }
+.is-typing { border-color: #1d4ed8 !important; }
 .hint-ok { justify-self: start; margin-top: 2px; padding: 3px 10px; border-radius: 999px;
   background: #dff3e4; color: #1f6b44; font-weight: 700; }
 .hint-use {
@@ -4972,7 +4978,7 @@ table.sheet .bta-sel.is-empty { color: #98a2b3; font-weight: 400; }
   border: 1px solid var(--line); border-radius: 999px; background: var(--surface, #fff); }
 .pflow-batches-k { padding: 0 4px 0 6px; font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
   color: var(--ink-soft, #5b6474); }
-.pflow-batches-k.is-sub { margin-left: 6px; padding-left: 10px; border-left: 1px solid var(--line); }
+.pflow-batches-line { width: 1px; height: 20px; margin: 0 4px; background: var(--line); }
 .pflow-batch { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
   font-size: .8rem; font-weight: 600; color: var(--ink, #1f2937); text-decoration: none; }
 .pflow-batch:hover { background: var(--ink-050, #eef1f6); }

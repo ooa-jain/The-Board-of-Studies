@@ -743,7 +743,7 @@ PROGRAMME_CURRICULUM = {
                 {"name": "eligibility", "label": "5. Eligibility", "type": "textarea",
                  "required": True, "rows": 3, "wide": True,
                  "placeholder": "For example: A student who has passed Level 4 / Class 12 "
-                                "schooling or its equivalent shall be eligible …"},
+                                "schooling or its equivalent shall be eligible …", "tab_fill": True},
                 {"name": "selection_procedure", "label": "6. Selection procedure", "type": "textarea",
                  "required": True, "rows": 2, "wide": True,
                  "prefill_text": DEFAULT_REGULATIONS["selection_procedure"]},
@@ -930,7 +930,8 @@ PROGRAMME_SYLLABUS = {
                 # kept from the earlier template, now optional
                 {"name": "pedagogy", "label": "Pedagogy", "type": "textarea",
                  "rows": 2, "placeholder": "Classrooms lecture, Case studies, Tutorial Classes, "
-                                           "Group discussion, Seminar & field work etc.,"},
+                                           "Group discussion, Seminar & field work etc.,",
+                 "tab_fill": True},
                 {"name": "skill_activities", "label": "Skill Development Activities", "type": "textarea",
                  "rows": 4, "placeholder": "1. …\n2. …  — one per line"},
             ],

@@ -2947,6 +2947,56 @@
     return zone;
   }
 
+  /* The University's wording put into its box: saved whole first, so that
+     leaving the page midway loses nothing, then shown word by word. A key, a
+     press or leaving the box shows the rest at once. */
+  function typeIn(input, text) {
+    input.value = text;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    if (input.tagName === "TEXTAREA" && input.scrollHeight > input.clientHeight) input.style.height = `${input.scrollHeight + 4}px`;
+    const words = text.match(/\s*\S+/g) || [];
+    if (words.length < 2 || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+    let n = 0, timer = null;
+    const ends = ["keydown", "pointerdown", "blur"];
+    const finish = () => {
+      clearInterval(timer);
+      input.value = text;
+      input.classList.remove("is-typing");
+      ends.forEach(e => input.removeEventListener(e, finish, true));
+    };
+    input.classList.add("is-typing");
+    input.value = "";
+    timer = setInterval(() => {
+      n += 1;
+      if (n >= words.length || !input.isConnected) { finish(); return; }
+      input.value = words.slice(0, n).join("");
+    }, Math.max(18, Math.min(90, 2200 / words.length)));
+    ends.forEach(e => input.addEventListener(e, finish, true));
+  }
+  /** Tab, or the small button under the box (a phone has no Tab key), puts the
+      grey wording in. Only in an empty box, while `showing` says so: otherwise
+      Tab goes to the next box and nothing comes in by mistake. */
+  function tabFill(input, wording, showing, byKey) {
+    const btn = el("button", "tab-fill");
+    btn.type = "button";
+    btn.appendChild(el("kbd", null, "Tab ⇥"));
+    btn.appendChild(el("span", null, "Add this wording"));
+    const can = () => !input.disabled && !input.readOnly && !input.value.trim() && showing();
+    const paint = () => { btn.hidden = !can(); };
+    const go = () => typeIn(input, wording());        // its input event hides the button
+    btn.addEventListener("mousedown", e => e.preventDefault());
+    btn.addEventListener("click", () => { if (can()) go(); });
+    input.addEventListener("keydown", e => {
+      if (e.key !== "Tab" || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || !can() || (byKey && !byKey())) return;
+      e.preventDefault();
+      go();
+    });
+    input.addEventListener("input", paint);
+    paint();
+    return { btn, paint };
+  }
+  const plainSample = t => String(t || "").replace(/^\s*For example:\s*/i, "").replace(/\s*…\s*$/, "").trim();
+
   /** A small "i" by a label whose box shows grey wording: hover or press it, or
       click into the box, and the whole wording is read in a card beside it. */
   // The sample wording stays out of the box until the "i" is clicked; then it
@@ -2964,12 +3014,20 @@
     const quiet = "Click ⓘ to see sample wording";
     input.placeholder = quiet;
     lab.appendChild(btn);
+    // the University's own wording can be put in; an example of a name cannot
+    const fill = !CTX.readonly && (def.prefill_text || def.tab_fill)
+      ? tabFill(input, () => def.prefill_text ? wording() : plainSample(wording()), () => btn.getAttribute("aria-pressed") === "true") : null;
+    if (fill) wrap.appendChild(fill.btn);
     btn.addEventListener("click", e => {
       e.preventDefault();
       const on = btn.getAttribute("aria-pressed") !== "true";
       btn.setAttribute("aria-pressed", on ? "true" : "false");
       btn.title = on ? "Hide sample wording" : "Show sample wording";
       input.placeholder = on ? wording() : quiet;
+      if (!fill) return;
+      fill.paint();
+      // ready for Tab; on a phone this would only bring the keyboard up
+      if (on && window.matchMedia && window.matchMedia("(hover: hover)").matches) input.focus({ preventScroll: true });
     });
   }
 
@@ -7301,7 +7359,16 @@
         const head = el("strong", "sh-lab", lab);
         if (opt) head.appendChild(el("span", "sh-opt", " (optional)"));
         td.appendChild(head);
-        td.appendChild(field(row, i, name));
+        const box = field(row, i, name);
+        td.appendChild(box);
+        // its grey wording always shows, so Tab adds it only once the box is pressed
+        const def = section.columns.find(c => c.name === name), inp = box.querySelector("textarea") || (box.matches("textarea") ? box : null);
+        if (def && def.tab_fill && inp && !CTX.readonly) {
+          let pressed = false;
+          inp.addEventListener("pointerdown", () => { pressed = true; });
+          inp.addEventListener("blur", () => { pressed = false; });
+          td.appendChild(tabFill(inp, () => plainSample(def.placeholder), () => true, () => pressed).btn);
+        }
         tr.appendChild(td);
         return tr;
       };
@@ -8540,8 +8607,7 @@
             return;
           }
           // standard wording is the placeholder: an empty box means "use it".
-          // A draft that still holds the wording word for word shows it the
-          // same way, so the department sees grey text it can type over.
+          // Wording the department put in (Tab) is its own text, and stays.
           if (f.prefill_text && f.type !== "fixed") {
             // never "required" on the page: empty is a valid answer here
             f = Object.assign({}, f, { placeholder: f.prefill_text, required: false });
@@ -8549,7 +8615,8 @@
               f.placeholder_fn = () => awardWording(f.prefill_text);
               f.placeholder = f.placeholder_fn();
             }
-            if (!CTX.readonly && String(state[section.key][f.name] || "").trim() === f.prefill_text.trim()) {
+            // item 12 of an old draft, before it named the programme: the grey text does
+            if (!CTX.readonly && f.placeholder !== f.prefill_text && String(state[section.key][f.name] || "").trim() === f.prefill_text.trim()) {
               state[section.key][f.name] = "";
             }
           }

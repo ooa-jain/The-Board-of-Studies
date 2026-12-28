@@ -190,12 +190,23 @@ move only when the department asks.
 - Test: `test_sos.py::test_a_course_typed_on_its_row_before_stays_there`
 - Test: `test_sos.py::test_minors_named_before_the_tracks_are_kept`
 
-## 9. Secrets
+## 9. Sample wording
+
+**9.1 Wording a department puts in with Tab is its own text, and stays.**
+- What went wrong: a box holding the University's wording word for word was emptied each time the page opened, so text
+  added with Tab would have gone on the next visit.
+- Rule: only item 12's old wording (from before it named the programme) is taken out. An empty box still means "use the
+  University's wording". Tab fills a box only when its grey wording shows and it is empty; never a box whose grey text is
+  an example of a name or a format (`tab_fill` or `prefill_text` says which can).
+- Test: `test_tab_wording.py::test_the_wording_put_in_stays_as_the_department_s_own`
+- Test: `test_tab_wording.py::test_the_wording_can_be_put_in_where_it_is_whole`
+
+## 10. Secrets
 
 - Passwords and keys live only in the server's `.env`. Never in the code, tests, documents, commits or chat.
 - If one is shared by mistake, change it on the server.
 
-## 10. Code
+## 11. Code
 
 - `none` is a reserved word in Jinja: do not use it as a macro argument or a loop variable.
 - A new admin page must be added to `access.ENDPOINTS`.
@@ -205,7 +216,7 @@ move only when the department asks.
 - Look at the indentation after adding lines inside an `if`: lines below can move into the wrong block.
 - When words on a page change, change the tests that read them in the same commit.
 
-## 11. Finishing a change
+## 12. Finishing a change
 
 1. Run the nearest tests, then the full suite. Never skip or remove a test to make it pass.
 2. Open the page in a browser as the person who uses it, on a computer and on a phone.

@@ -1630,6 +1630,20 @@ html[data-theme="dark"] .hint-title {
 html[data-theme="dark"] .hint-line {
   color: #aeb8cc;
 }
+html[data-theme="dark"] .tab-fill {
+  border: 1px solid #2e3542;
+  background: #121519;
+  color: #a6c1f2;
+}
+html[data-theme="dark"] .tab-fill kbd {
+  background: #101a30;
+}
+html[data-theme="dark"] .tab-fill:hover {
+  border-color: #1d4ed8;
+}
+html[data-theme="dark"] .is-typing {
+  border-color: #1d4ed8 !important;
+}
 html[data-theme="dark"] .hint-ok {
   background: #15381d;
   color: #88ddb1;
@@ -5094,8 +5108,8 @@ html[data-theme="dark"] .pflow-batches {
 html[data-theme="dark"] .pflow-batches-k {
   color: #afb8ca;
 }
-html[data-theme="dark"] .pflow-batches-k.is-sub {
-  border-left: 1px solid #2e3542;
+html[data-theme="dark"] .pflow-batches-line {
+  background: #20252e;
 }
 html[data-theme="dark"] .pflow-batch {
   color: #ced8e6;

@@ -142,6 +142,11 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Tab adds the sample wording; the batch bar has the years alone** (Dec 2026). In the Curriculum's regulations (items 5, 6,
+  7, 8, 10, 11, 12) the i shows the grey wording; Tab, or "Add this wording" under the box, puts it in word by word
+  (`tabFill`, `typeIn` in stage.js: saved whole first, then shown). Pedagogy in the Syllabus too, once its box is pressed.
+  The batch bar (`_part_flow.html`) no longer says "Current" and "Earlier". Every department.
+
 - **School of Sciences: tracks and pop-ups** (Dec 2026). UG programmes of the School of Sciences, both places
   (`app/sos.py`; `applies` decides, `sos_stage` changes the form for the page and the check). Current batch: Programme
   details › Name of the tracks (`details.sos_tracks`; type a name, Add, its card comes in, streams added inside it), and the Minor pop-up asks Track and Stream (`minors.track_name`,
