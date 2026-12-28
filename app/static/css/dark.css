@@ -6947,6 +6947,38 @@ html[data-theme="dark"] .law-cards tr.law-tot {
   background: #322911 !important;
 }
 }
+html[data-theme="dark"] .im-filter {
+  border: 1px solid #2e3542;
+}
+html[data-theme="dark"] .im-filter button {
+  border: 0;
+  background: #121519;
+  color: #ccd3e2;
+}
+html[data-theme="dark"] .im-filter button.is-on {
+  background: #1e58b8;
+  color: #ffffff;
+}
+html[data-theme="dark"] .im-what.is-skills {
+  color: #de9187;
+}
+html[data-theme="dark"] .im-what.is-tracks {
+  color: #ffca66;
+}
+html[data-theme="dark"] .im-why {
+  color: #de9187;
+}
+html[data-theme="dark"] .im-mail {
+  background: #0e1726;
+  color: #ccd3e2;
+  border: 1px solid #2e3542;
+}
+html[data-theme="dark"] .im-kind b {
+  color: #a9b0be;
+}
+html[data-theme="dark"] .im-bar {
+  background: #151923;
+}
 
 /* ---- erp.css ---- */
 html[data-theme="dark"] body.erp {

@@ -99,6 +99,15 @@ headings (every cell needs `data-label`). Check by eye.
 **4.2 A mail link to the query page must stop when it is old, forged or its address is removed.**
 - Test: `test_queries.py::test_a_desk_link_stops_when_forged_old_or_removed`
 
+**4.3 Incomplete mail speaks only of what is submitted and really left.**
+- Rule: `gaps` in `app/incomplete.py` decides it, for every batch. A programme with no tracks (PG, Law, Allied Healthcare,
+  Design, UGC without track) and a batch before Semester 5 are never asked for a track. A mail never opens or changes a
+  submitted page, and goes only to the addresses ticked. The Password column of the mailing list is never read.
+- Test: `test_incomplete_mail.py::test_a_programme_with_no_tracks_is_never_asked_for_one`
+- Test: `test_incomplete_mail.py::test_earlier_batches_are_looked_at_and_one_before_semester_5_has_no_track`
+- Test: `test_incomplete_mail.py::test_only_the_ticked_addresses_get_it`
+- Test: `test_incomplete_mail.py::test_the_list_keeps_addresses_and_never_a_password`
+
 ## 5. Skill mapping
 
 **5.1 A feature is for every department, programme and batch, not the Test login alone.**

@@ -6291,3 +6291,38 @@ tr.law-tot td { background: #fff7e0; font-weight: 700; color: #0e2a5c; }
   .law-po-course { min-width: 130px; }
   .slot-panel.is-law .slot-title { min-width: 200px; }
 }
+
+/* -------------------------------------------------- Incomplete mail (admin) */
+.im-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.im-steps > .card { margin: 0; }
+.im-steps form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.im-steps label { flex-basis: 100%; }
+.im-steps input { flex: 1; min-width: 0; }
+.im-steps p { margin: 8px 0 0; }
+.im-tools, .im-quick { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 12px; }
+.im-tools .spacer { flex: 1; }
+.im-filter { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.im-filter button { border: 0; background: #fff; color: #1d2433; padding: 8px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+.im-filter button.is-on { background: #0b3d91; color: #fff; }
+.im-quick label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
+.im-dept[hidden] { display: none; }
+.im-body { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; }
+.im-body > div { min-width: 0; }
+.im-body ul { margin: 4px 0 12px; padding-left: 20px; }
+.im-what { font-size: 13px; }
+.im-what.is-skills { color: #a33a2c; }
+.im-what.is-tracks { color: #8a5a00; }
+.im-why { color: #a33a2c; overflow-wrap: anywhere; }
+.im-body summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+.im-mail { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 13px; line-height: 1.5; background: #f7f9fc;
+  color: #1d2433; border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin: 8px 0; }
+.im-kind { margin-bottom: 10px; }
+.im-kind b { display: block; font-size: 12px; color: #5b6577; margin-bottom: 2px; }
+.im-kind label { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; padding: 3px 0; }
+.im-kind input { margin-top: 3px; flex: none; }
+.im-addr { overflow-wrap: anywhere; }
+.im-last .q-mailtag { margin-top: 0; }
+.im-bar { position: sticky; bottom: 0; padding: 12px 0; background: var(--page, #f5f6f9); z-index: 2; }
+@media (max-width: 760px) {
+  .im-steps, .im-body { grid-template-columns: 1fr; }
+}

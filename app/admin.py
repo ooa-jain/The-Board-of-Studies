@@ -3200,6 +3200,165 @@ def query_demo_mail():
     return back
 
 
+def _incomplete_rows():
+    """The departments (this person's own, never the test login) that submitted
+    with the skill mapping or a track left, with the mail and who can get it."""
+    from .access import place_of
+    from .incomplete import choices, compose, gaps, is_sending
+    db = get_db()
+    depts = [d for d in db.departments.find({"active": True, **scope_q()}).sort("dept_name", 1) if not d.get("test")]
+    subs = {s["dept_code"]: s for s in db.submissions.find({"academic_year": _year(), **scope_q()})}
+    recs = {m["dept_code"]: m for m in db.mail_list.find(scope_q())}
+    people = {}
+    for p in db.people.find(scope_q()).sort("last_seen", -1):
+        people.setdefault(p["dept_code"], []).append(p)
+    out = []
+    for d in depts:
+        code = d["dept_code"]
+        left = gaps(subs[code], d) if code in subs else None
+        if not left or not (left["skills"] or left["tracks"]):
+            continue
+        rec = recs.get(code) or {}
+        subject, body = compose(d.get("dept_name", ""), left, _portal_url())
+        out.append({"dept": d, "left": left, "place": place_of(d), "people": choices(rec, people.get(code, [])),
+                    "subject": subject, "body": body, "last": rec.get("last"), "sending": is_sending(rec)})
+    return out
+
+
+def _portal_url():
+    return (current_app.config.get("PUBLIC_URL") or request.host_url).rstrip("/")
+
+
+@bp.route("/incomplete-mail")
+@admin_required
+def incomplete_mail():
+    """Who submitted with no skill mapping or no track, and a mail to them."""
+    from .incomplete import KINDS
+    from .notify import smtp_ready
+    rows = _incomplete_rows()
+    me = get_db().users.find_one({"username": _actor()}, {"email": 1}) or {}
+    return render_template("admin/incomplete_mail.html", rows=rows, kinds=KINDS, ready=smtp_ready(),
+                           my_email=me.get("email") or "",
+                           have_list=get_db().mail_list.count_documents({"hod.0": {"$exists": True}, **scope_q()}) > 0)
+
+
+@bp.post("/incomplete-mail/list")
+@admin_required
+def incomplete_mail_list():
+    """Read the Office's mailing list (Excel); keep only names and addresses."""
+    from .incomplete import read_list, save_list
+    back = redirect(url_for("admin.incomplete_mail"))
+    f = request.files.get("file")
+    if not f or not f.filename:
+        flash("Choose the Excel file first.", "error")
+        return back
+    try:
+        found = read_list(f.read())
+    except Exception:
+        flash("The file could not be read. Download it from Google Sheets as Microsoft Excel (.xlsx).", "error")
+        return back
+    if found is None:
+        flash("No mailing list found: the file needs a tab with the columns Department, Username and Email.", "error")
+        return back
+    depts = [d for d in get_db().departments.find({"active": True, **scope_q()}, {"dept_code": 1, "username": 1, "test": 1})
+             if not d.get("test")]
+    n, unknown = save_list(found, depts)
+    audit(_actor(), "incomplete_mail.list", detail={"count": n})
+    flash(f"Addresses read for {n} department{'' if n == 1 else 's'}.", "success")
+    if unknown:
+        flash("Left out, no department has this login: " + ", ".join(unknown[:15]), "info")
+    return back
+
+
+@bp.post("/incomplete-mail/test")
+@admin_required
+def incomplete_mail_test():
+    """The mail for a made-up department, to the one address typed."""
+    from .incomplete import sample
+    from .notify import deliver_mail, smtp_ready
+    from .queries import EMAIL_RE, mail_error
+    to = (request.form.get("email") or "").strip()
+    if not smtp_ready():
+        flash("Email is not set up on the server: add the SMTP settings to .env, then restart the portal.", "error")
+    elif not EMAIL_RE.match(to):
+        flash("Type one e-mail address for the test.", "error")
+    else:
+        try:
+            subject, body = sample(_portal_url())
+            deliver_mail([to], subject.replace("BoS Portal:", "BoS Portal (test):", 1), body)
+            flash(f"Test mail sent to {to}. No department got it. If it doesn't arrive, check the spam folder.", "success")
+        except Exception as e:
+            flash("The mail server refused it — " + mail_error(e), "error")
+    return redirect(url_for("admin.incomplete_mail"))
+
+
+@bp.post("/incomplete-mail/send")
+@admin_required
+def incomplete_mail_send():
+    """Mail the addresses ticked ("CODE|address"), each department by what it has left now."""
+    from .incomplete import send
+    from .notify import smtp_ready
+    from .queries import EMAIL_RE
+    ticked = {tuple(v.split("|", 1)) for v in request.form.getlist("to") if "|" in v}
+    mails, wrong = [], []
+    for r in _incomplete_rows():
+        code = r["dept"]["dept_code"]
+        mine = [p for p in r["people"] if (code, p["email"]) in ticked]
+        to, cc = [p["email"] for p in mine if p["kind"] != "cc"], [p["email"] for p in mine if p["kind"] == "cc"]
+        for a in re.split(r"[,;\s]+", (request.form.get("extra_" + code) or "").strip())[:5]:
+            if a and not EMAIL_RE.match(a):
+                wrong.append(a)
+            elif a and a.lower() not in [x.lower() for x in to + cc]:
+                to.append(a)
+        if to or cc:
+            mails.append({"dept_code": code, "to": to or cc, "cc": cc if to else [], "subject": r["subject"], "body": r["body"]})
+    if not smtp_ready():
+        flash("Email is not set up on the server: add the SMTP settings to .env, then restart the portal.", "error")
+    elif wrong:
+        flash("Nothing was sent. Please correct: " + ", ".join(wrong), "error")
+    elif not mails:
+        flash("Tick at least one address.", "error")
+    else:
+        n = send(mails, _actor())
+        flash(f"Sending to {n} department{'' if n == 1 else 's'}. Refresh this page to see each one's result.", "success")
+    return redirect(url_for("admin.incomplete_mail"))
+
+
+@bp.route("/incomplete-mail/export.xlsx")
+@admin_required
+def incomplete_mail_excel():
+    """The list as Excel: what is left, who to write to, and the last mail."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from .exporter import defuse
+    from .incomplete import KINDS
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Incomplete"
+    ws.append(["Department", "School", "Campus", "Skill mapping not done", "Track not added", *KINDS.values(), "Last mail"])
+    for r in _incomplete_rows():
+        d, last = r["dept"], r["last"] or {}
+        ws.append([d.get("dept_name", ""), d.get("school", ""), d.get("campus", ""), "\n".join(r["left"]["skills"]),
+                   "\n".join(r["left"]["tracks"]),
+                   *[", ".join(p["email"] for p in r["people"] if p["kind"] == k) for k in KINDS],
+                   f"{'Sent' if last['status'] == 'sent' else 'Not sent'} {to_ist(last['at']):%d %b %Y, %I:%M %p}" if last else ""])
+    for c in ws[1]:
+        c.font = Font(bold=True, color="FFFFFF")
+        c.fill = PatternFill("solid", fgColor="1F2A44")
+    ws.freeze_panes = "A2"
+    for col, w in zip("ABCDEFGHIJ", (36, 32, 18, 60, 50, 36, 40, 36, 40, 26)):
+        ws.column_dimensions[col].width = w
+    for row in ws.iter_rows(min_row=2):
+        for c in row:
+            c.alignment = Alignment(vertical="top", wrap_text=True)
+    buf = io.BytesIO()
+    defuse(wb).save(buf)
+    buf.seek(0)
+    audit(_actor(), "incomplete_mail.exported")
+    return send_file(buf, as_attachment=True, download_name=f"Incomplete-{now():%Y-%m-%d}.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
 @bp.route("/queries/<qid>/screenshot")
 @admin_required
 def query_screenshot(qid):

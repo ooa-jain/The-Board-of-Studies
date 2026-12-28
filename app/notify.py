@@ -292,8 +292,10 @@ def html_body(subject: str, body: str) -> str:
                          f'color:#ffffff;text-decoration:none;padding:11px 20px;border-radius:6px;font-weight:600;'
                          f'display:inline-block">{html.escape(label)}</a></p>')
         else:
-            parts.append('<p style="margin:0 0 14px;line-height:1.55">'
-                         + "<br>".join(html.escape(x) for x in lines) + "</p>")
+            text_ = [html.escape(x) for x in lines]
+            if len(lines) > 1 and lines[1].startswith("• "):      # a heading over its list
+                text_[0] = f"<strong>{text_[0]}</strong>"
+            parts.append('<p style="margin:0 0 14px;line-height:1.55">' + "<br>".join(text_) + "</p>")
     foot = "<br>".join(html.escape(x) for x in sign.split("\n")) if sign else "BoS Academic Portal"
     return f"""<!doctype html><html><body style="margin:0;background:#f2f4f8;font-family:Segoe UI,Arial,sans-serif;color:#1d2433">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f4f8;padding:24px 0"><tr><td align="center">
@@ -319,9 +321,10 @@ def add_html(msg: EmailMessage, subject: str, body: str) -> None:
         msg.get_payload()[1].add_related(logo.read_bytes(), "image", "png", cid=f"<{LOGO_CID}>")
 
 
-def deliver_mail(to, subject, body, c=None) -> None:
+def deliver_mail(to, subject, body, c=None, cc=()) -> list[str]:
     """Send one mail through the first server that takes it; raises the
-    last error when none does."""
+    last error when none does. Returns the addresses the server did not accept
+    while it took the others."""
     servers = smtp_servers(c)
     if not servers:
         raise RuntimeError("Email is not set up on the server — add SMTP_HOST and SMTP_FROM "
@@ -334,6 +337,8 @@ def deliver_mail(to, subject, body, c=None) -> None:
                                    f"{sv.get('pw_name', 'SMTP_PASSWORD')} to .env and restart the portal.")
             msg = EmailMessage()
             msg["Subject"], msg["From"], msg["To"] = subject, sv["from"], ", ".join(to)
+            if cc:
+                msg["Cc"] = ", ".join(cc)
             msg.set_content(body)
             add_html(msg, subject, body)
             cls = smtplib.SMTP_SSL if sv["ssl"] else smtplib.SMTP
@@ -342,8 +347,7 @@ def deliver_mail(to, subject, body, c=None) -> None:
                     s.starttls()
                 if sv["user"]:
                     s.login(sv["user"], sv["password"])
-                s.send_message(msg)
-            return
+                return list(s.send_message(msg) or {})
         except Exception as e:              # try the next server
             last = e
     raise last

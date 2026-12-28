@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Incomplete mail{% endblock %}
+
+{% block header %}
+<div class="page-head">
+  <div class="wrap">
+    <div>
+      <div class="crumbs"><a href="{{ url_for('admin.dashboard') }}">Home</a> <span>›</span> Incomplete mail</div>
+      <h1>Incomplete mail</h1>
+      <p>Departments that submitted, with the skill mapping or a track still to be completed. Tick who should get the mail.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+{% set edit = can('comments', 'edit') %}
+{% if not ready %}<div class="alert alert-warning">Email is not set up on the server yet. See <a href="{{ url_for('admin.queries') }}">Queries</a> for the settings it needs. Until then, use Copy mail or Excel below.</div>{% endif %}
+
+{% if edit %}
+<div class="im-steps">
+  <section class="card"><div class="card-head"><h3>1. Addresses</h3></div><div class="card-body">
+    <form method="post" action="{{ url_for('admin.incomplete_mail_list') }}" enctype="multipart/form-data">
+      <label class="small" for="im-file">The mailing-list Google Sheet, downloaded as Microsoft Excel</label>
+      <input id="im-file" type="file" name="file" accept=".xlsx" required>
+      <button class="btn btn-sm" type="submit">{{ 'Replace list' if have_list else 'Read list' }}</button>
+    </form>
+    <p class="small muted">Only names and addresses are kept. Passwords are not read.</p>
+  </div></section>
+  <section class="card"><div class="card-head"><h3>2. Test mail</h3></div><div class="card-body">
+    <form method="post" action="{{ url_for('admin.incomplete_mail_test') }}">
+      <label class="small" for="im-test">A sample comes to this address only</label>
+      <input id="im-test" type="email" name="email" required value="{{ my_email }}" placeholder="name@jainuniversity.ac.in">
+      <button class="btn btn-sm" type="submit">Send test mail</button>
+    </form>
+  </div></section>
+</div>
+{% endif %}
+
+{% if rows %}
+<div class="im-tools">
+  <div class="im-filter" role="group" aria-label="Show">
+    <button type="button" class="is-on" data-show="">All</button>
+    <button type="button" data-show="skills">Skill mapping</button>
+    <button type="button" data-show="tracks">Track</button>
+  </div>
+  <span class="spacer"></span>
+  <a class="btn btn-sm btn-ghost" href="{{ url_for('admin.incomplete_mail_excel') }}" data-no-loader>Excel</a>
+</div>
+{% if edit %}<div class="im-quick"><span class="small muted">Tick for all shown:</span>
+  {% for k, label in kinds.items() %}<label><input type="checkbox" data-kind="{{ k }}"> {{ label }}</label>{% endfor %}</div>{% endif %}
+
+<form method="post" action="{{ url_for('admin.incomplete_mail_send') }}" id="im-send">
+{% for r in rows %}{% set code = r.dept.dept_code %}
+<section class="card mb-2 im-dept" data-left="{{ 'skills ' if r.left.skills }}{{ 'tracks' if r.left.tracks }}">
+  <div class="card-head"><h3>{{ r.dept.dept_name }}</h3><span class="small muted">{{ r.dept.campus or r.place }}</span>
+    <span class="spacer im-last">
+      {% if r.sending %}<span class="q-mailtag">Sending</span>
+      {% elif r.last %}<span class="q-mailtag is-{{ r.last.status }}">{{ 'Sent' if r.last.status == 'sent' else 'Not sent' }}</span>
+      <span class="small muted">{{ (r.last.at|ist).strftime('%d %b, %I:%M %p') }}</span>{% endif %}</span></div>
+  <div class="card-body im-body">
+    <div>
+      {% for key, title in (('skills', 'Skill mapping not done'), ('tracks', 'Track not added')) %}{% if r.left[key] %}
+      <strong class="im-what is-{{ key }}">{{ title }}</strong>
+      <ul>{% for x in r.left[key] %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}{% endfor %}
+      {% if r.last and r.last.why %}<p class="small im-why">{{ r.last.why }}</p>{% endif %}
+      <details><summary>See the mail</summary><pre class="im-mail">{{ r.subject }}
+
+{{ r.body }}</pre><button type="button" class="btn btn-sm btn-ghost" data-copy="{{ r.subject }}
+
+{{ r.body }}">Copy mail</button></details>
+    </div>
+    <div class="im-people">
+      {% for k, label in kinds.items() %}{% set mine = r.people|selectattr('kind', 'equalto', k)|list %}{% if mine %}
+      <div class="im-kind"><b>{{ label }}</b>{% for p in mine %}
+        <label>{% if edit %}<input type="checkbox" name="to" value="{{ code }}|{{ p.email }}" data-k="{{ k }}"{% if r.sending %} disabled{% endif %}>{% endif %}
+          <span>{% if p.name %}{{ p.name }}<br>{% endif %}<span class="im-addr">{{ p.email }}</span></span></label>{% endfor %}</div>{% endif %}{% endfor %}
+      {% if not r.people %}<p class="small muted">No address yet. Read the list above, or type one.</p>{% endif %}
+      {% if edit %}<input type="text" inputmode="email" name="extra_{{ code }}" placeholder="Add an address" aria-label="Add an address for {{ r.dept.dept_name }}"{% if r.sending %} disabled{% endif %}>{% endif %}
+    </div>
+  </div>
+</section>
+{% endfor %}
+<p class="muted im-none" hidden>None here.</p>
+{% if edit %}<div class="im-bar"><button class="btn" type="submit" id="im-go" disabled>Tick who should get the mail</button></div>{% endif %}
+</form>
+{% else %}
+<section class="card"><div class="card-body">Every submitted page has its skill mapping and track. Nothing to mail now.</div></section>
+{% endif %}
+
+<script>
+(function () {
+  var form = document.getElementById("im-send"), go = document.getElementById("im-go");
+  if (!form) return;
+  var cards = [].slice.call(form.querySelectorAll(".im-dept")), show = "";
+  function chosen(c) {
+    var x = c.querySelector("input[name^=extra_]");
+    return !c.hidden && (c.querySelector("input[name=to]:checked") || (x && x.value.trim()));
+  }
+  function draw() {
+    if (!go) return;
+    var n = cards.filter(chosen).length;
+    go.disabled = !n;
+    go.textContent = n ? "Send mail to " + n + " department" + (n === 1 ? "" : "s") : "Tick who should get the mail";
+    document.querySelectorAll("[data-kind]").forEach(function (q) {
+      var all = cards.filter(function (c) { return !c.hidden; }).reduce(function (a, c) {
+        return a.concat([].slice.call(c.querySelectorAll("input[data-k=" + q.dataset.kind + "]:not(:disabled)"))); }, []);
+      q.disabled = !all.length;
+      q.checked = all.length > 0 && all.every(function (b) { return b.checked; });
+    });
+  }
+  function filter() {
+    var some = false;
+    cards.forEach(function (c) {
+      c.hidden = !!show && c.dataset.left.split(" ").indexOf(show) < 0;
+      // a department out of sight is never mailed
+      c.querySelectorAll("input").forEach(function (i) { if (!i.dataset.off) { i.dataset.off = i.disabled ? "1" : "0"; } i.disabled = c.hidden || i.dataset.off === "1"; });
+      some = some || !c.hidden;
+    });
+    form.querySelector(".im-none").hidden = some;
+    draw();
+  }
+  document.querySelectorAll("[data-show]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      show = b.dataset.show;
+      document.querySelectorAll("[data-show]").forEach(function (o) { o.classList.toggle("is-on", o === b); });
+      filter();
+    });
+  });
+  document.querySelectorAll("[data-kind]").forEach(function (q) {
+    q.addEventListener("change", function () {
+      cards.forEach(function (c) {
+        if (!c.hidden) c.querySelectorAll("input[data-k=" + q.dataset.kind + "]:not(:disabled)").forEach(function (b) { b.checked = q.checked; });
+      });
+      draw();
+    });
+  });
+  form.addEventListener("input", draw);
+  form.addEventListener("submit", function (e) {
+    var n = cards.filter(chosen).length;
+    if (!n || !window.confirm("Send the mail now to " + n + " department" + (n === 1 ? "" : "s") + "?")) {
+      e.preventDefault(); e.stopImmediatePropagation();
+    }
+  }, true);
+  filter();
+})();
+</script>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/copy.js') }}"></script>{% endblock %}

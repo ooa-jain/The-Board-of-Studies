@@ -142,6 +142,13 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Incomplete mail** (Dec 2026). Admin menu, below Queries (`admin.incomplete_mail`, access "comments"): departments that
+  **submitted** with the skill mapping not done or no track (or a track with no courses), and a mail to the addresses the
+  Office ticks: HoD, SPOC, CC (from the mailing-list Excel, kept in `mail_list`; its Password column is never read) and the
+  people who filled the portal (`people`). `app/incomplete.py`: `gaps` decides who is listed, over every batch. Tracks only
+  where `has_tracks` says so, and not for a batch whose semesters end before 5. A track stays optional for submitting (the
+  Office's choice). `notify.deliver_mail` takes `cc`. Each mail has the department's name in its subject.
+
 - **Interior Design (JP Nagar) has its own login** (Dec 2026). `ID-JPN`, `BNG_sdmca_id`, with BSINTD and MSINTD; Art and
   Design keeps both too (the Office's choice), so filled in both they count twice. `db._add_departments` creates it on
   the live portal at the first start, once; its password is on Departments › Credential sheet.
