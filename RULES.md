@@ -165,20 +165,47 @@ place that decides it. It is for the current batch, LL.M. and LL.B. Allied Healt
 - Rule: a column taken out goes from the page, the report, Word and Excel together.
 - Test: `test_law_matrix.py::test_no_hours_or_check_columns_anywhere`
 
-## 8. Secrets
+## 8. School of Sciences
+
+**8.1 It has its own UG Curriculum; no other department gets it.** `applies` in `app/sos.py` is the one place that decides
+it. PG programmes, Allied Healthcare and Sciences, and a department set to No UGC keep their form.
+- Test: `test_sos.py::test_nobody_else_gets_it`
+
+**8.2 Tracks and streams are for the current batch only, and are optional for submitting.** The pop-ups (Major (DSE),
+SEC (TD/PCL), Multi-Disciplinary) are for every batch.
+- Test: `test_sos.py::test_tracks_are_for_the_current_batch_only`
+- Test: `test_sos.py::test_every_batch_of_a_sciences_ug_programme_has_the_pop_ups`
+- Test: `test_sos.py::test_submitting_does_not_ask_for_a_track`
+
+**8.3 Major (DSE) and SEC (TD/PCL) must stay as chosen.**
+- What could go wrong: read without `sos=`, a saved Major (DSE) turns into Major (Core).
+- Rule: whatever reads these categories passes `sos=` (as `flow=` in 1.2 and `law=` in 7.4).
+- Test: `test_sos.py::test_the_pop_up_categories_and_courses_stay_as_saved`
+
+**8.4 The credits of a pop-up count once,** as a student takes one of its courses.
+- Test: `test_sos.py::test_the_credits_count_once_as_major_and_skill`
+
+**8.5 What was filled before stays where it was typed.** A Multi-Disciplinary course on its row, and a Minor without a track,
+move only when the department asks.
+- Test: `test_sos.py::test_a_course_typed_on_its_row_before_stays_there`
+- Test: `test_sos.py::test_minors_named_before_the_tracks_are_kept`
+
+## 9. Secrets
 
 - Passwords and keys live only in the server's `.env`. Never in the code, tests, documents, commits or chat.
 - If one is shared by mistake, change it on the server.
 
-## 9. Code
+## 10. Code
 
 - `none` is a reserved word in Jinja: do not use it as a macro argument or a loop variable.
 - A new admin page must be added to `access.ENDPOINTS`.
+- When a script edits a file, look at `git diff --stat` after it: the script that edits `stage.js` once did nothing, and the
+  server tests passed all the same. Open the page before saying it works.
 - After a CSS change, run `python3 tools/make_dark_css.py`.
 - Look at the indentation after adding lines inside an `if`: lines below can move into the wrong block.
 - When words on a page change, change the tests that read them in the same commit.
 
-## 10. Finishing a change
+## 11. Finishing a change
 
 1. Run the nearest tests, then the full suite. Never skip or remove a test to make it pass.
 2. Open the page in a browser as the person who uses it, on a computer and on a phone.

@@ -6074,6 +6074,38 @@ html[data-theme="dark"] .slot-sub-name {
   border: 1px solid #2e3542;
   background: #121519;
 }
+html[data-theme="dark"] .choice-say {
+  background: #2f1010;
+  color: #dd8888;
+}
+html[data-theme="dark"] .choice-cr {
+  color: #a6c1f2;
+}
+html[data-theme="dark"] .st-card {
+  border: 1px solid #2e3542;
+  background: #121519;
+}
+html[data-theme="dark"] .st-loose {
+  border: 1px solid #5e4732;
+  background: #281b0d;
+}
+html[data-theme="dark"] .rep-table .rep-kid td {
+  background: #131721;
+}
+@media (max-width: 760px) {
+html[data-theme="dark"] .choice-table tr,
+html[data-theme="dark"] .sos-table tr {
+  border: 1px solid #2e3542;
+}
+html[data-theme="dark"] .choice-table td,
+html[data-theme="dark"] .sos-table td {
+  border: 0;
+}
+html[data-theme="dark"] .choice-table td[data-label]::before,
+html[data-theme="dark"] .sos-table td[data-label]::before {
+  color: #afb8ca;
+}
+}
 html[data-theme="dark"] .sg-help {
   color: #afb8ca;
 }

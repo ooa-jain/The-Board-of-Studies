@@ -503,6 +503,9 @@ def programmes_of(submission: dict, department: dict | None = None):
         from .law import applies, is_law
         if applies(department, row["degree_level"]):
             row["law"] = True                     # Law's own Curriculum (app/law.py)
+        from .sos import applies as sos_applies
+        if sos_applies(department, row["degree_level"]):
+            row["sos"] = True                     # the School of Sciences' own (app/sos.py)
         if is_law(department) and p.get("degree") == "PG":
             row["batch_semesters"] = 4            # its earlier batches ran two years: they stay
         row["specialisation"] = details.get("specialisation", "")
@@ -660,14 +663,15 @@ def apply_defaults(stage_key, data, programme=None, flow=False):
     deg = ((data.get("details") or {}) if isinstance(data.get("details"), dict) else {}).get("degree_level") \
         or (programme or {}).get("degree_level")
     stage = for_level(STAGE_BY_KEY.get(stage_key) or {}, deg)
+    sos = bool((programme or {}).get("sos"))
     if stage_key == "prog_curriculum":
         law = bool((programme or {}).get("law"))
-        data = category_groups(data, deg, flow=flow, law=law)
+        data = category_groups(data, deg, flow=flow, law=law, sos=sos)
         if law:
             from .law import rows_ready
             data = rows_ready(data)
     elif stage.get("existing_batch"):
-        data = category_groups(data, deg, "batch_courses", flow=flow)
+        data = category_groups(data, deg, "batch_courses", flow=flow, sos=sos)
 
     def read(ref):
         sec, name = ref.split(".", 1)
@@ -1203,7 +1207,7 @@ def course_fill_source(submission, programme_code):
             out.append(row)
     # each bucket's courses (Minor 1, Specialisation Elective 1 …), typed in its pop-up:
     # semester, L-T-P-E, hours and marks from the bucket's row in the structure
-    for c, slot, label in slot_courses(structure, data.get("minors")):
+    for c, slot, label in slot_courses(structure, popup_courses(data)):
         src = {**{f: v for f, v in slot.items() if f not in ("course_code", "course_title")},
                "credits": c.get("credits") if c.get("credits") not in (None, "") else slot.get("credits")}
         for code, title in course_options(c.get("course_code"), c.get("course_title")):
@@ -1215,6 +1219,13 @@ def course_fill_source(submission, programme_code):
                 row["year_latest"] = year
             out.append(row)
     return out
+
+
+def popup_courses(data):
+    """Every course typed in a pop-up: the Minors' (or electives'), and the
+    School of Sciences' Major (DSE), SEC (TD/PCL) and Multi-Disciplinary."""
+    data = data if isinstance(data, dict) else {}
+    return [c for k in ("minors", "choice_courses") if isinstance(data.get(k), list) for c in data[k]]
 
 
 def slot_courses(rows, minors):
@@ -1234,7 +1245,10 @@ def slot_courses(rows, minors):
         if slot is None:
             continue
         name = str(c.get("slot") or slot.get("course_title") or "").strip()
-        stream = str(c.get("minor_title") or "").strip()
+        stream = " › ".join(x for x in (str(c.get(k) or "").strip() for k in ("track_name", "minor_title")) if x)
+        # a School of Sciences course has its own L-T-P-E and marks
+        own = {k: c[k] for k in ("l", "t", "p", "e", "cia", "ese") if c.get(k) not in (None, "")}
+        slot = {**slot, **own} if own else slot
         out.append((c, slot, " · ".join(x for x in (name, stream) if x)))
     return out
 

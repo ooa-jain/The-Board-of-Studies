@@ -434,8 +434,13 @@ def _programmes_sheet(wb, rep):
                 for x in rows:
                     _put(ws, r, [x.get("course_code"), x.get("course_title"), x.get("nep_category"),
                                  x.get("l"), x.get("t"), x.get("p"), x.get("e"), x.get("credits"),
-                                 x.get("cia"), x.get("ese"), x.get("total_marks")])
+                                 x.get("cia"), x.get("ese"), x.get("total_marks")] if not x.get("kids") else
+                         ["", x.get("course_title"), x.get("nep_category"), "", "", "", "", x.get("credits"), "", "", ""])
                     r += 1
+                    for k in x.get("kids") or []:      # a School of Sciences pop-up row's courses
+                        _put(ws, r, [k.get("course_code"), f"– {k.get('course_title') or ''}", "", k.get("l"), k.get("t"),
+                                     k.get("p"), k.get("e"), "", k.get("cia"), k.get("ese"), 100])
+                        r += 1
             _put(ws, r, ["Total", "", "", "", "", "", "", total, "", "", ""], bold=True)
             r += 1
         else:
@@ -628,8 +633,9 @@ def _word_programmes(doc, rep):
         rows = []
         for sem, rs in ctx["semesters"]:
             rows.append((f"Semester {sem}", "", "", f"{sum(_num(x.get('credits')) or 0 for x in rs):g}"))
-            rows += [(x.get("course_code"), x.get("course_title"), x.get("nep_category"), x.get("credits"))
-                     for x in rs]
+            for x in rs:
+                rows.append((x.get("course_code"), x.get("course_title"), x.get("nep_category"), x.get("credits")))
+                rows += [(k.get("course_code"), f"– {k.get('course_title') or ''}", "", "") for k in x.get("kids") or []]
         if ctx.get("law"):
             _law_word(doc, ctx["law"])
         elif rows:

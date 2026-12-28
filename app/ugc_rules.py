@@ -110,6 +110,7 @@ NEP_CATEGORY_TO_KEY = {
     "Ability Enhancement Courses (AEC)": "aec",
     "Ability Enhancement Courses (AEC) - Language": "aec",
     "Skill Enhancement Courses (SEC)": "sec",
+    "SEC (TD/PCL)": "sec",                    # the School of Sciences (app/sos.py)
     "Value Added Courses (VAC)": "vac",
     "Summer Internship": "internship",
     "Research Project / Dissertation": "research",

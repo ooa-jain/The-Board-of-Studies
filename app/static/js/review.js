@@ -38,6 +38,9 @@
     // a programme's POs or PSOs: PO1: …, PO2: …
     if (def && def.type === "outcome_list" && Array.isArray(v))
       return v.map((x, i) => `${def.prefix || ""}${i + 1}: ${x}`).join("\n");
+    // the School of Sciences: "Analytical: Organic, Inorganic", a track a line
+    if (def && def.type === "sos_tracks" && Array.isArray(v))
+      return v.filter(t => t && t.name).map(t => t.name + ((t.streams || []).length ? ": " + t.streams.join(", ") : "")).join("\n");
     if (v === true) return "Yes";
     if (v === false) return "No";
     if (Array.isArray(v)) return v.map(x => typeof x === "object" ? (x.name || x.label || JSON.stringify(x)) : x).join(", ");

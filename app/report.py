@@ -276,7 +276,11 @@ def programme_context(db, dept, year, programme_code, links):
     deg = (cur.get("details") or {}).get("degree_level") or programme.get("degree_level")
     # Law: its own Course Matrix, in its own categories (app/law.py)
     law = bool(programme.get("law"))
-    cur = category_groups(cur, deg, flow=law or batch_flow(dept, deg), law=law)
+    cur = category_groups(cur, deg, flow=law or batch_flow(dept, deg), law=law, sos=bool(programme.get("sos")))
+    sos_tracks = ""
+    if programme.get("sos"):
+        from .sos import tracks_text, with_courses
+        sos_tracks, cur = tracks_text(cur), with_courses(cur)
     if law:
         from .law import matrix, rows_ready
         cur = rows_ready(cur)
@@ -286,6 +290,8 @@ def programme_context(db, dept, year, programme_code, links):
                if sec["key"] in ("details", "profile") for f in sec["fields"]
                if not f.get("hidden") and f.get("type") != "fixed"
                and (cur.get(sec["key"]) or {}).get(f["name"]) not in (None, "")]
+    if sos_tracks:
+        profile = [("Tracks and streams", sos_tracks)] + [x for x in profile if x[0] != "Minors"]
     semesters = {}
     for r in cur.get("semester_structure") or []:
         semesters.setdefault(r.get("semester") or "—", []).append(r)

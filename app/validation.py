@@ -140,6 +140,22 @@ def validate_field(fdef, value, section_key=None, row=None):
             out.append(err(f"{label}: add at least one.", **where))
         return out
 
+    if ftype == "sos_tracks":
+        # the School of Sciences: tracks, each with its streams; none is needed for submitting
+        from .sos import tracks
+        seen = set()
+        for t in tracks(value):
+            if not t["name"]:
+                out.append(err(f"Name the track that has the streams {', '.join(t['streams'])}.", **where))
+            for what, names in (("track", [t["name"]]), ("stream", t["streams"])):
+                for n in names:
+                    key = (what, "" if what == "track" else t["name"].lower(), n.lower())
+                    if n and key in seen:
+                        out.append(err(f"The {what} “{n}” is listed twice" + (f" under {t['name']}." if what == "stream" else "."),
+                                       **where))
+                    seen.add(key)
+        return out
+
     if ftype == "track_tree":
         # the DSE basket: each track's sub-tracks, each named once; at least one in all
         tree = value if isinstance(value, dict) else {}
@@ -466,6 +482,8 @@ def r_ltpe_credit_arithmetic(data, ctx, sk):
     tol = cfg["credit_arithmetic_tolerance"]
     out = []
     for i, r in enumerate(_rows(data, sk)):
+        if _in_popup(r, ctx):
+            continue
         if r.get("nep_category") in NON_CREDIT_GROUPS:
             # a non-credit course has contact hours but carries no credits
             if (_num(r.get("credits")) or 0) != 0:
@@ -515,7 +533,7 @@ def r_marks_add_up(data, ctx, sk):
     out = []
     for i, r in enumerate(_rows(data, sk)):
         cia, ese, tot = (_num(r.get(k)) for k in ("cia", "ese", "total_marks"))
-        if None in (cia, ese, tot):
+        if None in (cia, ese, tot) or _in_popup(r, ctx):
             continue
         if abs((cia + ese) - tot) > 0.01:
             out.append(err(
@@ -934,6 +952,60 @@ def r_slot_courses(data, ctx, sk):
     return out
 
 
+def _in_popup(row, ctx):
+    """A School of Sciences row whose courses are typed in its pop-up."""
+    if not ctx.get("sos"):
+        return False
+    from .sos import is_choice
+    return is_choice(row)
+
+
+def r_choice_courses(data, ctx, sk):
+    """The School of Sciences: each Major (DSE), SEC (TD/PCL) and
+    Multi-Disciplinary row has its courses; those of one row carry the same
+    credits (a student takes one), each worked out from its L-T-P-E, and its
+    CA and ESE make 100."""
+    from .sos import choice_rows, courses_of
+    source = "semester_structure" if ctx.get("stage_key") == "prog_curriculum" else "batch_courses"
+    cfg = U.DEFAULT_OTHER_RULES
+    w = cfg["credit_from_hours"]
+    all_, out = _rows(data, sk), []
+    for sid, label, row in choice_rows(_rows(data, source)):
+        where = f"{label} (semester {row.get('semester') or '?'})"
+        at = next((i for i, r in enumerate(_rows(data, source)) if r is row), None)
+        courses = courses_of(data, sid)
+        if not courses:
+            out.append(err(f"{where} has no courses yet — open it (→ Courses) and add them.",
+                           section=source, row=at, field="course_title"))
+            continue
+        given = {_num(c.get("credits")) for c in courses} - {None}
+        if len(given) > 1:
+            out.append(err(f"{where}: its courses must have the same credits, as a student takes one of them. Now: "
+                           + ", ".join(f"{x:g}" for x in sorted(given)) + ".", section=source, row=at, field="credits"))
+        seen = set()
+        for c in courses:
+            i = next(k for k, x in enumerate(all_) if x is c)
+            name = c.get("course_code") or c.get("course_title") or "a course"
+            code = str(c.get("course_code") or "").strip().upper()
+            if code and code in seen:
+                out.append(err(f"{where}: course code “{code}” is used twice.", section=sk, row=i, field="course_code"))
+            seen.add(code)
+            hours, cr = [_num(c.get(k)) for k in ("l", "t", "p", "e")], _num(c.get("credits"))
+            if None not in hours and cr:
+                due = sum(h * w[k] for h, k in zip(hours, ("lecture", "tutorial", "practical", "experiential")))
+                if abs(due - cr) > cfg["credit_arithmetic_tolerance"]:
+                    out.append(err(f"{where}, {name}: L-T-P-E works out to {due:g} credits, but {cr:g} is entered.",
+                                   section=sk, row=i, field="credits"))
+                if cr > cfg["max_credits_per_course"]:
+                    out.append(err(f"{where}, {name}: {cr:g} credits exceeds the {cfg['max_credits_per_course']}-credit "
+                                   "ceiling for a single course.", section=sk, row=i, field="credits"))
+            ca, ese = _num(c.get("cia")), _num(c.get("ese"))
+            if None not in (ca, ese) and abs(ca + ese - 100) > 0.01:
+                out.append(err(f"{where}, {name}: CA {ca:g} + ESE {ese:g} = {ca + ese:g} — they must total 100.",
+                               section=sk, row=i, field="ese"))
+    return out
+
+
 def r_law_courses(data, ctx, sk):
     """Law: a course's hours and credits are asked, unless it is a No Credit
     course; a wrong hours split in the LL.B. is a note, not a stop."""
@@ -1027,6 +1099,10 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
     if law:
         from .law import law_stage
         stage = law_stage(stage, data, {"programme_name": ctx.get("programme_name")})
+    sos = bool(ctx.get("sos"))
+    if sos:
+        from .sos import sos_stage
+        stage = sos_stage(stage)
     if stage.get("slots"):
         # whose slot rows these are: the department's mode, or a PG programme's own
         ctx["slot_mode"] = stage["slots"].get("mode")
@@ -1035,9 +1111,9 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
     from .keyword_match import relax
     stage = relax(stage)
     if stage_key == "prog_curriculum":
-        data = category_groups(data, deg, flow=flow, law=law)
+        data = category_groups(data, deg, flow=flow, law=law, sos=sos)
     elif stage.get("existing_batch"):
-        data = category_groups(data, deg, "batch_courses", flow=as_current)
+        data = category_groups(data, deg, "batch_courses", flow=as_current, sos=sos)
 
     for section in stage.get("sections", []):
         sk = section["key"]
@@ -1054,7 +1130,10 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
                     f"{section['title']} needs at least {min_rows} row(s). You have {len(rows)}.",
                     section=sk))
             for i, row in enumerate(rows):
+                popup = _in_popup(row, ctx)
                 for col in section.get("columns", []):
+                    if popup and col["name"] not in ("semester", "nep_category"):
+                        continue          # its courses are checked in their pop-up (choice_courses)
                     issues += validate_field(col, row.get(col["name"]), sk, i)
 
         elif stype == "credit_matrix":
@@ -1097,6 +1176,7 @@ def build_context(submission: dict, programme: dict | None = None, rules_doc: di
     if programme:
         deg = programme.get("degree_level")
         ctx["degree_level"] = deg
+        ctx["sos"] = bool(programme.get("sos"))
         ctx["law"], ctx["programme_name"] = bool(programme.get("law")), programme.get("programme_name")
         ctx["batch_semesters"] = programme.get("batch_semesters")
         # a "No UGC" department's UG programme: one flow, no UGC Table 2
@@ -1137,4 +1217,8 @@ def build_context(submission: dict, programme: dict | None = None, rules_doc: di
             for code in str(r.get("course_code") or "").split("/")
             if code.strip()
         }
+        if ctx["known_course_codes"]:
+            from .workflow import popup_courses      # the courses typed in the pop-ups too
+            ctx["known_course_codes"] |= {str(c.get("course_code") or "").strip().upper()
+                                          for c in popup_courses(curric) if isinstance(c, dict)} - {""}
     return ctx

@@ -5659,6 +5659,39 @@ table.sheet .bta-sel.is-auto, table.sheet .co-pick.is-auto > .co-sum { border-st
 @media (max-width: 860px) { .slot-grid { grid-template-columns: 1fr; } }
 
 /* The slot annexure: a fixed grid, filled from the structure's pop-ups */
+/* the School of Sciences: a pop-up row's courses, and tracks with their streams */
+.choice-table .num-cell { width: 58px; min-width: 46px; text-align: center; }
+.choice-table .slot-title { min-width: 220px; }
+.choice-say { margin: 10px 0 0; padding: 8px 12px; border-radius: 8px; background: #fbeaea; color: #9b2c2c; font-size: .88rem; }
+.choice-cr { font-weight: 700; color: #0e2a5c; }
+.choice-move { margin-top: 5px; font-size: .78rem; }
+.st-box { display: grid; gap: 12px; justify-items: start; }
+.st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; width: 100%; }
+.st-card { border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 12px; display: grid; gap: 8px;
+  align-content: start; justify-items: start; }
+.st-head { display: grid; grid-template-columns: 28px minmax(0, 1fr) 28px; gap: 8px; align-items: center; width: 100%; }
+.st-head input { font-weight: 700; }
+.st-stream { display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 8px; align-items: center; width: 100%; padding-left: 36px; }
+.st-card > .btn { margin-left: 36px; }
+.st-loose-box { width: 100%; }
+.st-loose-box:empty { display: none; }
+.st-loose { border: 1px solid #f0c9a6; border-radius: 12px; background: #fff8f1; padding: 10px 14px; display: grid; gap: 8px; width: 100%; }
+.st-loose-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: .9rem; }
+.st-loose-row select { width: auto; min-width: 180px; }
+.rep-table .rep-kid td { background: #f8f9fb; }
+@media (max-width: 760px) {
+  .choice-table thead, .sos-table thead { display: none; }
+  .choice-table tbody, .sos-table tbody { display: grid; gap: 12px; }
+  .choice-table tr, .sos-table tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; position: relative;
+    border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .choice-table td, .sos-table td { display: block; border: 0; padding: 0; }
+  .choice-table td[data-label]::before, .sos-table td[data-label]::before { content: attr(data-label); display: block; font-size: .74rem;
+    font-weight: 600; color: var(--ink-soft); margin-bottom: 2px; }
+  .choice-table td.rt-idx, .sos-table td.rt-idx { grid-column: 1 / -1; text-align: left; font-weight: 700; }
+  .choice-table td[data-label="Course code"], .choice-table td[data-label="Course title"], .sos-table td[data-label] { grid-column: 1 / -1; }
+  .choice-table .slot-title, .choice-table .num-cell { min-width: 0; width: 100%; }
+  .choice-x { position: absolute; top: 8px; right: 8px; }
+}
 .sg-box { display: grid; gap: 14px; }
 .sg-help { margin: 0; font-size: .86rem; color: var(--ink-soft); }
 .sg-card { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); overflow: hidden; }

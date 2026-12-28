@@ -784,7 +784,8 @@ def stage(stage_key, programme_code=None):
                 if code.upper() not in course_map:
                     course_map[code.upper()] = {"semester": r.get("semester"),
                                                 "group": course_category(r.get("nep_category"), r.get("credits"),
-                                                                         flow=own_groups or law_own, pg=pg, law=law_own),
+                                                                         flow=own_groups or law_own, pg=pg, law=law_own,
+                                                                         sos=bool(programme.get("sos"))),
                                                 "title": title}
         # the DSE basket's courses (the test department): grouped by track
         from .workflow import basket_courses
@@ -795,15 +796,16 @@ def stage(stage_key, programme_code=None):
                                                 "group": "DSE basket · " + label.split(" › ")[0],
                                                 "title": title, "track": label}
         # each bucket's courses (Minor 1 …): its row's semester and group; an earlier batch's own first
-        from .workflow import slot_courses
-        for rows_, minors_ in ((own, (data or {}).get("minors") if stage_def.get("existing_batch") else None),
-                               (cur.get("semester_structure"), cur.get("minors"))):
+        from .workflow import popup_courses, slot_courses
+        for rows_, minors_ in ((own, popup_courses(data) if stage_def.get("existing_batch") else None),
+                               (cur.get("semester_structure"), popup_courses(cur))):
             for c, slot, label in slot_courses(rows_, minors_):
                 for code, title in course_options(c.get("course_code"), c.get("course_title")):
                     if code.upper() not in course_map:
                         course_map[code.upper()] = {"semester": slot.get("semester"),
                                                     "group": course_category(slot.get("nep_category"),
-                                                                             slot.get("credits"), flow=own_groups or law_own, pg=pg, law=law_own),
+                                                                             slot.get("credits"), flow=own_groups or law_own, pg=pg, law=law_own,
+                                                                         sos=bool(programme.get("sos"))),
                                                     "title": title, "track": label}
         # back to where the course link was clicked: the programme structure,
         # or an earlier batch's curriculum (its course list)
@@ -931,9 +933,13 @@ def stage(stage_key, programme_code=None):
         from .schema import honours_on, without_honours
         if not honours_on(dept):
             page_stage = without_honours(page_stage)
+    if (programme or {}).get("sos"):
+        # the School of Sciences: tracks and streams, and the pop-up categories, in every batch
+        from .sos import sos_stage
+        page_stage = sos_stage(page_stage)
     if stage_key == "prog_curriculum":
         law = bool((programme or {}).get("law"))
-        data = category_groups(data, deg, flow=flow, law=law)
+        data = category_groups(data, deg, flow=flow, law=law, sos=bool((programme or {}).get("sos")))
         if law:
             from .law import law_stage, rows_ready
             page_stage = law_stage(page_stage, data, programme)
@@ -941,7 +947,7 @@ def stage(stage_key, programme_code=None):
         if flow:
             data = flow_rows(data)
     elif stage_def.get("existing_batch"):
-        data = category_groups(data, deg, "batch_courses", flow=as_current)
+        data = category_groups(data, deg, "batch_courses", flow=as_current, sos=bool((programme or {}).get("sos")))
     elif stage_key == "prog_syllabus" and programme and isinstance(data, dict):
         # each course's revision answers, as typed before on the Course Revision page
         from .workflow import adopt_revision

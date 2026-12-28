@@ -52,8 +52,15 @@
       <tbody>
       {% for r in rows %}
         <tr><td class="small">{{ r.nep_category }}</td><td class="mono small">{{ r.course_code }}</td><td>{{ r.course_title }}</td>
-          <td class="num">{{ r.l }}</td><td class="num">{{ r.t }}</td><td class="num">{{ r.p }}</td><td class="num">{{ r.e }}</td>
-          <td class="num"><strong>{{ r.credits }}</strong></td><td class="num">{{ r.cia }}</td><td class="num">{{ r.ese }}</td></tr>
+          {% if r.kids %}<td colspan="4" class="small muted">{{ r.kids|length }} course{{ '' if r.kids|length == 1 else 's' }}{% if r.kids|length > 1 %}, any one{% endif %}</td>
+          <td class="num"><strong>{{ r.credits }}</strong></td><td></td><td></td></tr>
+          {% for k in r.kids %}
+          <tr class="rep-kid"><td></td><td class="mono small">{{ k.course_code }}</td><td>{{ k.course_title }}</td>
+            <td class="num">{{ k.l }}</td><td class="num">{{ k.t }}</td><td class="num">{{ k.p }}</td><td class="num">{{ k.e }}</td>
+            <td></td><td class="num">{{ k.cia }}</td><td class="num">{{ k.ese }}</td></tr>
+          {% endfor %}
+          {% else %}<td class="num">{{ r.l }}</td><td class="num">{{ r.t }}</td><td class="num">{{ r.p }}</td><td class="num">{{ r.e }}</td>
+          <td class="num"><strong>{{ r.credits }}</strong></td><td class="num">{{ r.cia }}</td><td class="num">{{ r.ese }}</td></tr>{% endif %}
       {% endfor %}
       </tbody>
     </table>

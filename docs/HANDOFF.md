@@ -142,6 +142,13 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **School of Sciences: tracks and pop-ups** (Dec 2026). UG programmes of the School of Sciences, both places
+  (`app/sos.py`; `applies` decides, `sos_stage` changes the form for the page and the check). Current batch: Programme
+  details › Tracks and streams (`details.sos_tracks`), and the Minor pop-up asks Track and Stream (`minors.track_name`,
+  `minor_title`). Every batch: Major (DSE), SEC (TD/PCL) and Multi-Disciplinary open a pop-up with code, title, L-T-P-E,
+  credits, CA and ESE (`choice_courses`, joined to its row by `slot_id`); all have the same credits, counted once. The row
+  carries its first course's figures so that totals are right. Shown in Annexure II, Syllabus, report, Word and Excel.
+
 - **Incomplete mail** (Dec 2026). Admin menu, below Queries (`admin.incomplete_mail`, access "comments"): departments that
   **submitted** with the skill mapping not done or no track (or a track with no courses), and a mail to the addresses the
   Office ticks: HoD, SPOC, CC (from the mailing-list Excel, kept in `mail_list`; its Password column is never read) and the

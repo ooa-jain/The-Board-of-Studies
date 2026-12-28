@@ -58,6 +58,7 @@ GROUP_HEADS = [
     ("Ability Enhancement Courses (AEC)", "ABILITY ENHANCEMENT COURSES"),
     ("Ability Enhancement Courses (AEC) - Language", "ABILITY ENHANCEMENT COURSES — LANGUAGE"),
     ("Skill Enhancement Courses (SEC)", "SKILL ENHANCEMENT COURSES"),
+    ("SEC (TD/PCL)", "SKILL ENHANCEMENT COURSES (TD/PCL)"),
     ("Value Added Courses (VAC)", "VALUE ADDED COURSES"),
     ("Summer Internship", "SUMMER INTERNSHIP"),
     ("Research Project / Dissertation", "RESEARCH PROJECT / DISSERTATION"),
@@ -412,7 +413,8 @@ def _used_groups(rows, flow=False):
 def _in_group(r, cat, flow=False):
     c = r.get("nep_category")
     return c == cat or (not flow and cat == "Major (Core)" and c == "Discipline Specific Elective (DSE)") or \
-        (cat == "Ability Enhancement Courses (AEC)" and c == "Ability Enhancement Courses (AEC) - Language")
+        (cat == "Ability Enhancement Courses (AEC)" and c == "Ability Enhancement Courses (AEC) - Language") or \
+        (cat == "Skill Enhancement Courses (SEC)" and c == "SEC (TD/PCL)")
 
 
 def _credits(rows):
@@ -545,14 +547,19 @@ def _structure_table(doc, rows, width, flow=False):
                     mm = (FLOW_SHORT.get(g, "") if flow else
                           "Major" if _in_group(r, "Major (Core)") else
                           "Minor" if g == "Minor Stream" else "")
-                    cells = t.add_row().cells
-                    vals = [r.get("course_code") or "", r.get("course_title") or "", mm,
-                            _fmt(r.get("credits")), _fmt(r.get("cia")), _fmt(r.get("ese")),
-                            _fmt(r.get("total_marks") or ((_num(r.get("cia")) or 0)
-                                                          + (_num(r.get("ese")) or 0)) or "")]
-                    for i, v in enumerate(vals):
-                        _write(cells[i], v, size=9,
-                               align=None if i in (0, 1) else WD_ALIGN_PARAGRAPH.CENTER)
+                    total = lambda x: _fmt(x.get("total_marks") or ((_num(x.get("cia")) or 0)
+                                                                    + (_num(x.get("ese")) or 0)) or "")
+                    kids = r.get("kids") or []       # a School of Sciences pop-up row: its courses under it
+                    lines = [[r.get("course_code") or "", (r.get("course_title") or "") + (" (any one)" if len(kids) > 1 else ""),
+                              mm, _fmt(r.get("credits"))] + ([""] * 3 if kids else
+                             [_fmt(r.get("cia")), _fmt(r.get("ese")), total(r)])]
+                    lines += [[k.get("course_code") or "", "– " + (k.get("course_title") or ""), "", "",
+                               _fmt(k.get("cia")), _fmt(k.get("ese")), total(k)] for k in kids]
+                    for vals in lines:
+                        cells = t.add_row().cells
+                        for i, v in enumerate(vals):
+                            _write(cells[i], v, size=9,
+                                   align=None if i in (0, 1) else WD_ALIGN_PARAGRAPH.CENTER)
             tot = t.add_row().cells
             _write(tot[0], "Total", bold=True, size=9, align=WD_ALIGN_PARAGRAPH.CENTER)
             _write(tot[3], _fmt(_credits(rs)), bold=True, size=9, align=WD_ALIGN_PARAGRAPH.CENTER)
@@ -888,7 +895,11 @@ def curriculum_docx(db, dept_code, year, programme_code):
     deg = (cur.get("details") or {}).get("degree_level") or prog.get("degree_level")
     flow = is_flow(_dept) and not is_pg(deg)
     law = bool(prog.get("law"))
-    cur = category_groups(cur, deg, flow=flow, law=law)
+    cur = category_groups(cur, deg, flow=flow, law=law, sos=bool(prog.get("sos")))
+    tracks = ""
+    if prog.get("sos"):
+        from .sos import tracks_text, with_courses
+        tracks, cur = tracks_text(cur), with_courses(cur)
     if flow:
         cur = flow_rows(cur)
     if law:
@@ -905,7 +916,9 @@ def curriculum_docx(db, dept_code, year, programme_code):
     _para(doc, name, bold=True, size=14)
     if spec:
         _para(doc, spec, size=14)
-    if _minor_line(cur):
+    if tracks:
+        _para(doc, "Tracks — " + tracks, size=12)
+    elif _minor_line(cur):
         # the minors on offer, under the title: Analytics / Digital Marketing / …
         _para(doc, _minor_line(cur), size=12)
     _para(doc, f"Programme Structure {batch}".strip(), bold=True, size=14, after=6)
@@ -943,7 +956,7 @@ def curriculum_docx(db, dept_code, year, programme_code):
         if mode in ("ugc", "flow_plain") and not law else []      # Law's DSE courses are in its structure
     if minors:
         _page_break(doc)
-        _minors_table(doc, minors, width, (cur.get("details") or {}).get("minor_streams") or (),
+        _minors_table(doc, minors, width, () if prog.get("sos") else (cur.get("details") or {}).get("minor_streams") or (),
                       word="DSE" if mode == "flow_plain" else "Minor")
     basket = [m for m in (cur.get("dse_basket") or []) if isinstance(m, dict)] \
         if mode in ("ugc_tracks", "flow") else []
@@ -1527,7 +1540,10 @@ def batch_curriculum_docx(db, dept_code, year, programme_code, part):
     data, sems, batch = _earlier(db, dept_code, year, prog, part)
     deg = (cur.get("details") or {}).get("degree_level") or prog.get("degree_level")
     flow = batch_flow(_dept, deg)                 # FET: the current batch's own categories
-    data = category_groups(data, deg, "batch_courses", flow=flow)
+    data = category_groups(data, deg, "batch_courses", flow=flow, sos=bool(prog.get("sos")))
+    if prog.get("sos"):
+        from .sos import with_courses
+        data = with_courses(data, "batch_courses")
     rows = [r for r in in_semesters(data.get("batch_courses"), sems) if _num(r.get("semester")) is not None]
     name, spec, _ = _title_line(prog, cur)
     # a BCA programme's tracks for this batch
