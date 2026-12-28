@@ -412,7 +412,10 @@ def programme_progress(submission: dict, department: dict | None = None) -> list
         rev = held("prog_revision").get("courses") or []
         rows = [r for r in (held("prog_curriculum").get("semester_structure") or []) if isinstance(r, dict)]
         credits = 0
+        from .sos import no_credit
         for r in rows:
+            if no_credit(r):
+                continue
             try:
                 credits += float(r.get("credits") or 0)
             except (TypeError, ValueError):
@@ -1207,9 +1210,11 @@ def course_fill_source(submission, programme_code):
             out.append(row)
     # each bucket's courses (Minor 1, Specialisation Elective 1 …), typed in its pop-up:
     # semester, L-T-P-E, hours and marks from the bucket's row in the structure
+    from .sos import is_choice
     for c, slot, label in slot_courses(structure, popup_courses(data)):
         src = {**{f: v for f, v in slot.items() if f not in ("course_code", "course_title")},
-               "credits": c.get("credits") if c.get("credits") not in (None, "") else slot.get("credits")}
+               "credits": c.get("credits") if c.get("credits") not in (None, "") and not is_choice(slot)
+               else slot.get("credits")}
         for code, title in course_options(c.get("course_code"), c.get("course_title")):
             if code.upper() in seen:
                 continue
@@ -1246,8 +1251,8 @@ def slot_courses(rows, minors):
             continue
         name = str(c.get("slot") or slot.get("course_title") or "").strip()
         stream = " › ".join(x for x in (str(c.get(k) or "").strip() for k in ("track_name", "minor_title")) if x)
-        # a School of Sciences course has its own L-T-P-E and marks
-        own = {k: c[k] for k in ("l", "t", "p", "e", "cia", "ese") if c.get(k) not in (None, "")}
+        # a School of Sciences course has its own L-T-P-E; credits and marks are its row's
+        own = {k: c[k] for k in ("l", "t", "p", "e") if c.get(k) not in (None, "")}
         slot = {**slot, **own} if own else slot
         out.append((c, slot, " · ".join(x for x in (name, stream) if x)))
     return out

@@ -551,10 +551,8 @@ def _structure_table(doc, rows, width, flow=False):
                                                                     + (_num(x.get("ese")) or 0)) or "")
                     kids = r.get("kids") or []       # a School of Sciences pop-up row: its courses under it
                     lines = [[r.get("course_code") or "", (r.get("course_title") or "") + (" (any one)" if len(kids) > 1 else ""),
-                              mm, _fmt(r.get("credits"))] + ([""] * 3 if kids else
-                             [_fmt(r.get("cia")), _fmt(r.get("ese")), total(r)])]
-                    lines += [[k.get("course_code") or "", "– " + (k.get("course_title") or ""), "", "",
-                               _fmt(k.get("cia")), _fmt(k.get("ese")), total(k)] for k in kids]
+                              mm, _fmt(r.get("credits")), _fmt(r.get("cia")), _fmt(r.get("ese")), total(r)]]
+                    lines += [[k.get("course_code") or "", "– " + (k.get("course_title") or ""), "", "", "", "", ""] for k in kids]
                     for vals in lines:
                         cells = t.add_row().cells
                         for i, v in enumerate(vals):

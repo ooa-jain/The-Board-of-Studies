@@ -45,7 +45,7 @@
     <span class="spacer small muted">{{ semesters|map(attribute=1)|map('length')|sum }} courses</span></div>
   <div class="card-body tight">
     {% for sem, rows in semesters %}
-    <h4 class="rep-sem">Semester {{ sem }} <span class="muted small">· {{ rows|sum(attribute='credits') }} credits</span></h4>
+    <h4 class="rep-sem">Semester {{ sem }} <span class="muted small">· {{ rows|map(attribute='credits')|select('number')|sum }} credits</span></h4>
     <div class="table-wrap">
     <table class="data rep-table">
       <thead><tr><th>Course category</th><th>Code</th><th>Title</th><th class="num">L</th><th class="num">T</th><th class="num">P</th><th class="num">E</th><th class="num">Credits</th><th class="num">CA</th><th class="num">ESE</th></tr></thead>
@@ -53,11 +53,11 @@
       {% for r in rows %}
         <tr><td class="small">{{ r.nep_category }}</td><td class="mono small">{{ r.course_code }}</td><td>{{ r.course_title }}</td>
           {% if r.kids %}<td colspan="4" class="small muted">{{ r.kids|length }} course{{ '' if r.kids|length == 1 else 's' }}{% if r.kids|length > 1 %}, any one{% endif %}</td>
-          <td class="num"><strong>{{ r.credits }}</strong></td><td></td><td></td></tr>
+          <td class="num"><strong>{{ r.credits }}</strong></td><td class="num">{{ r.cia }}</td><td class="num">{{ r.ese }}</td></tr>
           {% for k in r.kids %}
           <tr class="rep-kid"><td></td><td class="mono small">{{ k.course_code }}</td><td>{{ k.course_title }}</td>
             <td class="num">{{ k.l }}</td><td class="num">{{ k.t }}</td><td class="num">{{ k.p }}</td><td class="num">{{ k.e }}</td>
-            <td></td><td class="num">{{ k.cia }}</td><td class="num">{{ k.ese }}</td></tr>
+            <td></td><td></td><td></td></tr>
           {% endfor %}
           {% else %}<td class="num">{{ r.l }}</td><td class="num">{{ r.t }}</td><td class="num">{{ r.p }}</td><td class="num">{{ r.e }}</td>
           <td class="num"><strong>{{ r.credits }}</strong></td><td class="num">{{ r.cia }}</td><td class="num">{{ r.ese }}</td></tr>{% endif %}
@@ -66,7 +66,7 @@
     </table>
     </div>
     {% else %}<p class="small muted">No courses entered yet.</p>{% endfor %}
-    {% if semesters %}<p class="small"><strong>Total: {{ semesters|map(attribute=1)|sum(start=[])|sum(attribute='credits') }} credits</strong></p>{% endif %}
+    {% if semesters %}<p class="small"><strong>Total: {{ semesters|map(attribute=1)|sum(start=[])|map(attribute='credits')|select('number')|sum }} credits</strong></p>{% endif %}
   </div>
 </section>
 
@@ -75,8 +75,8 @@
   <div class="card-head"><h3>{{ minors_title or "Minor / Honours — Annexure I" }}</h3><span class="spacer small muted">{{ minors|length }} courses</span></div>
   <div class="card-body tight">
     <table class="data rep-table">
-      <thead><tr><th>{{ "Stream" if minors_word == "Stream" else "Minor" }}</th><th class="num">Sem</th><th>Code</th><th>Title</th><th class="num">Credits</th></tr></thead>
-      <tbody>{% for m in minors %}<tr><td class="small">{{ m.minor_title }}</td><td class="num">{{ m.semester }}</td><td class="mono small">{{ m.course_code }}</td><td>{{ m.course_title }}</td><td class="num">{{ m.credits }}</td></tr>{% endfor %}</tbody>
+      <thead><tr><th>{{ "Stream" if minors_word == "Stream" else "Minor" }}</th><th class="num">Sem</th><th>Code</th><th>Title</th>{% if minors|selectattr("ltpe", "defined")|list %}<th class="num">L-T-P-E</th>{% endif %}<th class="num">Credits</th></tr></thead>
+      <tbody>{% for m in minors %}<tr><td class="small">{{ m.minor_title }}</td><td class="num">{{ m.semester }}</td><td class="mono small">{{ m.course_code }}</td><td>{{ m.course_title }}</td>{% if m.ltpe is defined %}<td class="num">{{ m.ltpe }}</td>{% endif %}<td class="num">{{ m.credits }}</td></tr>{% endfor %}</tbody>
     </table>
   </div>
 </section>

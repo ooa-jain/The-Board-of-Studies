@@ -435,11 +435,12 @@ def _programmes_sheet(wb, rep):
                     _put(ws, r, [x.get("course_code"), x.get("course_title"), x.get("nep_category"),
                                  x.get("l"), x.get("t"), x.get("p"), x.get("e"), x.get("credits"),
                                  x.get("cia"), x.get("ese"), x.get("total_marks")] if not x.get("kids") else
-                         ["", x.get("course_title"), x.get("nep_category"), "", "", "", "", x.get("credits"), "", "", ""])
+                         ["", x.get("course_title"), x.get("nep_category"), "", "", "", "", x.get("credits"),
+                          x.get("cia"), x.get("ese"), x.get("total_marks")])
                     r += 1
                     for k in x.get("kids") or []:      # a School of Sciences pop-up row's courses
                         _put(ws, r, [k.get("course_code"), f"– {k.get('course_title') or ''}", "", k.get("l"), k.get("t"),
-                                     k.get("p"), k.get("e"), "", k.get("cia"), k.get("ese"), 100])
+                                     k.get("p"), k.get("e"), "", "", "", ""])
                         r += 1
             _put(ws, r, ["Total", "", "", "", "", "", "", total, "", "", ""], bold=True)
             r += 1
@@ -468,12 +469,12 @@ def _programmes_sheet(wb, rep):
             pass
         elif ctx["minors"]:
             _put(ws, r, ["Course code", "Course title", ctx.get("minors_word") or "Minor stream", "Sem", "Slot",
-                         "", "", "Credits"],
+                         "L-T-P-E" if any(m.get("ltpe") for m in ctx["minors"]) else "", "", "Credits"],
                  bold=True, fill=GREEN)
             r += 1
             for m in ctx["minors"]:
                 _put(ws, r, [m.get("course_code"), m.get("course_title"), m.get("minor_title"),
-                             m.get("semester"), m.get("slot"), "", "", m.get("credits")])
+                             m.get("semester"), m.get("slot"), m.get("ltpe") or "", "", m.get("credits")])
                 r += 1
         else:
             ws.cell(row=r, column=1, value=ctx.get("minors_empty") or "No minors entered.").font = \

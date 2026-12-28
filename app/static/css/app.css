@@ -5668,8 +5668,14 @@ table.sheet .bta-sel.is-auto, table.sheet .co-pick.is-auto > .co-sum { border-st
 /* the School of Sciences: a pop-up row's courses, and tracks with their streams */
 .choice-table .num-cell { width: 58px; min-width: 46px; text-align: center; }
 .choice-table .slot-title { min-width: 220px; }
+.sos-table .num-cell { width: 50px; min-width: 42px; text-align: center; }
+.sos-table .slot-title { min-width: 170px; }
+.sos-table .slot-code { min-width: 100px; }
+.sos-table .slot-pick { min-width: 130px; width: 100%; appearance: none; padding-right: 28px; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236b7a94' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; background-size: 10px 6px; }
 .choice-say { margin: 10px 0 0; padding: 8px 12px; border-radius: 8px; background: #fbeaea; color: #9b2c2c; font-size: .88rem; }
-.choice-cr { font-weight: 700; color: #0e2a5c; }
+.choice-in { color: var(--ink-soft); }
 .choice-move { margin-top: 5px; font-size: .78rem; }
 .st-box { display: grid; gap: 12px; justify-items: start; }
 .st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; width: 100%; }
@@ -5709,7 +5715,8 @@ table.sheet .bta-sel.is-auto, table.sheet .co-pick.is-auto > .co-sum { border-st
     font-weight: 600; color: var(--ink-soft); margin-bottom: 2px; }
   .choice-table td.rt-idx, .sos-table td.rt-idx { grid-column: 1 / -1; text-align: left; font-weight: 700; }
   .choice-table td[data-label="Course code"], .choice-table td[data-label="Course title"], .sos-table td[data-label] { grid-column: 1 / -1; }
-  .choice-table .slot-title, .choice-table .num-cell { min-width: 0; width: 100%; }
+  .sos-table td[data-label="L"], .sos-table td[data-label="T"], .sos-table td[data-label="P"], .sos-table td[data-label="E"] { grid-column: auto; }
+  .choice-table .slot-title, .choice-table .num-cell, .sos-table .slot-title, .sos-table .num-cell { min-width: 0; width: 100%; }
   .choice-x { position: absolute; top: 8px; right: 8px; }
 }
 .sg-box { display: grid; gap: 14px; }

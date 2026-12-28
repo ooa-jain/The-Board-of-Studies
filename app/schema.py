@@ -203,6 +203,9 @@ def course_info(r):
     cia, ese = num("cia"), num("ese")
     if cia is not None and ese is not None:
         out["ca_ese"] = f"{cia}:{ese}"
+    from .sos import no_credit
+    if no_credit(r):
+        out.update(credits=0, ca_ese="")      # SEC (TD/PCL) in an odd semester
     return out
 
 
@@ -1321,6 +1324,9 @@ def category_groups(data: dict, degree_level, key="semester_structure", flow=Fal
                                                 flow=flow and not pg, pg=pg, law=law, sos=sos)
             if pg:
                 r.pop("track", None)
+            if sos:
+                from .sos import blank_figures
+                r = blank_figures(r)          # SEC (TD/PCL) in an odd semester
         out.append(r)
     data = {**data, key: out}
     if pg and key == "semester_structure" and isinstance(data.get("minors"), list):

@@ -158,10 +158,11 @@ def test_a_filled_pop_up_has_nothing_to_correct(app):
 
 def test_what_a_pop_up_still_needs_is_said(app):
     data = _filled("semester_structure", 5)
-    data["choice_courses"] = [_kid("d1", "A1", "One"), _kid("d1", "A2", "Two", l=2, credits=3),
-                              _kid("s1", "A3", "Three", cia=20, ese=70)]
+    data["semester_structure"][2].update(semester=6, cia=20, ese=70)
+    data["choice_courses"] = [_kid("d1", "A1", "One"), _kid("d1", "A2", "Two", l=2), _kid("s1", "A3", "Three")]
     got = "\n".join(_issues(app, "prog_curriculum", data))
-    assert "Major (DSE) 1 (semester 5): its courses must have the same credits" in got
+    assert "Major (DSE) 1 (semester 5), A2: L-T-P-E works out to 3 credits, but the row has 4" in got
+    assert "A1: L-T-P-E" not in got
     assert "CA 20 + ESE 70 = 90" in got
     assert "Multi-Disciplinary 1 (semester 5) has no courses yet" in got
 
@@ -177,6 +178,104 @@ def test_the_credits_count_once_as_major_and_skill(app):
     from app.validation import _category_credits
     got = _category_credits(_filled("semester_structure", 5), {"degree_level": "UG - 3 Year"})
     assert got == {"major_core": 8, "sec": 4, "multidisciplinary": 4}
+
+
+# ---------------------------------------------------------------- credits and marks on the row
+
+def _odd_even(section="semester_structure", odd=5):
+    """The odd semester's SEC (TD/PCL) as an old draft had it, with credits, and the even one's."""
+    data = _filled(section, odd)
+    data[section].append(_row(odd + 1, SEC_TD, title="SEC (TD/PCL) 2", slot_id="s2"))
+    data["choice_courses"].append(_kid("s2", "27BT6S1", "Project Skills", odd + 1, l=1, p=0))
+    return data
+
+
+@pytest.mark.parametrize("key,section,sem", PAGES)
+def test_the_pop_ups_ask_no_credits_or_marks(app, client, key, section, sem):
+    _dept(app, client)
+    stage, _d = _open(client, key)
+    cols = {s["key"]: [c["name"] for c in s["columns"]] for s in stage["sections"] if s.get("columns")}
+    assert not {"credits", "cia", "ese"} & set(cols["choice_courses"]) and {"credits", "cia", "ese"} <= set(cols[section])
+    if "minors" in cols:
+        assert {"l", "t", "p", "e"} <= set(cols["minors"])
+        assert ("track_name" in cols["minors"]) == (key == "prog_curriculum")
+
+
+@pytest.mark.parametrize("key,section,sem", PAGES)
+def test_td_pcl_has_no_credits_in_an_odd_semester(app, client, key, section, sem):
+    from app.db import get_db
+    _dept(app, client)
+    data = _odd_even(section, sem)
+    _save(client, key, data)
+    _s, shown = _open(client, key)
+    odd, even = shown[section][2], shown[section][4]
+    assert [odd[k] for k in ("credits", "cia", "ese", "total_marks")] == [""] * 4
+    assert odd["held"] == {"credits": 4, "cia": 40, "ese": 60, "total_marks": 100}       # kept, to come back
+    assert even["credits"] == 4 and "held" not in even
+    # nothing is asked for it, opened or as it was saved
+    for d in (shown, data):
+        got = [m for m in _issues(app, key, d) if m.startswith(("Credits", "Continuous", "End Sem", "Total marks")) or "TD/PCL" in m]
+        assert not got, got
+    client.post(f"/department/api/{key}/{CODE}/validate", json=shown)
+    client.post(f"/department/api/{key}/{CODE}/submit", json=shown)
+    with app.app_context():
+        kept = get_db().submissions.find_one({"dept_code": "BGX"})["programmes"][CODE][key]["data"]
+        assert kept[section][2]["held"]["credits"] == 4 and kept[section][4]["credits"] == 4
+
+
+def test_the_row_is_asked_its_credits_and_marks(app):
+    data = _odd_even()
+    for i in (1, 4):
+        data["semester_structure"][i].update(credits="", cia="", ese="")
+    got = _issues(app, "prog_curriculum", data)
+    assert sum(m.startswith("Credits is required") for m in got) == 2, got
+
+
+def test_td_pcl_credits_are_counted_in_the_even_semester_alone(app, client):
+    from app.db import get_db
+    from app.schema import category_groups
+    from app.validation import _category_credits
+    from app.workflow import course_fill_source, programme_progress
+    data = _odd_even()
+    assert _category_credits(category_groups(data, "UG - 3 Year", sos=True), {"degree_level": "UG - 3 Year"})["sec"] == 4
+    _dept(app, client)
+    _save(client, "prog_curriculum", data)
+    with app.app_context():
+        sub = get_db().submissions.find_one({"dept_code": "BGX"})
+        fill = {r["course_code"]: r for r in course_fill_source(sub, CODE)}
+        dept = get_db().departments.find_one({"dept_code": "BGX"})
+        assert next(p for p in programme_progress(sub, dept) if p["code"] == CODE)["credits"] == 16
+    # its Syllabus shows 0, which the Syllabus page takes; the hours are its own
+    assert fill["27BT5S1"]["credits"] == 0 and fill["27BT5S1"]["ca_ese"] == "" and fill["27BT5S1"]["ltpe"] == "3-0-2-0"
+    assert fill["27BT6S1"]["credits"] == 4 and fill["27BT6S1"]["ca_ese"] == "40:60"
+    from app.validation import validate_field
+    from app.schema import STAGE_BY_KEY
+    col = next(c for s in STAGE_BY_KEY["prog_syllabus"]["sections"] for c in s.get("columns", []) if c["name"] == "credits")
+    assert not validate_field(col, 0, "courses", 0)
+
+
+def test_a_minor_course_has_its_own_ltpe(app, client):
+    from app.db import get_db
+    from app.workflow import course_fill_source
+    data = _with_tracks()
+    data["minors"][0].update(l=2, t=0, p=4, e=0)
+    data["minors"].append({**data["minors"][0], "minor_title": "Marine", "course_code": "27BT5N2", "course_title": "Marine Life"})
+    for k in "ltpe":
+        data["minors"][1].pop(k)                      # typed before: it follows its row, 3-1-0-0
+    _dept(app, client)
+
+    def said():
+        r = client.post(f"/department/api/prog_curriculum/{CODE}/validate", json=data)
+        assert r.status_code == 200
+        return [i["message"] for i in r.get_json()["issues"] if "Minor 1" in i["message"]]
+    assert not said()
+    _save(client, "prog_curriculum", data)
+    assert _open(client, "prog_curriculum")[1]["minors"] == data["minors"]
+    with app.app_context():
+        fill = {r["course_code"]: r for r in course_fill_source(get_db().submissions.find_one({"dept_code": "BGX"}), CODE)}
+    assert fill["27BT5N1"]["ltpe"] == "2-0-4-0" and fill["27BT5N2"]["ltpe"] == "3-1-0-0"
+    data["minors"][0]["l"] = 1
+    assert "“Food Safety” (Minor 1): L-T-P-E works out to 3 credits, but Minor 1 has 4." in said()
 
 
 def test_the_same_track_or_stream_twice_is_said(app):
@@ -197,16 +296,22 @@ def test_each_pop_up_course_gets_its_own_syllabus(app, client):
         got = {r["course_code"]: r for r in course_fill_source(get_db().submissions.find_one({"dept_code": "BGX"}), CODE)}
     assert set(got) == {"27BT501", "27BT5A1", "27BT5A2", "27BT5S1", "27BT5M1"}
     assert got["27BT5A1"]["ltpe"] == "3-0-2-0" and got["27BT5A2"]["ltpe"] == "4-0-0-0"
-    assert got["27BT5A1"]["ca_ese"] == "50:50" and got["27BT5A1"]["track"] == "Major (DSE) 1"
+    assert got["27BT5A1"]["ca_ese"] == "40:60" and got["27BT5A1"]["track"] == "Major (DSE) 1"
 
 
 def _with_tracks():
     data = _filled("semester_structure", 5)
     data["semester_structure"].append(_row(5, "Minor Stream", title="Minor 1", slot_id="n1"))
     data["details"] = {"sos_tracks": [{"name": "Applied", "streams": ["Food", "Marine"]}], "minor_streams": ["Food", "Marine"]}
+    data["semester_structure"].append(_row(6, SEC_TD, title="SEC (TD/PCL) 2", slot_id="s2"))
+    data["choice_courses"].append(_kid("s2", "27BT6S1", "Project Skills", 6))
     data["minors"] = [{"slot_id": "n1", "slot": "Minor 1", "semester": 5, "credits": 4, "track_name": "Applied",
                        "minor_title": "Food", "course_code": "27BT5N1", "course_title": "Food Safety"}]
     return data
+
+
+def rows_of(ctx, sem):
+    return {r["course_title"]: r for r in dict(ctx["semesters"])[sem]}
 
 
 def test_word_report_and_excel_show_the_courses_and_the_tracks(app, client):
@@ -241,6 +346,8 @@ def test_word_report_and_excel_show_the_courses_and_the_tracks(app, client):
         book = load_workbook(department_excel("BGX", "2027-28"))
     cells = {c.value for ws in book for r in ws.iter_rows() for c in r}
     assert {"– Virology", "– Food Science", "Applied › Food"} <= cells
+    assert "16 credits" in page and "Total: 20 credits" in page and "3-1-0-0" in page and "3-1-0-0" in cells
+    assert rows_of(ctx, 5)["SEC (TD/PCL) 1"]["credits"] == "" and rows_of(ctx, 6)["SEC (TD/PCL) 2"]["credits"] == 4
     assert "Virology" in page and "2 courses, any one" in page and "Applied › Food" in page
     rows = dict(ctx["semesters"])[5]
     assert [k["course_title"] for k in rows[1]["kids"]] == ["Immunology", "Virology"]

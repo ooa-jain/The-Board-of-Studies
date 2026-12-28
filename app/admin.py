@@ -2737,6 +2737,7 @@ def analysis_sheets(year):
     open_comments = {}
     for c in db.comments.find({"academic_year": year, "status": "open", **scope_q()}):
         open_comments[c["dept_code"]] = open_comments.get(c["dept_code"], 0) + 1
+    from .sos import no_credit
     stages, progs, docs = [], [], []
     for d in depts:
         sub = subs.get(d["dept_code"]) or {"stages": {}, "programmes": {}}
@@ -2757,7 +2758,7 @@ def analysis_sheets(year):
             changes = [_num(r.get("avg_change")) for r in rev if r.get("avg_change") not in (None, "")]
             progs.append({"dept": d, "code": code, "name": p.get("programme_name") or code,
                           "degree": (cur.get("details") or {}).get("degree_level") or p.get("degree", ""),
-                          "courses": len(rows), "credits": int(sum(_num(r.get("credits")) for r in rows)),
+                          "courses": len(rows), "credits": int(sum(_num(r.get("credits")) for r in rows if not no_credit(r))),
                           "syllabi": len(syl), "revised": len(rev),
                           "avg_change": round(sum(changes) / len(changes), 1) if changes else None,
                           "parts": {k: part(k).get("status") or "open"

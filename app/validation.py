@@ -533,7 +533,9 @@ def r_marks_add_up(data, ctx, sk):
     out = []
     for i, r in enumerate(_rows(data, sk)):
         cia, ese, tot = (_num(r.get(k)) for k in ("cia", "ese", "total_marks"))
-        if None in (cia, ese, tot) or _in_popup(r, ctx):
+        if _in_popup(r, ctx):
+            tot = 100                 # its label is the row's title: "Major (DSE) 1"
+        if None in (cia, ese, tot):
             continue
         if abs((cia + ese) - tot) > 0.01:
             out.append(err(
@@ -939,6 +941,11 @@ def r_slot_courses(data, ctx, sk):
                 and _num(r.get("credits")) != _num(slot.get("credits")):
             out.append(warn(f"“{name}” ({label}) should carry the {_num(slot.get('credits')):g} credits "
                             f"of {label} in the programme structure.", section=sk, row=i, field="credits"))
+        # the School of Sciences: a Minor's course with its own L-T-P-E carries its row's credits
+        due, cr = _due_credits(r) if ctx.get("sos") else None, _num(slot.get("credits"))
+        if due is not None and cr and abs(due - cr) > U.DEFAULT_OTHER_RULES["credit_arithmetic_tolerance"]:
+            out.append(err(f"“{name}” ({label}): L-T-P-E works out to {due:g} credits, but {label} has {cr:g}.",
+                           section=sk, row=i, field="e"))
     have = {str(r.get("slot_id") or "") for r in rows}
     for sid, label, slot in slots:
         # a row with a course of its own (a pack's elective) is that course: it has no pop-up
@@ -960,15 +967,33 @@ def _in_popup(row, ctx):
     return is_choice(row)
 
 
+def _popup_asks(row, data, ctx):
+    """What a pop-up row itself is asked: its semester and category and, once
+    it has courses, its credits and marks — none in an odd semester of
+    SEC (TD/PCL). None for any other row."""
+    if not _in_popup(row, ctx):
+        return None
+    from .sos import courses_of, no_credit
+    asks = ("semester", "nep_category")
+    return asks if no_credit(row) or not courses_of(data, row.get("slot_id")) else asks + ("credits", "cia", "ese")
+
+
+def _due_credits(row):
+    """The credits a course's own L-T-P-E works out to; None when it is not whole."""
+    w = U.DEFAULT_OTHER_RULES["credit_from_hours"]
+    hours = [_num(row.get(k)) for k in ("l", "t", "p", "e")]
+    return None if None in hours else sum(
+        h * w[k] for h, k in zip(hours, ("lecture", "tutorial", "practical", "experiential")))
+
+
 def r_choice_courses(data, ctx, sk):
     """The School of Sciences: each Major (DSE), SEC (TD/PCL) and
-    Multi-Disciplinary row has its courses; those of one row carry the same
-    credits (a student takes one), each worked out from its L-T-P-E, and its
-    CA and ESE make 100."""
-    from .sos import choice_rows, courses_of
+    Multi-Disciplinary row has its courses. The credits are the row's (a
+    student takes one course), and each course's L-T-P-E works out to them —
+    but for SEC (TD/PCL), whose even semester may carry the credits of both."""
+    from .sos import SEC_TD, choice_rows, courses_of
     source = "semester_structure" if ctx.get("stage_key") == "prog_curriculum" else "batch_courses"
     cfg = U.DEFAULT_OTHER_RULES
-    w = cfg["credit_from_hours"]
     all_, out = _rows(data, sk), []
     for sid, label, row in choice_rows(_rows(data, source)):
         where = f"{label} (semester {row.get('semester') or '?'})"
@@ -978,10 +1003,10 @@ def r_choice_courses(data, ctx, sk):
             out.append(err(f"{where} has no courses yet — open it (→ Courses) and add them.",
                            section=source, row=at, field="course_title"))
             continue
-        given = {_num(c.get("credits")) for c in courses} - {None}
-        if len(given) > 1:
-            out.append(err(f"{where}: its courses must have the same credits, as a student takes one of them. Now: "
-                           + ", ".join(f"{x:g}" for x in sorted(given)) + ".", section=source, row=at, field="credits"))
+        cr = _num(row.get("credits"))
+        if cr is not None and cr > cfg["max_credits_per_course"]:
+            out.append(err(f"{where}: {cr:g} credits exceeds the {cfg['max_credits_per_course']}-credit "
+                           "ceiling for a single course.", section=source, row=at, field="credits"))
         seen = set()
         for c in courses:
             i = next(k for k, x in enumerate(all_) if x is c)
@@ -990,19 +1015,11 @@ def r_choice_courses(data, ctx, sk):
             if code and code in seen:
                 out.append(err(f"{where}: course code “{code}” is used twice.", section=sk, row=i, field="course_code"))
             seen.add(code)
-            hours, cr = [_num(c.get(k)) for k in ("l", "t", "p", "e")], _num(c.get("credits"))
-            if None not in hours and cr:
-                due = sum(h * w[k] for h, k in zip(hours, ("lecture", "tutorial", "practical", "experiential")))
-                if abs(due - cr) > cfg["credit_arithmetic_tolerance"]:
-                    out.append(err(f"{where}, {name}: L-T-P-E works out to {due:g} credits, but {cr:g} is entered.",
-                                   section=sk, row=i, field="credits"))
-                if cr > cfg["max_credits_per_course"]:
-                    out.append(err(f"{where}, {name}: {cr:g} credits exceeds the {cfg['max_credits_per_course']}-credit "
-                                   "ceiling for a single course.", section=sk, row=i, field="credits"))
-            ca, ese = _num(c.get("cia")), _num(c.get("ese"))
-            if None not in (ca, ese) and abs(ca + ese - 100) > 0.01:
-                out.append(err(f"{where}, {name}: CA {ca:g} + ESE {ese:g} = {ca + ese:g} — they must total 100.",
-                               section=sk, row=i, field="ese"))
+            due = _due_credits(c)
+            if due is not None and cr and row.get("nep_category") != SEC_TD \
+                    and abs(due - cr) > cfg["credit_arithmetic_tolerance"]:
+                out.append(err(f"{where}, {name}: L-T-P-E works out to {due:g} credits, but the row has {cr:g}.",
+                               section=sk, row=i, field="e"))
     return out
 
 
@@ -1101,7 +1118,7 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
         stage = law_stage(stage, data, {"programme_name": ctx.get("programme_name")})
     sos = bool(ctx.get("sos"))
     if sos:
-        from .sos import sos_stage
+        from .sos import FIGURES, no_credit, sos_stage
         stage = sos_stage(stage)
     if stage.get("slots"):
         # whose slot rows these are: the department's mode, or a PG programme's own
@@ -1130,10 +1147,12 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
                     f"{section['title']} needs at least {min_rows} row(s). You have {len(rows)}.",
                     section=sk))
             for i, row in enumerate(rows):
-                popup = _in_popup(row, ctx)
+                popup = _popup_asks(row, data, ctx)
                 for col in section.get("columns", []):
-                    if popup and col["name"] not in ("semester", "nep_category"):
+                    if popup and col["name"] not in popup:
                         continue          # its courses are checked in their pop-up (choice_courses)
+                    if sos and col["name"] in FIGURES and no_credit(row):
+                        continue
                     issues += validate_field(col, row.get(col["name"]), sk, i)
 
         elif stype == "credit_matrix":

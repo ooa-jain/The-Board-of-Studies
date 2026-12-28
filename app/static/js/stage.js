@@ -576,12 +576,14 @@
   }
   /* The School of Sciences (app/sos.py): Major (DSE), SEC (TD/PCL) and
      Multi-Disciplinary rows hold only a semester and a category; their
-     courses, each with its own L-T-P-E, credits, CA and ESE, are typed in a
-     pop-up and kept in STAGE.choice.section by the row's slot_id. A student
-     takes one, so the row carries the first course's numbers for the totals. */
+     courses, each with its own L-T-P-E, are typed in a pop-up and kept in
+     STAGE.choice.section by the row's slot_id. Credits, CA and ESE are the
+     row's: a student takes one course, so they count once. The row carries
+     the first course's L-T-P-E, from which its credits are worked out. */
   const CHOICE = STAGE.choice || null;
   const CHOICE_ROW = /^(Major \(DSE\)|SEC \(TD\/PCL\)|Multi-Disciplinary) \d+$/;
-  const CHOICE_NUMS = ["l", "t", "p", "e", "credits", "cia", "ese"];
+  const LTPE = ["l", "t", "p", "e"];
+  const FIGURES = ["credits", "cia", "ese", "total_marks"];
   const choiceCat = r => !!(CHOICE && r && CHOICE.labels[r.nep_category]);
   // a course typed on the row itself, before the pop-ups, stays there until it is moved
   const isChoice = r => choiceCat(r) && !String(r.course_code || "").trim() &&
@@ -597,7 +599,56 @@
     }).map(r => ({ row: r, label: `${CHOICE.labels[r.nep_category]} ${n[r.nep_category] = (n[r.nep_category] || 0) + 1}` }));
   }
   const choiceLabel = r => (choiceList().find(x => x.row.slot_id === r.slot_id) || {}).label || CHOICE.labels[r.nep_category];
-  // names, semesters and the carried numbers follow; true when anything changed
+  // SEC (TD/PCL) in an odd semester: no credits and no marks (no_credit in app/sos.py)
+  const noCredit = r => choiceCat(r) && CHOICE.labels[r.nep_category] === "SEC (TD/PCL)" && num(r.semester) !== null && num(r.semester) % 2 === 1;
+  // what was typed there is kept in "held", and comes back in an even semester
+  function holdFigures(r) {
+    const empty = k => r[k] === "" || r[k] == null;
+    if (noCredit(r)) {
+      const had = FIGURES.filter(k => !empty(k));
+      if (!had.length) return false;
+      r.held = Object.assign({}, r.held, Object.fromEntries(had.map(k => [k, r[k]])));
+      had.forEach(k => { r[k] = ""; });
+      return true;
+    }
+    if (!r.held) return false;
+    FIGURES.forEach(k => { if (empty(k) && r.held[k] != null) r[k] = r.held[k]; });
+    delete r.held;
+    return true;
+  }
+  // the credits an L-T-P-E works out to; null when it is not whole
+  const ltpeCredits = d => {
+    const w = (CTX.calc || {}).weights || {}, h = LTPE.map(k => num(d[k]));
+    return h.some(x => x === null) ? null
+      : Math.round((h[0] * w.lecture + h[1] * w.tutorial + h[2] * w.practical + h[3] * w.experiential) * 100) / 100;
+  };
+  // a pop-up's table by keyboard: Enter goes to the next box, up and down to the line above or below
+  function popupKeys(tb, last) {
+    tb.addEventListener("keydown", e => {
+      const at = e.target.closest("input, select");
+      if (!at || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+      const go = x => { e.preventDefault(); if (x) { x.focus(); if (x.select) x.select(); } };
+      if (e.key === "Enter") {
+        const all = [...tb.querySelectorAll("input:not(:disabled), select:not(:disabled)")];
+        go(all[all.indexOf(at) + 1] || last());
+      } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && at.tagName === "INPUT") {
+        const tr = at.closest("tr"), to = e.key === "ArrowDown" ? tr.nextElementSibling : tr.previousElementSibling;
+        if (to) go(to.children[[...tr.children].indexOf(at.closest("td"))].querySelector("input, select"));
+      }
+    });
+  }
+  // the four boxes L, T, P, E of a pop-up's line
+  const ltpeBoxes = (d, k, ro) => LTPE.map(name => {
+    const box = el("input", "num-cell choice-num");
+    box.type = "text";
+    box.inputMode = "numeric";
+    box.value = d[name] == null ? "" : String(d[name]);
+    box.setAttribute("aria-label", `${name.toUpperCase()}, course ${k + 1}`);
+    box.disabled = ro;
+    box.addEventListener("input", () => { d[name] = box.value.trim() !== "" && num(box.value) !== null ? num(box.value) : box.value; });
+    return box;
+  });
+  // names, semesters and the carried L-T-P-E follow; true when anything changed
   function syncChoice() {
     if (!CHOICE || CTX.readonly) return false;
     let changed = false;
@@ -606,7 +657,8 @@
       const mine = choiceCourses(row);
       rows(CHOICE.from).filter(x => x && x.slot_id === row.slot_id && isChoice(x)).forEach(x => {
         set(x, "course_title", label);
-        if (mine.length) CHOICE_NUMS.forEach(k => { if (mine[0][k] !== undefined) set(x, k, mine[0][k]); });
+        if (mine.length) LTPE.forEach(k => { if (mine[0][k] !== undefined) set(x, k, mine[0][k]); });
+        if (holdFigures(x)) changed = true;
       });
       mine.forEach(c => { set(c, "slot", label); if (row.semester != null && row.semester !== "") set(c, "semester", row.semester); });
     });
@@ -622,7 +674,7 @@
     row.course_title = "";
     if (!row.slot_id) row.slot_id = "c" + Math.random().toString(36).slice(2, 10);
     if (had) titles.forEach((title, k) => rows(CHOICE.section).push(Object.assign({ course_code: codes[k] || "", course_title: title,
-      semester: row.semester, slot_id: row.slot_id }, Object.fromEntries(CHOICE_NUMS.map(k2 => [k2, row[k2] ?? ""])))));
+      semester: row.semester, slot_id: row.slot_id }, Object.fromEntries(LTPE.map(k2 => [k2, row[k2] ?? ""])))));
     syncChoice();
   }
   function choiceDrop(slotId, except) {
@@ -641,16 +693,15 @@
   function choicePopup(r) {
     const label = choiceLabel(r);
     const ro = !!CTX.readonly;
-    const w = (CTX.calc || {}).weights || {};
     const blank = from => Object.assign({ course_code: "", course_title: "" },
-      Object.fromEntries(CHOICE_NUMS.map(k => [k, (from || {})[k] ?? ""])));
+      Object.fromEntries(LTPE.map(k => [k, (from || {})[k] ?? ""])));
     const draft = choiceCourses(r).map(c => Object.assign({}, c));
     if (!draft.length) draft.push(blank(r));
     const body = el("div", "slot-body");
-    body.appendChild(el("p", "slot-help", `Each course offered in ${label}, with its own L-T-P-E and marks. A student takes one of them, ` +
-      "so their credits must be the same and count once."));
+    body.appendChild(el("p", "slot-help", `Each course offered in ${label}, with its own L-T-P-E. A student takes one of them. ` +
+      (noCredit(r) ? "This is an odd semester, so it has no credits or marks." : "Credits, CA and ESE are filled on the row, in the list of courses.")));
     const t = el("table", "rt slot-table choice-table");
-    const heads = ["#", "Course code", "Course title *", "L", "T", "P", "E", "Credits", "CA", "ESE", ""];
+    const heads = ["#", "Course code", "Course title *", "L", "T", "P", "E", ""];
     const hr = el("tr");
     heads.forEach(h => hr.appendChild(el("th", null, h)));
     const thead = el("thead");
@@ -662,40 +713,25 @@
     const say = el("p", "choice-say");
     say.setAttribute("role", "alert");
     say.hidden = true;
-    const val = d => k => num(d[k]);
-    // credits from L-T-P-E, unless the department typed its own
-    const worked = d => {
-      const h = ["l", "t", "p", "e"].map(val(d));
-      return h.some(x => x === null) ? null
-        : Math.round((h[0] * w.lecture + h[1] * w.tutorial + h[2] * w.practical + h[3] * w.experiential) * 100) / 100;
-    };
     const draw = () => {
       tb.textContent = "";
       draft.forEach((d, k) => {
         const tr = el("tr");
         tr.appendChild(el("td", "rt-idx", String(k + 1)));
-        const boxes = {};
-        [["course_code", "Course code", "slot-code"], ["course_title", "Course title", "slot-title"]]
-          .concat(CHOICE_NUMS.map(n => [n, { credits: "Credits", cia: "CA marks", ese: "ESE marks" }[n] || n.toUpperCase(), "num-cell choice-num"]))
-          .forEach(([name, ph, cls], i) => {
+        const text = (name, ph, cls) => {
+          const box = el("input", cls);
+          box.type = "text";
+          box.placeholder = ph;
+          box.value = d[name] == null ? "" : String(d[name]);
+          box.setAttribute("aria-label", `${ph}, course ${k + 1}`);
+          box.disabled = ro;
+          box.addEventListener("input", () => { d[name] = box.value; });
+          return box;
+        };
+        [text("course_code", "Course code", "slot-code"), text("course_title", "Course title", "slot-title")]
+          .concat(ltpeBoxes(d, k, ro)).forEach((box, i) => {
             const td = el("td");
             td.dataset.label = heads[i + 1].replace(" *", "");
-            const box = el("input", cls);
-            box.type = "text";
-            if (i > 1) box.inputMode = "numeric"; else box.placeholder = ph;
-            box.value = d[name] == null ? "" : String(d[name]);
-            box.setAttribute("aria-label", `${ph}, course ${k + 1}`);
-            box.disabled = ro;
-            box.addEventListener("input", () => {
-              const was = worked(d);
-              d[name] = i > 1 && box.value.trim() !== "" && num(box.value) !== null ? num(box.value) : box.value;
-              if (["l", "t", "p", "e"].includes(name)) {
-                const now = worked(d);
-                if (now !== null && (num(d.credits) === null || num(d.credits) === was)) { d.credits = now; boxes.credits.value = String(now); }
-              }
-              say.hidden = true;
-            });
-            boxes[name] = box;
             td.appendChild(box);
             tr.appendChild(td);
           });
@@ -716,10 +752,10 @@
     const foot = el("div", "slot-foot");
     let ctl = null;
     if (!ro) {
-      const add = el("button", "btn btn-ghost btn-sm", "+ Add a course");
+      const add = el("button", "btn btn-ghost btn-sm pop-add", "+ Add a course");
       add.type = "button";
       add.addEventListener("click", () => {
-        const last = draft[draft.length - 1];       // the same L-T-P-E and marks, to change if they differ
+        const last = draft[draft.length - 1];       // the same L-T-P-E, to change if it differs
         draft.push(blank(last || r));
         draw();
         const box = tb.querySelector("tr:last-child input");
@@ -727,6 +763,7 @@
       });
       body.appendChild(add);
       body.appendChild(say);
+      body.addEventListener("input", () => { say.hidden = true; });
       const cancel = el("button", "btn btn-ghost", "Cancel");
       cancel.type = "button";
       cancel.addEventListener("click", () => ctl.close());
@@ -737,17 +774,25 @@
         const keep = draft.filter(d => tx(d.course_code) || tx(d.course_title));
         const stop = msg => { say.textContent = msg; say.hidden = false; };
         if (keep.some(d => !tx(d.course_title))) return stop("Give each course its title, or remove the line.");
-        const bad = keep.find(d => CHOICE_NUMS.some(n => tx(d[n]) && num(d[n]) === null));
-        if (bad) return stop(`${tx(bad.course_title)}: L, T, P, E, credits and marks are numbers only.`);
-        const off = keep.find(d => num(d.cia) !== null && num(d.ese) !== null && num(d.cia) + num(d.ese) !== 100);
-        if (off) return stop(`${tx(off.course_title)}: CA ${num(off.cia)} + ESE ${num(off.ese)} = ${num(off.cia) + num(off.ese)}. They must total 100.`);
-        const cr = keep.map(d => num(d.credits)).filter((x, i, a) => x !== null && a.indexOf(x) === i);
-        if (cr.length > 1) return stop(`All courses of ${label} must have the same credits, as a student takes one of them. Now: ${cr.join(", ")}.`);
+        const bad = keep.find(d => LTPE.some(n => tx(d[n]) && num(d[n]) === null));
+        if (bad) return stop(`${tx(bad.course_title)}: L, T, P and E are numbers only.`);
+        const cr = keep.map(ltpeCredits).filter((x, i, a) => x !== null && a.indexOf(x) === i);
+        if (cr.length > 1 && CHOICE.labels[r.nep_category] !== "SEC (TD/PCL)")
+          return stop(`A student takes one of these courses, so the L-T-P-E of each must work out to the same credits. Now: ${cr.join(", ")}.`);
         const all = rows(CHOICE.section);
         for (let k = all.length - 1; k >= 0; k--) if (all[k] && all[k].slot_id === r.slot_id) all.splice(k, 1);
         keep.forEach(d => all.push(Object.assign({}, d, { course_code: tx(d.course_code), course_title: tx(d.course_title),
           semester: r.semester, slot_id: r.slot_id, slot: label })));
-        if (!keep.length) rows(CHOICE.from).filter(x => x && x.slot_id === r.slot_id).forEach(x => CHOICE_NUMS.forEach(n => { x[n] = ""; }));
+        // the row's credits follow the new L-T-P-E, unless the department typed its own
+        rows(CHOICE.from).filter(x => x && x.slot_id === r.slot_id).forEach(x => {
+          const was = ltpeCredits(x);
+          if (!keep.length) LTPE.forEach(n => { x[n] = ""; });
+          if (num(x.credits) === null || (was !== null && num(x.credits) === was)) {
+            x._auto = [...new Set([...(x._auto || []), "credits"])];
+            x._manual = (x._manual || []).filter(n => n !== "credits");
+            if (!keep.length) x.credits = "";
+          }
+        });
         syncChoice();
         touch();
         ctl.close();
@@ -758,6 +803,7 @@
     }
     ctl = Review.modal({ title: `${label} — courses`, sub: r.semester ? `Semester ${r.semester}` : "", body, foot: ro ? null : foot });
     ctl.panel.classList.add("slot-panel", "is-wide");
+    popupKeys(tb, () => body.querySelector(".pop-add"));
     const first = body.querySelector("input");
     if (first && !ro) first.focus();
   }
@@ -782,7 +828,7 @@
       const wrap = el("div", "sg-scroll");
       const t = el("table", "sg-table");
       const hr = el("tr");
-      ["Row", "Sem", "Course code", "Course title", "L-T-P-E", "Credits", "CA", "ESE"].forEach((h, i) => hr.appendChild(el("th", i < 2 ? "sg-key" : "sg-name", h)));
+      ["Row", "Sem", "Course code", "Course title", "L-T-P-E"].forEach((h, i) => hr.appendChild(el("th", i < 2 ? "sg-key" : "sg-name", h)));
       t.appendChild(hr);
       choiceList().forEach(({ row, label }) => {
         const mine = choiceCourses(row);
@@ -800,8 +846,8 @@
             sem.rowSpan = mine.length || 1;
             tr.appendChild(sem);
           }
-          (c ? [c.course_code, c.course_title, ["l", "t", "p", "e"].map(x => c[x] === "" || c[x] == null ? "–" : c[x]).join("-"), c.credits, c.cia, c.ese]
-            : ["—", "No courses yet", "", "", "", ""]).forEach(v => tr.appendChild(el("td", null, v == null ? "" : String(v))));
+          (c ? [c.course_code, c.course_title, ["l", "t", "p", "e"].map(x => c[x] === "" || c[x] == null ? "–" : c[x]).join("-")]
+            : ["—", "No courses yet", ""]).forEach(v => tr.appendChild(el("td", null, v == null ? "" : String(v))));
           t.appendChild(tr);
         });
       });
@@ -1043,34 +1089,50 @@
     drawLoose();
     return box;
   }
-  // a Minor's pop-up in the current batch: Track, Stream, code and title
-  function sosMinorTable(r, label, body, ro, inp, xBtn) {
-    const draft = slotCourses(r).map(c => ({ track: tidy(c.track_name), stream: tidy(c.minor_title), code: c.course_code || "",
-      title: c.course_title || "", fixT: !!tidy(c.track_name), fixS: !!tidy(c.minor_title) }));
-    const has = (t, s) => draft.some(d => d.track === t && d.stream === s);
-    // a line ready for every stream (and for a track with no stream)
-    sosTree().forEach(t => {
-      const track = tidy(t.name), streams = t.streams.map(tidy).filter(Boolean);
-      if (!track) return;
-      (streams.length ? streams : [""]).forEach(s => {
-        if (!(s ? has(track, s) : draft.some(d => d.track === track)))
-          draft.push({ track, stream: s, code: "", title: "", fixT: true, fixS: !!s });
-      });
-    });
-    sosLoose().forEach(s => { if (!draft.some(d => d.stream === s)) draft.push({ track: "", stream: s, code: "", title: "", fixT: false, fixS: true }); });
-    if (!draft.length) draft.push({ track: "", stream: "", code: "", title: "" });
-    body.appendChild(el("p", "slot-help", `The course each track and stream offers in ${label}. Semester, L-T-P-E and credits are this row's. ` +
-      "A track or stream typed here is added to Programme details › Name of the tracks."));
-    const listOf = (id, names) => {
-      const dl = el("datalist");
-      dl.id = id;
-      names.filter((x, i, a) => x && a.indexOf(x) === i).forEach(n => dl.appendChild(el("option", null, n)));
-      body.appendChild(dl);
+  /* A Minor's pop-up in the School of Sciences: each course with its own
+     L-T-P-E (the row's to begin with). In the current batch its track and
+     stream are chosen from Programme details › Name of the tracks — a stream
+     brings its track; an earlier batch has no tracks, and types the minor. */
+  function sosMinorTable(r, label, body, ro, inp, xBtn, close) {
+    const TREE = CHOICE.tracks ? sosTree().map(t => ({ name: tidy(t.name), streams: t.streams.map(tidy).filter(Boolean) })).filter(t => t.name) : [];
+    const loose = CHOICE.tracks ? sosLoose() : [];
+    const named = CHOICE.tracks ? [] : ((state.details || {}).minor_streams || []).map(tidy).filter(Boolean);
+    const line = (track, stream, c) => {
+      const d = { src: c || {}, track, stream, code: (c || {}).course_code || "", title: (c || {}).course_title || "" };
+      const own = c && LTPE.some(k => tidy(c[k]) !== "");
+      LTPE.forEach(k => { d[k] = (own ? c : r)[k] ?? ""; });
+      return d;
     };
-    listOf("sos-tracks", sosTree().map(t => tidy(t.name)));
-    listOf("sos-streams", sosTree().flatMap(t => t.streams.map(tidy)).concat(sosLoose()));
+    const draft = slotCourses(r).map(c => line(tidy(c.track_name), tidy(c.minor_title), c));
+    // a line ready for every stream (and for a track with no stream), or for every minor
+    TREE.forEach(t => (t.streams.length ? t.streams : [""]).forEach(s => {
+      if (!draft.some(d => d.track === t.name && (!s || d.stream === s))) draft.push(line(t.name, s));
+    }));
+    loose.concat(named).forEach(s => { if (!draft.some(d => d.stream === s)) draft.push(line("", s)); });
+    if (CHOICE.tracks && !draft.length) {
+      body.appendChild(el("p", "slot-help", "No tracks yet. Add them at the top of the page, in Programme details › Name of the tracks; then choose them here."));
+      if (!ro) {
+        const go = el("button", "btn btn-ghost btn-sm", "Go to Name of the tracks");
+        go.type = "button";
+        go.addEventListener("click", () => {
+          close();
+          const to = document.querySelector(".st-box");
+          if (!to) return;
+          to.scrollIntoView({ block: "center" });
+          const box = to.querySelector("input");
+          if (box) box.focus({ preventScroll: true });
+        });
+        body.appendChild(go);
+      }
+      return () => true;
+    }
+    if (!draft.length) draft.push(line("", ""));
+    body.appendChild(el("p", "slot-help", CHOICE.tracks
+      ? `The course each track and stream offers in ${label}. Choose the stream and its track is filled in. Semester and credits are the row's. ` +
+        "New tracks and streams are added in Programme details › Name of the tracks."
+      : `Each minor's course in ${label}, with its L-T-P-E. Semester and credits are the row's.`));
     const t = el("table", "rt slot-table sos-table");
-    const heads = ["#", "Track", "Stream", "Course code", "Course title *", ""];
+    const heads = ["#"].concat(CHOICE.tracks ? ["Track", "Stream"] : ["Minor *"], ["Course code", "Course title *", "L", "T", "P", "E", ""]);
     const hr = el("tr");
     heads.forEach(h => hr.appendChild(el("th", null, h)));
     const thead = el("thead");
@@ -1079,19 +1141,70 @@
     const tb = el("tbody");
     t.appendChild(tb);
     body.appendChild(t);
+    if (named.length) {
+      const dl = el("datalist");
+      dl.id = "sos-minors";
+      named.forEach(n => dl.appendChild(el("option", null, n)));
+      body.appendChild(dl);
+    }
+    // a line's two lists, each kept to what the other allows
+    const picks = (d, k) => {
+      const make = (what) => {
+        const s = el("select", "slot-pick");
+        s.disabled = ro;
+        s.setAttribute("aria-label", `${what}, course ${k + 1}`);
+        return s;
+      };
+      const trk = make("Track"), str = make("Stream");
+      const opt = (sel, value, text, on) => {
+        const o = el("option", null, text);
+        o.value = value;
+        o.selected = !!on;
+        sel.appendChild(o);
+      };
+      const owner = s => TREE.filter(x => x.streams.includes(s)).map(x => x.name);
+      let list = [];                                // [track, stream] of each line of the stream list
+      const paint = () => {
+        trk.textContent = str.textContent = "";
+        opt(trk, "", "Choose the track", !d.track);
+        TREE.map(x => x.name).concat(d.track && !TREE.some(x => x.name === d.track) ? [d.track] : [])
+          .forEach(n => opt(trk, n, n, n === d.track));
+        list = TREE.filter(x => !d.track || x.name === d.track).flatMap(x => x.streams.map(s => [x.name, s]));
+        loose.forEach(s => { if (!d.track || s === d.stream) list.push([d.track, s]); });
+        if (d.stream && !list.some(x => x[1] === d.stream)) list.push([d.track, d.stream]);
+        opt(str, "", list.length ? "Choose the stream" : "No streams", !d.stream);
+        list.forEach(([n, s], i) => opt(str, String(i), !d.track && n ? `${s} (${n})` : s, s === d.stream));
+      };
+      trk.addEventListener("change", () => {
+        d.track = trk.value;
+        const mine = (TREE.find(x => x.name === d.track) || { streams: [] }).streams;
+        // the stream stays when it is this track's (or has no track yet); a track's one stream is chosen
+        if (d.track && !mine.includes(d.stream) && !loose.includes(d.stream)) d.stream = mine.length === 1 ? mine[0] : "";
+        else if (!d.track && owner(d.stream).length) d.stream = "";
+        paint();
+      });
+      str.addEventListener("change", () => {
+        const x = str.value === "" ? ["", ""] : list[Number(str.value)];
+        d.stream = x[1];
+        if (x[0]) d.track = x[0];
+        paint();
+      });
+      paint();
+      return [trk, str];
+    };
     const draw = () => {
       tb.textContent = "";
       draft.forEach((d, k) => {
         const tr = el("tr");
         tr.appendChild(el("td", "rt-idx", String(k + 1)));
-        const pick = (key, ph, list, fixed) => {
-          if (fixed) return el("span", "slot-fixed", d[key]);
-          const i = inp(d[key], ph, "slot-minor", v => { d[key] = v; });
-          i.setAttribute("list", list);
-          return i;
-        };
-        [pick("track", "Track", "sos-tracks", d.fixT), pick("stream", "Stream", "sos-streams", d.fixS),
-         inp(d.code, "Course code", "slot-code", v => { d.code = v; }), inp(d.title, "Course title", "slot-title", v => { d.title = v; })]
+        let who;
+        if (CHOICE.tracks) who = picks(d, k);
+        else {
+          who = [inp(d.stream, "Minor (e.g. Data Science)", "slot-minor", v => { d.stream = v; })];
+          if (named.length) who[0].setAttribute("list", "sos-minors");
+        }
+        who.concat([inp(d.code, "Course code", "slot-code", v => { d.code = v; }), inp(d.title, "Course title", "slot-title", v => { d.title = v; })],
+          ltpeBoxes(d, k, ro))
           .forEach((x, i) => { const td = el("td"); td.dataset.label = heads[i + 1].replace(" *", ""); td.appendChild(x); tr.appendChild(td); });
         const td = el("td", "choice-x");
         if (!ro) td.appendChild(xBtn(`Remove row ${k + 1}`, () => { draft.splice(k, 1); draw(); }));
@@ -1100,39 +1213,70 @@
       });
     };
     draw();
+    popupKeys(tb, () => body.querySelector(".pop-add"));
+    const say = el("p", "choice-say");
+    say.setAttribute("role", "alert");
+    say.hidden = true;
     if (!ro) {
-      const add = el("button", "btn btn-ghost btn-sm", "+ Add a course");
+      const add = el("button", "btn btn-ghost btn-sm pop-add", "+ Add a course");
       add.type = "button";
       add.addEventListener("click", () => {
-        draft.push({ track: "", stream: "", code: "", title: "" });
+        const last = draft[draft.length - 1];
+        draft.push(line(CHOICE.tracks && last ? last.track : "", ""));      // the track of the line above
         draw();
-        const box = tb.querySelector("tr:last-child input");
+        const boxes = tb.querySelectorAll("tr:last-child select, tr:last-child input");
+        const box = boxes[CHOICE.tracks && last && last.track ? 1 : 0];
         if (box) box.focus();
       });
       body.appendChild(add);
+      body.appendChild(say);
+      ["input", "change"].forEach(x => body.addEventListener(x, () => { say.hidden = true; }));
     }
     return () => {
+      const stop = msg => { say.textContent = msg; say.hidden = false; return false; };
       const keep = draft.filter(d => tidy(d.code) || tidy(d.title));
-      if (keep.some(d => !tidy(d.title))) { window.alert("Give each course its title, or clear its code."); return false; }
-      if (keep.some(d => !tidy(d.track) && !tidy(d.stream))) { window.alert("Give each course its track or stream."); return false; }
-      const all = rows("minors");
+      if (keep.some(d => !tidy(d.title))) return stop("Give each course its title, or clear its code.");
+      if (keep.some(d => !tidy(d.track) && !tidy(d.stream)))
+        return stop(CHOICE.tracks ? "Choose the track or stream of each course." : "Give each course its minor.");
+      const rowCr = num(r.credits);
+      for (const d of keep) {
+        const got = LTPE.filter(k => tidy(d[k]) !== "");
+        if (got.some(k => num(d[k]) === null)) return stop(`${tidy(d.title)}: L, T, P and E are numbers only.`);
+        if (got.length && got.length < 4) return stop(`${tidy(d.title)}: fill L, T, P and E, or leave all four empty to use the row's.`);
+        const cr = ltpeCredits(d);
+        if (got.length && rowCr && cr !== rowCr && !same(d))
+          return stop(`${tidy(d.title)}: L-T-P-E works out to ${cr} credits, but ${label} has ${rowCr}.`);
+      }
+      const all = rows(SLOTS.section);
       for (let k = all.length - 1; k >= 0; k--) if (all[k] && all[k].slot_id === r.slot_id) all.splice(k, 1);
       const tree = sosTree();
-      let loose = sosLoose();
+      let left = loose.slice();
       keep.forEach(d => {
         const track = tidy(d.track), stream = tidy(d.stream);
-        all.push({ track_name: track, minor_title: stream, course_code: tidy(d.code), course_title: tidy(d.title),
-          semester: r.semester, credits: num(r.credits), slot_id: r.slot_id, slot: label });
-        if (track) {
-          let to = tree.find(x => tidy(x.name) === track);
-          if (!to) { to = { name: track, streams: [] }; tree.push(to); }
-          if (stream && !to.streams.map(tidy).includes(stream)) to.streams = to.streams.filter(tidy).concat([stream]);
-          if (loose.includes(stream)) { loose = loose.filter(x => x !== stream); sosPlace(stream, track); }
-        } else if (stream && !loose.includes(stream) && !tree.some(x => x.streams.map(tidy).includes(stream))) loose.push(stream);
+        const c = Object.assign({}, d.src, { minor_title: stream, course_code: tidy(d.code), course_title: tidy(d.title),
+          semester: r.semester, credits: rowCr, slot_id: r.slot_id, slot: label });
+        if (CHOICE.tracks) c.track_name = track;
+        // its own L-T-P-E is kept only where it differs, so that the rest follow the row
+        LTPE.forEach(k => { if (same(d) || tidy(d[k]) === "") delete c[k]; else c[k] = num(d[k]); });
+        all.push(c);
+        if (!track) return;
+        // a stream that had no track has one now
+        const to = tree.find(x => tidy(x.name) === track);
+        if (to && stream && left.includes(stream)) {
+          to.streams = to.streams.filter(tidy).concat([stream]);
+          left = left.filter(x => x !== stream);
+          sosPlace(stream, track);
+        }
       });
-      sosStore(tree, loose);
+      if (CHOICE.tracks) sosStore(tree, left);
+      else {
+        if (!state.details || typeof state.details !== "object") state.details = {};
+        const fresh = keep.map(d => tidy(d.stream)).filter((m, i, a) => !named.includes(m) && a.indexOf(m) === i);
+        if (fresh.length) state.details.minor_streams = named.concat(fresh);
+      }
       return true;
     };
+    function same(d) { return LTPE.every(k => num(d[k]) === num(r[k])); }
   }
   // after a pop-up: the whole page again, where it was
   function slotRedraw() {
@@ -1171,8 +1315,8 @@
       return x;
     };
     let save;
-    if (CHOICE && CHOICE.tracks) {
-      save = sosMinorTable(r, label, body, ro, inp, xBtn);
+    if (CHOICE) {
+      save = sosMinorTable(r, label, body, ro, inp, xBtn, () => ctl.close());
     } else if (!SLOTS.tracks) {
       // each minor's (or DSE stream's) course for this slot
       const W = SLOTS.word || "Minor";
@@ -1393,9 +1537,9 @@
     ctl = Review.modal({ title: `${label} — courses`, sub, body, foot: ro ? null : foot });
     ctl.panel.classList.add("slot-panel");
     if (LAW) ctl.panel.classList.add("is-law");
-    if (CHOICE && CHOICE.tracks) ctl.panel.classList.add("is-wide");
+    if (CHOICE) ctl.panel.classList.add("is-wide");
     if (SLOTS.tracks) ctl.panel.classList.add("is-wide");
-    const first = body.querySelector("input");
+    const first = body.querySelector(CHOICE ? "input, select" : "input");
     if (first && !ro) first.focus();
   }
 
@@ -3265,7 +3409,7 @@
   // Fill every derived field that is blank or was filled by us before.
   // A value the department typed itself is never overwritten.
   function derive(rules, row, cells) {
-    if (CTX.readonly) return false;
+    if (CTX.readonly || noCredit(row)) return false;
     let changed = false;
     rules.forEach(rule => {
       const v = rule.calc(row);
@@ -3436,6 +3580,7 @@
     else if (cr !== null) out.teaching_hours = Math.round(cr * 15);
     const ca = num(r.cia), es = num(r.ese);
     if (ca !== null && es !== null) out.ca_ese = `${ca}:${es}`;
+    if (noCredit(r)) Object.assign(out, { credits: 0, ca_ese: "" });
     return out;
   }
 
@@ -3456,7 +3601,7 @@
     // each bucket's courses (Minor 1 …), typed in its pop-up: the bucket row's semester and L-T-P-E
     batchSlotCourses().forEach(([c, slot, label]) => {
       const p = Object.assign({ course_code: String(c.course_code).trim(), course_title: String(c.course_title || "").trim() },
-        courseInfo(Object.assign({}, slot, num(c.credits) !== null ? { credits: c.credits } : {})), { track: label });
+        courseInfo(Object.assign({}, slot, num(c.credits) !== null && !choiceCat(slot) ? { credits: c.credits } : {})), { track: label });
       if (/^\d{4}$/.test(year)) p.year_latest = year;
       out.push(p);
     });
@@ -3470,8 +3615,8 @@
     });
     return ["minors", "choice_courses"].flatMap(k => Array.isArray(state[k]) ? state[k] : [])
       .filter(c => c && String(c.course_code || "").trim() && slots[c.slot_id])
-      // a School of Sciences course has its own L-T-P-E and marks
-      .map(c => [c, Object.assign({}, slots[c.slot_id], Object.fromEntries(["l", "t", "p", "e", "cia", "ese"]
+      // a School of Sciences course has its own L-T-P-E; credits and marks are its row's
+      .map(c => [c, Object.assign({}, slots[c.slot_id], Object.fromEntries(LTPE
         .filter(f => c[f] != null && c[f] !== "").map(f => [f, c[f]]))), [c.slot || slots[c.slot_id].course_title, c.minor_title]
         .map(x => String(x || "").trim()).filter(Boolean).join(" · ")]);
   }
@@ -4001,12 +4146,12 @@
           tr.appendChild(td);
           return;
         }
-        if (popup && (c.name === "course_code" || c.name === "course_title" || c.name === "total_marks" || CHOICE_NUMS.includes(c.name))) {
+        if (popup && (c.name === "course_code" || c.name === "course_title" || LTPE.includes(c.name) || (FIGURES.includes(c.name) && noCredit(row)))) {
           td.className = "rt-slot";
           holder.appendChild(c.name === "course_code" ? el("span", "slot-chip", choiceLabel(row))
             : c.name === "course_title" ? choiceButton(row)
-            : el("span", c.name === "credits" ? "choice-cr" : "choice-in",
-                c.name === "credits" && num(row.credits) !== null ? String(row.credits) : ""));
+            : el("span", "choice-in", LTPE.includes(c.name) ? "" : "—"));
+          if (FIGURES.includes(c.name)) holder.title = "SEC (TD/PCL) has no credits or marks in an odd semester";
           td.appendChild(holder);
           tr.appendChild(td);
           return;
@@ -4038,8 +4183,23 @@
           const wasLang = LANG_OK && isLang(row);
           const wasSlot = isSlot(row);
           const wasPop = c.name === "nep_category" && CHOICE && section.key === CHOICE.from && isChoice(row);
-          const was = row[c.name];
+          const was = row[c.name], hadNone = noCredit(row);
           row[c.name] = v;
+          if (popup && c.name === "semester") {
+            syncChoice();
+            if (hadNone !== noCredit(row)) {
+              // SEC (TD/PCL) moved between an odd and an even semester: its boxes go or come
+              const now = drawRow(row, rows(section.key).indexOf(row), shown, g);
+              links = links.filter(L => L.row !== row || now.contains(L.holder));
+              tr.replaceWith(now);
+              renumber();
+              touch();
+              showTotals();
+              const sel = now.querySelector('[data-field="semester"] select, [data-field="semester"] input');
+              if (sel) sel.focus();
+              return;
+            }
+          }
           if (wasPop && !choiceCat(row)) {
             // no longer a pop-up row: its one course comes back to the row, more of them go after asking
             const mine = choiceCourses(row);
@@ -4051,6 +4211,7 @@
             const one = mine.length === 1 ? mine[0] : null;
             choiceDrop(row.slot_id, row);
             delete row.slot_id;
+            holdFigures(row);
             row.course_code = one ? one.course_code : "";
             row.course_title = one ? one.course_title : "";
             if (!isSlot(row)) { syncChoice(); touch(); slotRedraw(); return; }
@@ -4227,7 +4388,7 @@
           });
         });
       }
-      if (!CTX.readonly && !popup && derive(RULES, row, cells)) { calcs.forEach(f => f()); touch(); }
+      if (!CTX.readonly && derive(RULES, row, cells)) { calcs.forEach(f => f()); touch(); }
       checkPair(row, cells, null);                  // marked, without the pop-up, as the page opens
       return tr;
     }

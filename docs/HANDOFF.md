@@ -142,6 +142,12 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **School of Sciences: credits and marks on the row** (Dec 2026). The pop-ups of Major (DSE), SEC (TD/PCL) and
+  Multi-Disciplinary ask code, title and L-T-P-E; Credits, CA and ESE are on the row (credits worked out from the L-T-P-E,
+  and can be changed). SEC (TD/PCL) in an odd semester has none (`no_credit` in `app/sos.py`; kept in `held`). The Minor
+  pop-up has L-T-P-E for each course (saved only where it differs from the row) and, in the current batch, linked
+  drop-downs for Track and Stream; Enter and the arrow keys move through it (`popupKeys`). Every batch.
+
 - **Tab adds the sample wording; the batch bar has the years alone** (Dec 2026). In the Curriculum's regulations (items 5, 6,
   7, 8, 10, 11, 12) the i shows the grey wording; Tab, or "Add this wording" under the box, puts it in word by word
   (`tabFill`, `typeIn` in stage.js: saved whole first, then shown). Pedagogy in the Syllabus too, once its box is pressed.

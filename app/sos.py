@@ -63,6 +63,25 @@ def is_choice(row) -> bool:
         and (not title or bool(_ROW_NAME.match(title)))
 
 
+FIGURES = ("credits", "cia", "ese", "total_marks")
+
+
+def no_credit(row) -> bool:
+    """SEC (TD/PCL) in an odd semester carries no credits and no marks: its
+    even semester does. The one place that decides it (noCredit in stage.js)."""
+    sem = _num((row or {}).get("semester"))
+    return (row or {}).get("nep_category") == SEC_TD and isinstance(sem, int) and sem % 2 == 1
+
+
+def blank_figures(row) -> dict:
+    """A no_credit row without its credits and marks. Those typed before are
+    kept in "held", and come back when the row moves to an even semester."""
+    had = {k: row[k] for k in FIGURES if row.get(k) not in (None, "")} if no_credit(row) else {}
+    if not had:
+        return row
+    return {**row, **{k: "" for k in FIGURES}, "held": {**(row.get("held") or {}), **had}}
+
+
 def choice_rows(rows) -> list:
     """[(slot_id, "Major (DSE) 1", row)] in order, numbered in each category.
     Honours and Honours with Research list one row twice: it is counted once."""
@@ -96,9 +115,13 @@ def with_courses(data, key="semester_structure") -> dict:
         rows.append({**r, "kids": kids} if kids else r)
     out = {**data, key: rows}
     names, minors = [], []
+    slots = {_txt(r.get("slot_id")): r for r in rows if _txt(r.get("slot_id"))}
     for m in _rows(data, "minors"):
         name = stream_name(m)
-        minors.append({**m, "minor_title": name})
+        # its own L-T-P-E, else its row's
+        ltpe = next((h for h in ([_txt(x.get(k)) for k in ("l", "t", "p", "e")]
+                                 for x in (m, slots.get(_txt(m.get("slot_id"))) or {})) if all(h)), [])
+        minors.append({**m, "minor_title": name, "ltpe": "-".join(ltpe)})
         if name and name not in names:
             names.append(name)
     if minors:
@@ -161,9 +184,6 @@ def _section(batch, annexure):
             {**num, "name": "t", "label": "T", "max": 10},
             {**num, "name": "p", "label": "P", "max": 20},
             {**num, "name": "e", "label": "E", "max": 20},
-            {**num, "name": "credits", "label": "Credits", "max": 20},
-            {**num, "name": "cia", "label": "CA marks", "max": 100},
-            {**num, "name": "ese", "label": "ESE marks", "max": 100},
         ],
     }
 
@@ -194,8 +214,14 @@ def sos_stage(stage):
                     c["options"] = cats
                     c["option_labels"] = {**CATEGORY_LABELS, DSE: CHOICE[DSE], SEC_TD: CHOICE[SEC_TD]}
             sec["help"] = (sec.get("help") or "") + (" For Major (DSE), SEC (TD/PCL) and Multi-Disciplinary, the courses "
-                                                     "are entered in the pop-up (→ Courses), with their L-T-P-E.")
-        elif sec["key"] == "minors" and current:
+                                                     "are entered in the pop-up (→ Courses), with their L-T-P-E; credits and marks on the row. "
+                                                     "SEC (TD/PCL) has no credits in odd semesters.")
+        elif sec["key"] == "minors":
+            # a Minor's course may have its own L-T-P-E; left empty, it is its row's
+            sec["columns"] += [{"name": k, "label": k.upper(), "type": "integer", "min": 0, "max": mx}
+                               for k, mx in (("l", 10), ("t", 10), ("p", 20), ("e", 20))]
+            if not current:
+                continue
             for c in sec["columns"]:
                 if c["name"] == "minor_title":
                     c.update({"label": "Stream", "required": False, "help": "One of the streams under Programme details › Tracks."})

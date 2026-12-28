@@ -184,11 +184,23 @@ SEC (TD/PCL), Multi-Disciplinary) are for every batch.
 
 **8.4 The credits of a pop-up count once,** as a student takes one of its courses.
 - Test: `test_sos.py::test_the_credits_count_once_as_major_and_skill`
+- Rule: Credits, CA and ESE are the row's, never asked in a pop-up; each course has its own L-T-P-E (a Minor's too).
+- Test: `test_sos.py::test_the_pop_ups_ask_no_credits_or_marks`
+- Test: `test_sos.py::test_a_minor_course_has_its_own_ltpe`
 
 **8.5 What was filled before stays where it was typed.** A Multi-Disciplinary course on its row, and a Minor without a track,
 move only when the department asks.
 - Test: `test_sos.py::test_a_course_typed_on_its_row_before_stays_there`
 - Test: `test_sos.py::test_minors_named_before_the_tracks_are_kept`
+
+**8.6 SEC (TD/PCL) has no credits and no marks in an odd semester.**
+- What could go wrong: a new total or report reads the credits an old draft still holds, or the Syllabus of such a course asks
+  for credits and cannot be submitted.
+- Rule: `no_credit` in `app/sos.py` (`noCredit` in `stage.js`) decides it; change both together. What was typed is kept in
+  `held` and comes back in an even semester. Whatever adds up credits from what is saved, without `category_groups`, asks
+  `no_credit` first.
+- Test: `test_sos.py::test_td_pcl_has_no_credits_in_an_odd_semester`
+- Test: `test_sos.py::test_td_pcl_credits_are_counted_in_the_even_semester_alone`
 
 ## 9. Sample wording
 
