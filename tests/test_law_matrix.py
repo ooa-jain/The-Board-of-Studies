@@ -70,10 +70,10 @@ def _submit(client, code, data):
     return [i for i in j["issues"] if i["level"] == "error"], j
 
 
-def _stored(app, code):
+def _stored(app, code, key="prog_curriculum"):
     from app.db import get_db
     with app.app_context():
-        return get_db().submissions.find_one({"dept_code": "LAW"})["programmes"][code]["prog_curriculum"]
+        return get_db().submissions.find_one({"dept_code": "LAW"})["programmes"][code][key]
 
 
 # --- which department -------------------------------------------------------
@@ -110,9 +110,9 @@ def test_other_departments_are_as_they_were(app, client, code, name, school, deg
 
 
 def test_law_s_earlier_batches_do_not_change(law):
-    """The old list, and Optional and Honours alone added to it."""
-    from app.schema import LAW_CHOICE, NEP_CATEGORIES, PG_CATEGORIES
-    for code, cats in (("BALLBH", NEP_CATEGORIES), ("LLMCOM", PG_CATEGORIES)):
+    """The LL.M.'s old list, and Optional and Honours alone added to it."""
+    from app.schema import LAW_CHOICE, PG_CATEGORIES
+    for code, cats in (("LLMCOM", PG_CATEGORIES),):
         r = law.get(f"/department/stage/prog_syllabus_b2026/{code}?view=curriculum")
         assert r.status_code == 200, code
         stage = json.loads(r.get_data(as_text=True).split('id="stage-def" type="application/json">')[1].split("</script>")[0])
@@ -135,10 +135,6 @@ def test_the_llm_page_asks_what_the_sheet_has(law):
     keys = [s["key"] for s in stage["sections"]]
     assert keys.index("po_mapping") == keys.index("semester_structure") + 1
     assert stage["slots"]["label"] == "DSE" and data["details"]["degree_level"] == "PG - 1 Year"
-    ug, _ = _stage(law, "BALLBH")
-    labels = next(c for s in ug["sections"] if s["key"] == "semester_structure" for c in s["columns"]
-                  if c["name"] == "nep_category")["option_labels"]
-    assert labels[UG_NC] == "No Credit" and labels[UG_DSE] == "DSE — Honours specialisation" and "fill" not in ug["law"]
 
 
 def test_the_totals_are_the_sheet_s():
@@ -343,7 +339,8 @@ def test_no_hours_or_check_columns_anywhere(app, law, code):
     assert not _submit(law, code, data)[0]
     stage, _ = _stage(law, code)
     cols = [c for s in stage["sections"] if s["key"] == "semester_structure" for c in s["columns"]]
-    assert {"l", "t", "p", "e", "credits", "cia", "ese", "total_marks", "_spec"} <= {c["name"] for c in cols}
+    assert {"l", "t", "p", "e", "credits", "cia", "ese", "_spec"} <= {c["name"] for c in cols}
+    assert ("total_marks" in {c["name"] for c in cols}) == (code == "LLMCOM")       # the B.A. LL.B. sheet has none
     with app.test_request_context():
         db = get_db()
         dept, year = db.departments.find_one({"dept_code": "LAW"}), db.submissions.find_one({"dept_code": "LAW"})["academic_year"]
@@ -619,7 +616,7 @@ def test_it_is_done_once_and_a_course_taken_out_stays_out(app, all_llm):
     assert "24LLMC101" not in _codes(_stored(app, "LLMCLJ")["data"])
 
 
-def test_filling_leaves_submitted_pages_llb_and_other_departments(app, all_llm):
+def test_filling_leaves_submitted_pages_other_llbs_and_other_departments(app, all_llm):
     from app.db import get_db
     from app.law import fill_law
     from app.workflow import get_or_create_submission
@@ -632,9 +629,190 @@ def test_filling_leaves_submitted_pages_llb_and_other_departments(app, all_llm):
         year = d.settings.find_one({"_id": "app"})["academic_year"]
         for code in ("LAW", "AHS"):
             get_or_create_submission(code, year)
-        d.submissions.update_one({"dept_code": "LAW"}, {"$set": {"programmes.LLMCOM.prog_curriculum": {"status": "submitted", "data": own}}})
+        for page in ("LLMCOM.prog_curriculum", "BALLBH.prog_curriculum", "BALLBH.prog_syllabus_b2026"):
+            d.submissions.update_one({"dept_code": "LAW"}, {"$set": {f"programmes.{page}": {"status": "submitted", "data": own}}})
         fill_law(d)
         law, ahs = d.submissions.find_one({"dept_code": "LAW"}), d.submissions.find_one({"dept_code": "AHS"})
     assert law["programmes"]["LLMCOM"]["prog_curriculum"] == {"status": "submitted", "data": own}
-    assert set(law["programmes"]) == set(LLMS) and not ahs.get("programmes")
-    assert all(set(p) == {"prog_curriculum"} for p in law["programmes"].values())        # no earlier batch
+    ug = law["programmes"].pop("BALLBH")
+    assert ug["prog_curriculum"] == ug["prog_syllabus_b2026"] == {"status": "submitted", "data": own}
+    assert set(law["programmes"]) == set(LLMS) and not ahs.get("programmes")             # B.B.A. LL.B. and LL.B. too
+    assert all(set(p) == {"prog_curriculum"} for p in law["programmes"].values())        # no earlier batch of an LL.M.
+
+
+# --- the LL.B.s: the B.A. LL.B. Course Matrix ----------------------------------
+
+UGS = {"BALLBH": "Core (BA)", "BBALLB": "Core (BBA)", "LLBHON": None}
+UG_PAGES = [("prog_curriculum", "semester_structure"), ("prog_syllabus_b2026", "batch_courses"), ("prog_syllabus_b2025", "batch_courses")]
+AEC = "Ability Enhancement Courses (AEC)"
+NC_TYPE = "Non Credit (C.C)"
+
+
+def _names(stage, section):
+    return next([c["name"] for c in s["columns"]] for s in stage["sections"] if s["key"] == section)
+
+
+@pytest.mark.parametrize("key,section", UG_PAGES)
+@pytest.mark.parametrize("code", UGS)
+def test_every_llb_and_batch_has_the_sheet_s_structure(all_llm, code, key, section):
+    stage, _, options = _cats(all_llm, key, code, section)
+    col = next(c for s in stage["sections"] if s["key"] == section for c in s["columns"] if c["name"] == "nep_category")
+    assert [col["option_labels"][o] for o in options] == ["Core (Law)", *([UGS[code]] if UGS[code] else []),
+                                                          "AEC", "SEC", "Internship", "Optional", "Honours", "No Credit"]
+    cols = _names(stage, section)
+    assert cols[:12] == ["course_code", "course_title", "nep_category", "course_type", "semester", "cia", "ese",
+                         "l", "t", "p", "e", "credits"]
+    assert "_spec" not in cols and ("total_marks" in cols) == (key != "prog_curriculum")
+    # no DSE or Minor annexure, and a stream for the Honours courses
+    assert "minors" not in [s["key"] for s in stage["sections"]] and "slots" not in stage
+    assert stage["choice"]["streams_for"] == "Honours" and [x[0] for x in stage["choice"]["streams"]] == [
+        "IPR", "Public / Constitutional Law", "Criminal Law", "Corporate / Business Law"]
+    assert "stream" in _names(stage, "choice_courses")
+    assert bool((stage.get("law") or {}).get("fill")) == (code == "BALLBH" and key == "prog_curriculum")
+
+
+def test_the_llm_has_no_course_type_or_stream(all_llm):
+    for key, section in UG_PAGES[:2]:
+        stage, _, options = _cats(all_llm, key, "LLMCLJ", section)
+        assert "course_type" not in _names(stage, section) and "streams" not in stage["choice"] and "Core (BA)" not in options
+
+
+@pytest.mark.parametrize("key,section", UG_PAGES[:2])
+def test_what_an_llb_saved_before_stays(app, all_llm, key, section):
+    """A category that is not on the sheet, and a DSE (or an earlier batch's Minor) with its courses."""
+    sem, current = (1, True) if key == "prog_curriculum" else (3, False)
+    old, slot = ("Basic Science Course (BSC)", UG_DSE) if current else ("Value Added Courses (VAC)", "Minor Stream")
+    data = {section: [_row(semester=sem, nep_category=old), _row(semester=sem, nep_category=slot, course_code="", course_title="", slot_id="s1")],
+            "minors": [{"slot_id": "s1", "course_code": "LW9", "course_title": "Evidence", "minor_title": "Criminal Law", "semester": sem, "credits": 4}]}
+    assert all_llm.post(f"/department/api/{key}/BALLBH/save", json=data).status_code == 200
+    stage, shown, options = _cats(all_llm, key, "BALLBH", section)
+    assert [r["nep_category"] for r in shown[section]] == [old, slot] and {old, slot} <= set(options)
+    assert stage["slots"]["category"] == slot and "minors" in [s["key"] for s in stage["sections"]]
+    j = all_llm.post(f"/department/api/{key}/BALLBH/validate", json=data).get_json()
+    assert not [i for i in j["issues"] if i.get("field") == "nep_category"]
+
+
+@pytest.mark.parametrize("key,section", UG_PAGES[:2])
+def test_core_ba_course_type_and_stream_stay_as_chosen(app, all_llm, key, section):
+    sem = 1 if key == "prog_curriculum" else 3
+    rows = [_row(semester=sem, nep_category="Core (BA)", course_type="Theory"),
+            _row(semester=sem, nep_category=SEC, course_type=NC_TYPE, course_code="LW102", course_title="IT for Lawyers", l="", t="", p="",
+                 e="", credits=4, cia="", ese=""),
+            _row(semester=sem, nep_category=UG_NC, course_code="LW103", course_title="Kannada", l="", t="", p="", e="", credits="", cia="", ese=""),
+            _pop("Honours", "c1", sem, course_type="Theory")]
+    data = {section: rows, "choice_courses": [_kid("c1", "LW201", "Space Law", stream="IPR"), _kid("c1", "LW202", "Air Law", stream="Our stream")]}
+    j = all_llm.post(f"/department/api/{key}/BALLBH/validate", json=data).get_json()
+    # no hours, credits or marks are asked of a course that carries no credits
+    assert not [i for i in j["issues"] if i["level"] == "error" and i.get("section") in (section, "choice_courses")
+                and i.get("field") != "total_marks"], j["issues"]
+    all_llm.post(f"/department/api/{key}/BALLBH/save", json=data)
+    _, shown, _ = _cats(all_llm, key, "BALLBH", section)
+    assert [(r["nep_category"], r.get("course_type")) for r in shown[section]] == [
+        ("Core (BA)", "Theory"), (SEC, NC_TYPE), (UG_NC, None), ("Honours", "Theory")]
+    assert [r["credits"] for r in shown[section]] == [4, 0, 0, 4]
+    assert [c["stream"] for c in shown["choice_courses"]] == ["IPR", "Our stream"]
+
+
+def test_the_credits_are_the_sheet_s_credit_summary(app, all_llm):
+    from app.law import _sheet_ug, matrix
+    _fill(app)
+    data = _stored(app, "BALLBH")["data"]
+    m = matrix(data, False)
+    assert [s["credits"] for s in m["semesters"]] == [24, 26, 24, 24, 24, 28, 28, 24, 24, 24] and m["credits"] == 250
+    c = m["by_category"]
+    assert c["heads"] == ["Core (Law)", "Core (BA)", "AEC", "SEC", "Internship", "Optional", "Honours"]
+    assert list(zip(c["total"]["counts"], c["total"]["values"])) == [
+        (28, 112), (12, 48), (4, 10), (7, 20), (1, 4), (6, 24), (8, 32)] and c["total"]["courses"] == 66
+    assert [x["courses"] for x in c["rows"]] == [8, 8, 6, 6, 6, 7, 7, 6, 6, 6]
+    # every course as the sheet has it, each Honours course with its stream; no PO
+    sheet = {x["code"]: x for x in _sheet_ug()["courses"]}
+    slots = {r["slot_id"]: r for r in data["semester_structure"] if r.get("slot_id")}
+    seen = [r for r in data["semester_structure"] + data["choice_courses"] if r.get("course_code")]
+    assert sorted(r["course_code"] for r in seen) == sorted(sheet) and len(slots) == 14
+    for r in seen:
+        x, row = sheet[r["course_code"]], slots.get(r.get("slot_id"), r)
+        assert r["course_title"] == x["title"] and r["semester"] == x["sem"] and (r.get("stream") or "") == x["stream"]
+        assert [row[k] for k in ("course_type", "l", "t", "p", "e", "credits", "cia", "ese")] == [
+            x[k] for k in ("type", "l", "t", "p", "e", "cr", "ca", "ese")]
+        assert not r.get("po_map")
+    assert not (data.get("profile") or {}).get("programme_outcomes")
+
+
+def test_each_earlier_batch_has_its_own_semesters(app, all_llm):
+    _fill(app)
+    for key, sems, n, pops in (("prog_syllabus_b2026", {3, 4}, 12, []), ("prog_syllabus_b2025", {5, 6}, 13, ["Optional 1", "Honours 1", "Honours 2", "Optional 2"])):
+        data = _stored(app, "BALLBH", key)["data"]
+        assert {r["semester"] for r in data["batch_courses"]} == sems and len(data["batch_courses"]) == n
+        assert [r["course_title"] for r in data["batch_courses"] if r.get("slot_id")] == pops
+        assert "semester_structure" not in data
+        j = all_llm.post(f"/department/api/{key}/BALLBH/validate", json=data).get_json()
+        assert not [i for i in j["issues"] if i["level"] == "error" and i.get("section") in ("batch_courses", "choice_courses")], j["issues"]
+
+
+def test_the_filled_llb_opens_as_an_empty_one_and_submits_once_its_pos_are_filled(app, all_llm):
+    _, before = _stage(all_llm, "BALLBH")
+    _fill(app)
+    _, after = _stage(all_llm, "BALLBH")
+    assert after["details"] == before["details"] and after["profile"] == before["profile"]
+    data = {**after, "profile": _ug([])["profile"]}
+    errors, _ = _submit(all_llm, "BALLBH", data)
+    assert len([e for e in errors if "PO mapping" in e["message"]]) == len(errors) == 96, errors[:3]
+    for r in data["semester_structure"] + data["choice_courses"]:
+        if r.get("course_code"):
+            r["po_map"] = {"PO1": "H"}
+    assert not _submit(all_llm, "BALLBH", data)[0]
+
+
+def test_what_the_llb_typed_stays_and_nothing_comes_twice(app, all_llm):
+    typed = {"semester_structure": [
+                 _row(course_code="25ulaw304", course_title="Our title", semester=3, credits=5, cia="", ese="", po_map={"PO1": "H"}),
+                 _row(course_code="OWN2", course_title="Mind Management  and Human Values", semester=1, nep_category=SEC),
+                 _row(course_code="OWN3", course_title="Administrative Law", semester=9),
+                 _row(course_code="25ULAW506B", course_title="Law and Medicine", semester=5, nep_category=SEC),
+                 _pop("Honours", "c1", 6, course_type="Practical")],
+             "choice_courses": [_kid("c1", "OWN1", "Our IPR course", stream="IPR")]}
+    assert all_llm.post("/department/api/prog_curriculum/BALLBH/save", json=typed).status_code == 200
+    _fill(app)
+    data = _stored(app, "BALLBH")["data"]
+    first, codes = data["semester_structure"][0], [r["course_code"] for r in data["semester_structure"] + data["choice_courses"] if r["course_code"]]
+    assert (first["course_title"], first["credits"], first["cia"], first["course_type"], first["po_map"]) == ("Our title", 5, 50, "Theory", {"PO1": "H"})
+    assert "25ULAW304" not in codes and "25ULAW603" not in codes and codes.count("25ULAW506B") == 1
+    assert "26MMHV1VE" not in codes and "26MMHV2VE" in codes                     # one title, a course in each semester
+    pop = data["semester_structure"][4]
+    assert pop["slot_id"] == "c1" and pop["course_type"] == "Practical" and pop["course_title"] == "Honours 1"
+    assert [c["course_code"] for c in data["choice_courses"] if c["slot_id"] == "c1"] == ["OWN1", "25ULAW604B", "25ULAW604C", "25ULAW604D"]
+    _fill(app)
+    assert _stored(app, "BALLBH")["data"] == data                               # done once
+
+
+def test_the_llb_s_report_word_and_excel_have_the_sheet_s_columns(app, all_llm):
+    from flask import render_template
+    from openpyxl import load_workbook
+
+    from app.db import get_db
+    from app.docgen import batch_curriculum_docx, curriculum_docx
+    from app.exporter import _NoLinks, department_excel, submission_word
+    from app.report import programme_context
+    _fill(app)
+    with app.test_request_context():
+        db = get_db()
+        dept, year = db.departments.find_one({"dept_code": "LAW"}), db.submissions.find_one({"dept_code": "LAW"})["academic_year"]
+        html = render_template("admin/_law_matrix.html", law=programme_context(db, dept, year, "BALLBH", _NoLinks())["law"])
+        sheet = load_workbook(department_excel("LAW", year))["Programmes"]
+        shown = {"report": html, "Word": _words(curriculum_docx(db, "LAW", year, "BALLBH").getvalue()),
+                 "department Word": _words(submission_word("LAW", year).getvalue()),
+                 "Excel": " | ".join(str(c.value) for r in sheet.iter_rows() for c in r if c.value is not None)}
+        early = _words(batch_curriculum_docx(db, "LAW", year, "BALLBH", "prog_syllabus_b2025").getvalue())
+    for where, text in shown.items():
+        for word in ("Core (BA)", "Core (Law)", "Internship", NC_TYPE, "Clinical", "Honours 8", "Optional 6", "Corporate / Business Law", "250"):
+            assert word in text, (where, word)
+    for word in ("SEMESTER VI", "Core (BA)", "Honours 2", "COPYRIGHT", "Criminal Law", "28"):
+        assert word in early, word
+    assert "SPACE LAW" in early and "MARITIME LAW" not in early
+
+
+def test_nobody_else_keeps_core_ba():
+    from app.schema import course_category
+    assert course_category("Core (BA)") == "Major (Core)" and course_category("Core (BA)", pg=True, law=True) == "Generic Core"
+    for law in (True, "earlier"):
+        assert course_category("Core (BA)", law=law) == "Core (BA)" and course_category(UG_NC, law=law) == UG_NC

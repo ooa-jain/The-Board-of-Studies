@@ -5714,7 +5714,7 @@ table.sheet .bta-sel.is-auto, table.sheet .co-pick.is-auto > .co-sum { border-st
   .choice-table td[data-label]::before, .sos-table td[data-label]::before { content: attr(data-label); display: block; font-size: .74rem;
     font-weight: 600; color: var(--ink-soft); margin-bottom: 2px; }
   .choice-table td.rt-idx, .sos-table td.rt-idx { grid-column: 1 / -1; text-align: left; font-weight: 700; }
-  .choice-table td[data-label="Course code"], .choice-table td[data-label="Course title"], .sos-table td[data-label] { grid-column: 1 / -1; }
+  .choice-table td[data-label="Course code"], .choice-table td[data-label="Course title"], .choice-table td[data-label="Stream"], .sos-table td[data-label] { grid-column: 1 / -1; }
   .sos-table td[data-label="L"], .sos-table td[data-label="T"], .sos-table td[data-label="P"], .sos-table td[data-label="E"] { grid-column: auto; }
   .choice-table .slot-title, .choice-table .num-cell, .sos-table .slot-title, .sos-table .num-cell { min-width: 0; width: 100%; }
   .choice-x { position: absolute; top: 8px; right: 8px; }
@@ -6301,6 +6301,12 @@ table.rt td.law-auto { padding-top: 12px; font-weight: 600; color: #40506b; whit
 .slot-panel.is-law { width: min(980px, 100%); }
 .slot-panel.is-law .slot-title { min-width: 280px; }
 #sec-semester_structure table.rt.is-law [data-field=nep_category] select { min-width: 190px; width: 190px; }
+#sec-semester_structure table.rt.is-ug [data-field=nep_category] select { min-width: 116px; width: 116px; }
+#sec-semester_structure [data-field=course_type] select, #sec-batch_courses [data-field=course_type] select { min-width: 104px; width: 104px; }
+.choice-table .slot-stream { min-width: 190px; }
+.cd-table.law-sum th, .cd-table.law-sum td { padding-left: 6px; padding-right: 6px; }
+table.data.law-ug th, table.data.law-ug td { padding-left: 5px !important; padding-right: 5px !important; }
+.law-type { color: #5b6880; font-size: .78rem; white-space: nowrap; }
 .law-kid-line { display: flex; align-items: baseline; gap: 7px; margin-top: 6px; font-size: .8rem; line-height: 1.35; }
 .law-kids > .small { display: block; margin-top: 5px; }
 .law-lv { display: inline-block; min-width: 30px; line-height: 24px; border-radius: 6px; font-weight: 700; text-align: center; }

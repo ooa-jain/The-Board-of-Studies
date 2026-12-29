@@ -828,11 +828,58 @@ def _law_line(t, vals, left=(), bold=False, size=8.5, fill=None):
             _shade(row.cells[i], fill)
 
 
+def _law_summary(doc, c, width):
+    """An LL.B.'s credits as its Course Matrix's Credit Summary: the courses
+    and the credits of each category, semester by semester."""
+    names = c["heads"] + ["Total"]
+    t = _law_grid(doc, ["Semester"] + [x for n in names for x in (n, "")], "Credits by category")
+    top = t.rows[-1].cells
+    under = t.add_row().cells
+    for i in range(len(names)):
+        top[1 + 2 * i].merge(top[2 + 2 * i])
+        for j, h in ((1 + 2 * i, "Courses"), (2 + 2 * i, "Credits")):
+            _write(under[j], h, bold=True, size=7, align=WD_ALIGN_PARAGRAPH.CENTER)
+            _shade(under[j], GREEN)
+    top[0].merge(under[0])
+    pairs = lambda x: [v for n, cr in zip([*x["counts"], x["courses"]], [*x["values"], x["credits"]])
+                       for v in ((n, cr) if n else ("–", "–"))]
+    for x in c["rows"]:
+        _law_line(t, [x["sem"], *pairs(x)], size=9)
+    _law_line(t, ["TOTAL", *pairs(c["total"])], bold=True, size=9)
+    each = 0.9 / (2 * len(names))
+    _widths(t, [width * 0.1] + [width * each] * (2 * len(names)))
+
+
+def _law_structure_ug(doc, m, width):
+    """An LL.B.'s structure with the columns of the B.A. LL.B. Course Matrix;
+    an Optional or Honours row's courses under it, each with its stream."""
+    t = _law_grid(doc, ["Course Code", "Course Title", "Category", "Course Type", "CA", "ESE", "L", "T", "P", "E", "Credits"])
+    for s in m["semesters"]:
+        _band(t, f"SEMESTER {s['roman']}", NAVY, color="FFFFFF")
+        for c in t.rows[-1].cells:                         # never alone at the foot of a page
+            for par in c.paragraphs:
+                par.paragraph_format.keep_with_next = True
+        for x in s["lines"]:
+            note = f" — {x['note']}" if x["note"] else ""
+            _law_line(t, [x["code"], x["title"] + (note if x["dse"] else ""), x["label"], x["type"],
+                          x["ca"], x["ese"], x["l"], x["t"], x["p"], x["e"], x["credits"]],
+                      left=(0, 1, 2, 3), bold=x["dse"], fill=PALE if x["dse"] else None)
+            for k in x["kids"]:
+                _law_line(t, [k["code"], k["title"], k["spec"]] + [""] * 8, left=(0, 1, 2))
+        _law_line(t, ["Total", "", "", "", "", "", "", "", "", "", s["credits"]], bold=True)
+    _widths(t, [width * x for x in (0.13, 0.36, 0.13, 0.1, 0.04, 0.04, 0.03, 0.03, 0.03, 0.03, 0.08)])
+
+
 def _law_credits(doc, cur, width, pg):
     """Law: credits by category, and each specialisation's credits."""
     from .law import matrix
     m = matrix(cur, pg)
     c = m["by_category"]
+    if m["ug"]:
+        _law_summary(doc, c, width)
+        if not m["specs"]:
+            return
+        doc.add_paragraph()
     heads = ["Semester"] + c["heads"] + ["No Credit courses", "Total Credits"]
     t = _law_grid(doc, heads, "Credits by category")
     for x in c["rows"]:
@@ -853,8 +900,10 @@ def _law_structure(doc, cur, width, pg):
     from .law import matrix
     heads = ["Category", "Course Code", "Course Title", "For", "L", "T", "P", "E", "Credits",
              "CA", "ESE", "Total"]
-    t = _law_grid(doc, heads)
     m = matrix(cur, pg)
+    if m["ug"]:
+        return _law_structure_ug(doc, m, width)
+    t = _law_grid(doc, heads)
     for s in m["semesters"]:
         _band(t, f"SEMESTER {s['roman']}", NAVY, color="FFFFFF")
         for c in t.rows[-1].cells:                         # never alone at the foot of a page
@@ -1550,7 +1599,7 @@ def batch_curriculum_docx(db, dept_code, year, programme_code, part):
     flow = batch_flow(_dept, deg)                 # FET: the current batch's own categories
     data = category_groups(data, deg, "batch_courses", flow=flow, sos=bool(prog.get("sos")),
                            law="earlier" if prog.get("law") else False)
-    if prog.get("law"):
+    if prog.get("law") and is_pg(deg):
         from .law import with_courses
         data = with_courses(data, "batch_courses")
     if prog.get("sos"):
@@ -1575,6 +1624,15 @@ def batch_curriculum_docx(db, dept_code, year, programme_code, part):
         _pg_category_table(doc, rows, width)
         _page_break(doc)
         _pg_semester_tables(doc, rows, width)
+    elif prog.get("law"):
+        # Law's LL.B.: the Course Matrix's layout, as its current batch
+        own = {**data, "semester_structure": rows}
+        _law_credits(doc, own, width, pg=False)
+        _page_break(doc)
+        _para(doc, "Programme Structure", bold=True, size=13, color=NAVY, after=6)
+        _law_structure(doc, own, width, pg=False)
+        doc.add_paragraph()
+        _summary_table(doc, rows, width)
     else:
         _classification_table(doc, rows, width, flow=flow)
         _page_break(doc)

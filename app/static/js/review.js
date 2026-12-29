@@ -131,7 +131,9 @@
     const cols = (section.columns || []).filter(c => shown(c) && (!c.calc || c.calc === "total"));
     // long text columns (modules, outcomes, books) read better as a list under each row
     const longCols = cols.filter(c => ["textarea", "module_compare"].includes(c.type) || c.rows > 2);
-    const shortCols = cols.filter(c => !longCols.includes(c)).slice(0, 9);
+    const shortCols = cols.filter(c => !longCols.includes(c))
+      // an LL.B. of Law has its marks and hours before the credits: up to the credits
+      .slice(0, ["nep_category", "course_type"].every(n => cols.some(c => c.name === n)) ? 12 : 9);
     const wrap = el("div", "rv-table-wrap");
     const t = el("table", "rv-table");
     const hr = el("tr");

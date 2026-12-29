@@ -517,6 +517,8 @@
   const SLOTS = STAGE.slots || null;
   // Law's own Curriculum (app/law.py): its DSE specialisations, free marks and PO mapping
   const LAW = STAGE.law || null;
+  // Law's LL.B.s, every batch: a course whose Course type is Non Credit carries no credits (no_credit in app/law.py)
+  const nonCreditType = r => !!r && String(r.course_type || "") === "Non Credit (C.C)";
   // the list the slot rows are in: the programme structure, or an earlier batch's course list
   const SLOT_FROM = (SLOTS && SLOTS.from) || "semester_structure";
   const SLOT_NAME = /^(Minor|Track Specialisation|DSE|Specialisation Elective)[\s-]*\d+$/i;
@@ -697,11 +699,22 @@
     // Law: the row's courses, listed under its button
     const box = el("div", "law-kids");
     box.appendChild(b);
-    choiceCourses(r).forEach(c => box.appendChild(el("div", "law-kid-line", [c.course_code, c.course_title].filter(Boolean).join(" · "))));
+    choiceCourses(r).forEach(c => {
+      const line = el("div", "law-kid-line", [c.course_code, c.course_title].filter(Boolean).join(" · "));
+      if (tidy(c.stream)) line.appendChild(streamChip(c.stream));
+      box.appendChild(line);
+    });
     if (!n) box.appendChild(el("span", "small muted", "May stay empty"));
     return box;
   }
+  // Law's LL.B.s: the stream an Honours course runs in, by its short name (stream_short in app/law.py)
+  function streamChip(name) {
+    const b = el("span", "law-sp law-sp-own", ((CHOICE.streams || []).find(x => x[0] === tidy(name)) || [])[1] || tidy(name));
+    b.title = tidy(name);
+    return b;
+  }
   function choicePopup(r) {
+    const streams = CHOICE.streams && CHOICE.streams_for === r.nep_category ? CHOICE.streams.map(x => x[0]) : null;
     const label = choiceLabel(r);
     const ro = !!CTX.readonly;
     const blank = from => Object.assign({ course_code: "", course_title: "" },
@@ -713,7 +726,13 @@
       "L-T-P-E, credits, CA and ESE are filled on the row, in the list of courses." : `Each course offered in ${label}, with its own L-T-P-E. A student takes one of them. ` +
       (noCredit(r) ? "This is an odd semester, so it has no credits or marks." : "Credits, CA and ESE are filled on the row, in the list of courses.")));
     const t = el("table", "rt slot-table choice-table");
-    const heads = ["#", "Course code", "Course title *"].concat(SOS ? ["L", "T", "P", "E"] : [], "");
+    const heads = ["#", "Course code", "Course title *"].concat(SOS ? ["L", "T", "P", "E"] : [], streams ? ["Stream"] : [], "");
+    if (streams) {
+      const dl = el("datalist");
+      dl.id = "law-streams";
+      streams.forEach(x => { const o = el("option"); o.value = x; dl.appendChild(o); });
+      body.appendChild(dl);
+    }
     const hr = el("tr");
     heads.forEach(h => hr.appendChild(el("th", null, h)));
     const thead = el("thead");
@@ -741,7 +760,8 @@
           return box;
         };
         [text("course_code", "Course code", "slot-code"), text("course_title", "Course title", "slot-title")]
-          .concat(SOS ? ltpeBoxes(d, k, ro) : []).forEach((box, i) => {
+          .concat(SOS ? ltpeBoxes(d, k, ro) : [], streams ? [text("stream", "Stream (optional)", "slot-stream")] : []).forEach((box, i) => {
+            if (box.classList.contains("slot-stream")) box.setAttribute("list", "law-streams");
             const td = el("td");
             td.dataset.label = heads[i + 1].replace(" *", "");
             td.appendChild(box);
@@ -794,7 +814,7 @@
         const all = rows(CHOICE.section);
         for (let k = all.length - 1; k >= 0; k--) if (all[k] && all[k].slot_id === r.slot_id) all.splice(k, 1);
         keep.forEach(d => all.push(Object.assign({}, d, { course_code: tx(d.course_code), course_title: tx(d.course_title),
-          semester: r.semester, slot_id: r.slot_id, slot: label })));
+          semester: r.semester, slot_id: r.slot_id, slot: label }, streams ? { stream: tx(d.stream) } : {})));
         // the row's credits follow the new L-T-P-E, unless the department typed its own
         if (SOS) rows(CHOICE.from).filter(x => x && x.slot_id === r.slot_id).forEach(x => {
           const was = ltpeCredits(x);
@@ -815,7 +835,7 @@
     }
     ctl = Review.modal({ title: `${label} — courses`, sub: r.semester ? `Semester ${r.semester}` : "", body, foot: ro ? null : foot });
     ctl.panel.classList.add("slot-panel");
-    if (SOS) ctl.panel.classList.add("is-wide");
+    if (SOS || streams) ctl.panel.classList.add("is-wide");
     popupKeys(tb, () => body.querySelector(".pop-add"));
     const first = body.querySelector("input");
     if (first && !ro) first.focus();
@@ -861,6 +881,7 @@
           }
           (c ? [c.course_code, c.course_title, ["l", "t", "p", "e"].map(x => c[x] === "" || c[x] == null ? "–" : c[x]).join("-")]
             : ["—", "No courses yet", ""]).slice(0, SOS ? 3 : 2).forEach(v => tr.appendChild(el("td", null, v == null ? "" : String(v))));
+          if (c && tidy(c.stream)) { tr.lastChild.appendChild(document.createTextNode(" ")); tr.lastChild.appendChild(streamChip(c.stream)); }
           t.appendChild(tr);
         });
       });
@@ -3370,7 +3391,7 @@
       out.push({
         field: "credits", title: "Credits from contact hours",
         calc: r => {
-          if (NON_CREDIT.includes(r.nep_category)) return 0;
+          if (NON_CREDIT.includes(r.nep_category) || nonCreditType(r)) return 0;
           const [l, t, p, e] = ["l", "t", "p", "e"].map(k => num(r[k]));
           if ([l, t, p, e].some(x => x === null)) return null;
           return l * w.lecture + t * w.tutorial + p * w.practical + e * w.experiential;
@@ -3799,7 +3820,7 @@
       host.appendChild(note);
     }
     const wrap = el("div", "rt-wrap");
-    const table = el("table", "rt" + (LAW && section.key === "semester_structure" ? " is-law" : ""));
+    const table = el("table", "rt" + (LAW && section.key === "semester_structure" ? " is-law" + (LAW.ug ? " is-ug" : "") : ""));
     const thead = el("thead");
     const htr = el("tr");
     htr.appendChild(el("th", null, "#"));
@@ -3915,6 +3936,7 @@
       let changed = false;
       FIXED.forEach(c => { if (row[c.name] !== c.fixed_value) { row[c.name] = c.fixed_value; changed = true; } });
       if (LAW && section.key === "semester_structure" && lawSettle(row)) changed = true;
+      if (!LAW && nonCreditType(row) && noCredits(row)) changed = true;
       return changed;
     }
     /* CA and ESE are both typed; once both are in, they must make 100
@@ -4290,7 +4312,7 @@
           }
           if (DERIVED[c.name]) markManual(row, c.name, cells);
           derive(RULES, row, cells);
-          if (LAW) {
+          if (LAW || c.name === "course_type") {
             if (settle(row) && cells.credits) cells.credits.value = row.credits ?? "";
             calcs.forEach(f => f());
           }
@@ -4944,6 +4966,8 @@
 
       // --- classification of credits (a PG programme's too: the same columns, its own semesters)
       if (wants("classification")) {
+      if (LAW && LAW.ug) box.appendChild(lawSummary(all, COLS, sems(all)));
+      else {
       const t1 = el("table", "cd-table" + (LAW ? " is-law" : ""));
       const h = el("tr");
       (IS_PG || LAW ? ["Semester", ...COLS.map(g => g[1]), LAW ? "No Credit courses" : "Mandatory Non-Credit", "TOTAL CREDITS"]
@@ -5046,6 +5070,7 @@
       if (t1.querySelector(".cd-off")) {
         box.appendChild(el("p", "cd-off-note",
           "Totals in red are outside the UGC Table 2 credits set by the Office — point at one to see the rule."));
+      }
       }
       }
       // Law: one student's credits, by specialisation
@@ -5195,7 +5220,16 @@
 
   const lawTxt = v => String(v == null ? "" : v).trim();
   const lawSpecs = () => ((state.details || {}).minor_streams || []).map(lawTxt).filter(Boolean);
-  const lawNoCredit = r => r.nep_category === LAW.no_credit;
+  // (no_credit in app/law.py; change both together)
+  const lawNoCredit = r => r.nep_category === LAW.no_credit || nonCreditType(r);
+  // 0 credits, worked out: they come back from the L-T-P-E when the course carries credits again
+  function noCredits(row) {
+    if (row.credits === 0) return false;
+    row.credits = 0;
+    row._auto = [...new Set([...(row._auto || []), "credits"])];
+    row._manual = (row._manual || []).filter(n => n !== "credits");
+    return true;
+  }
   function lawShort(name) {
     const hit = Object.keys(LAW.short).find(k => k.toLowerCase() === lawTxt(name).toLowerCase());
     if (hit) return LAW.short[hit];
@@ -5215,7 +5249,7 @@
     const total = ca === null && ese === null ? "" : (ca || 0) + (ese || 0);
     let changed = false;
     if ((row.total_marks ?? "") !== total) { row.total_marks = total; changed = true; }
-    if (lawNoCredit(row) && row.credits !== 0) { row.credits = 0; changed = true; }
+    if (lawNoCredit(row) && noCredits(row)) changed = true;
     return changed;
   }
   function lawCalc(kind, r) {
@@ -5240,10 +5274,10 @@
     });
     bar.appendChild(key);
     if (LAW.fill && !CTX.readonly) {
-      const b = el("button", "btn btn-ghost btn-sm law-fill", "Fill from the LL.M. matrix");
+      const b = el("button", "btn btn-ghost btn-sm law-fill", `Fill from the ${LAW.fill.name}`);
       b.type = "button";
       b.title = "Puts in the courses of the School of Law's Course Matrix. What you typed stays; the POs and their mapping are yours to fill.";
-      b.addEventListener("click", lawFill);
+      b.addEventListener("click", LAW.ug ? lawFillUg : lawFill);
       bar.appendChild(b);
     }
     if (bar.lastChild !== key || key.childNodes.length) host.appendChild(bar);
@@ -5304,6 +5338,60 @@
     if (window.Toast) window.Toast.success(`${added} course${added === 1 ? "" : "s"} of the LL.M. matrix added. Check them; Undo takes them back.`, { title: "Filled" });
   }
 
+  // the same for the B.A. LL.B.: its courses, and those of each Optional and Honours row
+  // (fill_curriculum_ug in app/law.py; change both together)
+  function lawFillUg() {
+    const F = LAW.fill, S = rows("semester_structure"), K = rows(CHOICE.section), M = rows("minors");
+    const blank = v => v === "" || v == null;
+    const typed = S.filter(r => lawTxt(r.course_title) || lawTxt(r.course_code) || lawTxt(r.nep_category));
+    if (typed.length && !window.confirm(`Your ${typed.length} course row${typed.length === 1 ? " stays" : "s stay"} as typed. Courses of the ${F.name} that are not in your list are added, and only empty boxes are filled. Go on?`)) return;
+    S.splice(0, S.length, ...typed);
+    const same = (r, c) => !!r && ((lawTxt(r.course_code) && lawTxt(r.course_code).toUpperCase() === c.code.toUpperCase()) ||
+      (lawTxt(r.course_title).replace(/\s+/g, " ").toLowerCase() === c.title.toLowerCase() &&
+        (!c.twice || num(r.semester) === null || num(r.semester) === c.semester)));
+    let added = 0;
+    const put = (r, c) => {
+      ["semester", "l", "t", "p", "e", "credits"].forEach(k => { if (blank(r[k])) r[k] = c[k]; });
+      if (blank(r.cia) && blank(r.ese)) { r.cia = c.cia; r.ese = c.ese; }
+      if (blank(r.nep_category)) r.nep_category = c.category;
+      if (blank(r.course_type)) r.course_type = c.type;
+    };
+    const groups = {};
+    F.courses.forEach(c => {
+      if (M.some(x => same(x, c))) return;              // in a pop-up of the older form
+      let r = S.find(x => same(x, c));
+      if (!c.group) {
+        if (K.some(x => same(x, c))) return;
+        if (!r) { r = { course_code: c.code, course_title: c.title }; S.push(r); added++; }
+        if (blank(r.course_code)) r.course_code = c.code;
+        put(r, c);
+        return;
+      }
+      if (r) return;                                    // entered as a row of its own
+      if (!groups[c.group]) {
+        // this group's row: the one that has one of its courses, or the same one of that semester
+        const kin = F.courses.filter(x => x.group === c.group);
+        const pops = S.filter(x => x.nep_category === c.category && isChoice(x));
+        const nth = new Set(F.courses.filter(x => x.category === c.category && x.semester === c.semester && x.group && x.group < c.group).map(x => x.group)).size;
+        let g = pops.find(x => x.slot_id && K.some(k => k && k.slot_id === x.slot_id && kin.some(y => same(k, y)))) ||
+          pops.filter(x => num(x.semester) === c.semester)[nth];
+        if (!g) { g = { nep_category: c.category }; S.push(g); }
+        if (!g.slot_id) g.slot_id = "c" + Math.random().toString(36).slice(2, 10);
+        put(g, c);
+        groups[c.group] = g;
+      }
+      const sid = groups[c.group].slot_id;
+      if (K.some(x => same(x, c)) || (c.stream && K.some(x => x && x.slot_id === sid && lawTxt(x.stream).toLowerCase() === c.stream.toLowerCase()))) return;
+      K.push({ course_code: c.code, course_title: c.title, stream: c.stream, slot_id: sid });
+      added++;
+    });
+    S.forEach(lawSettle);
+    syncChoice();
+    touch();
+    slotRedraw();
+    if (window.Toast) window.Toast.success(`${added} course${added === 1 ? "" : "s"} of the ${F.name} added. Check them; Undo takes them back.`, { title: "Filled" });
+  }
+
   // --- the PO mapping: [["PO1", its words]] for each PO described under 1.A
   function lawPos() {
     const v = (state.profile || {}).programme_outcomes;
@@ -5316,7 +5404,7 @@
     rows("semester_structure").forEach(r => {
       if (!r) return;
       if (isSlot(r) && !lawTxt(r.course_code)) slotCourses(r).filter(c => lawTxt(c.course_title) || lawTxt(c.course_code)).forEach(c => out.push([c, c.minor_title]));
-      else if (CHOICE && isChoice(r)) choiceCourses(r).filter(c => lawTxt(c.course_title) || lawTxt(c.course_code)).forEach(c => out.push([c, ""]));
+      else if (CHOICE && isChoice(r)) choiceCourses(r).filter(c => lawTxt(c.course_title) || lawTxt(c.course_code)).forEach(c => out.push([c, c.stream || ""]));
       else if (lawTxt(r.course_title) || lawTxt(r.course_code)) out.push([r, ""]);
     });
     return out;
@@ -5428,6 +5516,45 @@
     }
     draw();
     refreshers.push(draw);
+  }
+
+  // an LL.B.'s credits as the Course Matrix's Credit Summary: courses and credits, category by category
+  function lawSummary(all, cols, sems) {
+    const groups = cols.map(([cat, name]) => [name, r => r.nep_category === cat]);
+    if (all.some(r => r.nep_category === LAW.no_credit)) groups.push(["No Credit", r => r.nep_category === LAW.no_credit]);
+    groups.push(["Total", () => true]);
+    const t = el("table", "cd-table is-law law-sum");
+    const head = el("thead"), h1 = el("tr"), h2 = el("tr");
+    const s = el("th", null, "Semester");
+    s.rowSpan = 2;
+    h1.appendChild(s);
+    groups.forEach(([name]) => {
+      const th = el("th", "num", name);
+      th.colSpan = 2;
+      h1.appendChild(th);
+      h2.appendChild(el("th", "num", "Courses"));
+      h2.appendChild(el("th", "num", "Credits"));
+    });
+    head.appendChild(h1);
+    head.appendChild(h2);
+    t.appendChild(head);
+    const tb = el("tbody");
+    const line = (label, list, cls) => {
+      const tr = el("tr", cls || "");
+      tr.appendChild(el("td", null, String(label)));
+      groups.forEach(([name, mine]) => {
+        const some = list.filter(mine), strong = name === "Total" ? " cd-strong" : "";
+        tr.appendChild(el("td", "num" + strong, String(some.length || "–")));
+        tr.appendChild(el("td", "num" + strong, some.length ? fmt(some.reduce((a, r) => a + (num(r.credits) || 0), 0)) : "–"));
+      });
+      tb.appendChild(tr);
+    };
+    sems.forEach(n => line(n, all.filter(r => num(r.semester) === n)));
+    line("TOTAL", all, "total cd-type");
+    t.appendChild(tb);
+    const w = el("div", "rt-wrap");
+    w.appendChild(t);
+    return w;
   }
 
   function lawCredits(box, all) {

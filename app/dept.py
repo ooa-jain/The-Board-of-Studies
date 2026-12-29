@@ -952,7 +952,7 @@ def stage(stage_key, programme_code=None):
         data = category_groups(data, deg, "batch_courses", flow=as_current, law=law, sos=bool((programme or {}).get("sos")))
         if law:
             from .law import law_choice
-            page_stage = law_choice(page_stage)          # Optional and Honours
+            page_stage = law_choice(page_stage, data, {**programme, "degree_level": deg})
     elif stage_key == "prog_syllabus" and programme and isinstance(data, dict):
         # each course's revision answers, as typed before on the Course Revision page
         from .workflow import adopt_revision

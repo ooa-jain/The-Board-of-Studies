@@ -7,7 +7,31 @@
     <span class="spacer small muted">{{ law.credits }} credits</span></div>
   <div class="card-body tight">
     {% if law.specs %}<p class="law-key">{% for s in law.specs %}<span>{{ spec(s.short, s.name) }} {{ s.name }}</span>{% endfor %}</p>{% endif %}
-    {% if law.semesters %}
+    {% if law.semesters and law.ug %}
+    <div class="table-wrap law-cards">
+    <table class="data law-table">
+      <thead><tr><th>Course code</th><th>Course title</th><th>Category</th><th>Course type</th>
+        <th class="num">CA</th><th class="num">ESE</th><th class="num">L</th><th class="num">T</th><th class="num">P</th><th class="num">E</th><th class="num">Credits</th></tr></thead>
+      <tbody>
+      {% for s in law.semesters %}
+        <tr class="law-sem"><td colspan="11">Semester {{ s.roman }}</td></tr>
+        {% for x in s.lines %}
+        <tr class="{{ 'law-dse' if x.dse else '' }}">
+          <td class="mono small{{ ' law-hide' if x.dse or not x.code }}">{{ x.code }}</td>
+          <td class="law-full">{{ x.title }}{% if x.note %} <span class="small muted">· {{ x.note }}</span>{% endif %}</td>
+          <td>{{ x.label }}</td><td class="law-type">{{ x.type }}</td>
+          {% for k, h in (('ca', 'CA'), ('ese', 'ESE'), ('l', 'L'), ('t', 'T'), ('p', 'P'), ('e', 'E'), ('credits', 'Credits')) %}<td class="num" data-label="{{ h }}">{{ num(x[k]) }}</td>{% endfor %}
+        </tr>
+        {% for k in x.kids %}
+        <tr class="law-kid"><td class="mono small">{{ k.code }}</td><td class="law-full">{{ k.title }}</td><td colspan="9">{{ k.spec }}</td></tr>
+        {% endfor %}
+        {% endfor %}
+        <tr class="law-tot"><td class="law-full" colspan="10">Total — Semester {{ s.roman }}</td><td class="num" data-label="Credits">{{ s.credits }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% elif law.semesters %}
     <div class="table-wrap law-cards">
     <table class="data law-table">
       <thead><tr><th>Category</th><th>Code</th><th>Course title</th><th>Specialisation</th>
@@ -44,13 +68,25 @@
 <section class="card mb-2">
   <div class="card-head"><h3>Credits by category</h3></div>
   <div class="card-body tight"><div class="table-wrap">
+    {% if law.ug %}
+    <table class="data law-mini law-ug">
+      <thead><tr><th rowspan="2">Semester</th>{% for h in law.by_category.heads + ['Total'] %}<th class="num" colspan="2">{{ h }}</th>{% endfor %}</tr>
+        <tr>{% for h in law.by_category.heads + ['Total'] %}<th class="num">Courses</th><th class="num">Credits</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for r in law.by_category.rows + [law.by_category.total] %}<tr class="{{ 'law-tot' if loop.last }}"><td>{{ r.sem or 'Total' }}</td>
+        {% for v in r['values'] %}<td class="num">{{ r.counts[loop.index0] or '–' }}</td><td class="num">{{ v if r.counts[loop.index0] else '–' }}</td>{% endfor %}
+        <td class="num"><strong>{{ r.courses }}</strong></td><td class="num"><strong>{{ r.credits }}</strong></td></tr>{% endfor %}
+      </tbody>
+    </table>
+    {% else %}
     <table class="data law-mini">
       <thead><tr><th>Semester</th>{% for h in law.by_category.heads %}<th class="num">{{ h }}</th>{% endfor %}<th class="num">No Credit courses</th><th class="num">Total credits</th></tr></thead>
       <tbody>
       {% for r in law.by_category.rows %}<tr><td>{{ r.sem }}</td>{% for v in r['values'] %}<td class="num">{{ v or '–' }}</td>{% endfor %}<td class="num">{{ r.no_credit or '–' }}</td><td class="num"><strong>{{ r.credits }}</strong></td></tr>{% endfor %}
       <tr class="law-tot"><td>Total</td>{% for v in law.by_category.total['values'] %}<td class="num">{{ v }}</td>{% endfor %}<td class="num">{{ law.by_category.total.no_credit or '–' }}</td><td class="num">{{ law.by_category.total.credits }}</td></tr>
       </tbody>
-    </table></div>
+    </table>
+    {% endif %}</div>
   </div>
 </section>
 {% if law.specs %}

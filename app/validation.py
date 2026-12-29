@@ -1031,11 +1031,11 @@ def r_choice_courses(data, ctx, sk):
 def r_law_courses(data, ctx, sk):
     """Law: a course's hours and credits are asked, unless it is a No Credit
     course; a wrong hours split in the LL.B. is a note, not a stop."""
-    from .law import NO_CREDIT
+    from .law import no_credit
     w = U.DEFAULT_OTHER_RULES["credit_from_hours"]
     out = []
     for i, r in enumerate(_rows(data, sk)):
-        if r.get("nep_category") in NO_CREDIT:
+        if no_credit(r):
             continue
         name = r.get("course_code") or r.get("course_title") or f"in row {i + 1}"
         left = [k.upper() if len(k) == 1 else "Credits" for k in ("l", "t", "p", "e", "credits") if _num(r.get(k)) is None]
@@ -1120,10 +1120,10 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
             stage = with_batch_slots(stage, "pg" if is_pg(deg) else "flow_plain" if as_current else "ugc")
     if law:
         from .law import law_stage
-        stage = law_stage(stage, data, {"programme_name": ctx.get("programme_name")})
+        stage = law_stage(stage, data, {k: ctx.get(k) for k in ("programme_name", "programme_code", "degree_level")})
     elif ctx.get("law") and stage.get("existing_batch"):
         from .law import law_choice
-        stage = law_choice(stage)                # Optional and Honours
+        stage = law_choice(stage, data, {"degree_level": deg, **{k: ctx.get(k) for k in ("programme_name", "programme_code")}})
     sos = bool(ctx.get("sos"))
     if sos:
         from .sos import FIGURES, no_credit, sos_stage
@@ -1157,6 +1157,10 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
                     section=sk))
             for i, row in enumerate(rows):
                 popup = _popup_asks(row, data, ctx)
+                if ctx.get("law") and stage.get("existing_batch") and sk == "batch_courses":
+                    from .law import no_credit as law_no_credit
+                    if law_no_credit(row):          # no hours, credits or marks to ask
+                        popup = ("semester", "nep_category", "course_code", "course_title", "course_type")
                 for col in section.get("columns", []):
                     if popup and col["name"] not in popup:
                         continue          # its courses are checked in their pop-up (choice_courses)

@@ -335,11 +335,36 @@ def _programme_list(rep):
     return rep["programmes"]["UG"] + rep["programmes"]["PG"]
 
 
+def _law_heads(law):
+    return LAW_UG_HEADS if law.get("ug") else LAW_HEADS
+
+
+def _law_summary(law):
+    """(heads, rows) of Law's credits by category; an LL.B.'s with the number of
+    courses beside the credits, as its Course Matrix's Credit Summary."""
+    c = law["by_category"]
+    if law.get("ug"):
+        line = lambda x: [v for n, cr in zip([*x["counts"], x["courses"]], [*x["values"], x["credits"]]) for v in (n, cr)]
+        return (["Semester"] + [f"{h} {w}" for h in c["heads"] + ["Total"] for w in ("courses", "credits")],
+                [[x["sem"], *line(x)] for x in c["rows"]] + [["Total", *line(c["total"])]])
+    return (["Semester"] + c["heads"] + ["No Credit courses", "Total credits"],
+            [[x["sem"], *x["values"], x["no_credit"], x["credits"]] for x in c["rows"]]
+            + [["Total", *c["total"]["values"], c["total"]["no_credit"], c["total"]["credits"]]])
+
+
 def _law_rows(law):
     """Law's structure as lines: a semester's name, its courses, each DSE's own
     courses under it, and the semester's total."""
     for s in law["semesters"]:
         yield "band", [f"Semester {s['roman']}"]
+        if law.get("ug"):
+            for x in s["lines"]:
+                yield "dse" if x["dse"] else "row", [x["code"], x["title"], x["label"], x["type"], x["ca"], x["ese"],
+                                                     x["l"], x["t"], x["p"], x["e"], x["credits"]]
+                for k in x["kids"]:
+                    yield "kid", [k["code"], k["title"], k["spec"]] + [""] * 8
+            yield "total", ["Total"] + [""] * 9 + [s["credits"]]
+            continue
         for x in s["lines"]:
             yield "dse" if x["dse"] else "row", [
                 x["code"], x["title"], x["label"], x["l"], x["t"], x["p"], x["e"], x["credits"], x["ca"], x["ese"],
@@ -353,17 +378,21 @@ LAW_HEADS = ["Course code", "Course title", "Course category", "L", "T", "P", "E
              "Total", "Specialisation"]
 
 
+# an LL.B.: the columns of the B.A. LL.B. Course Matrix, in its order
+LAW_UG_HEADS = ["Course code", "Course title", "Category", "Course type", "CA", "ESE", "L", "T", "P", "E", "Credits"]
+
+
 def _law_sheet(ws, r, law):
     """Law's Course Matrix on the Programmes sheet, from row r; the next free row."""
     ws.column_dimensions["L"].width = max(40, ws.column_dimensions["L"].width or 0)
     if not law["semesters"]:
         ws.cell(row=r, column=1, value="Not entered yet.").font = Font(italic=True, color="7A8699")
         return r + 1
-    _put(ws, r, LAW_HEADS, bold=True, fill=GREEN)
+    _put(ws, r, _law_heads(law), bold=True, fill=GREEN)
     r += 1
     for kind, vals in _law_rows(law):
         if kind == "band":
-            _band(ws, r, vals[0], len(LAW_HEADS))
+            _band(ws, r, vals[0], len(_law_heads(law)))
         else:
             _put(ws, r, vals, bold=kind in ("dse", "total"))
         r += 1
@@ -379,10 +408,7 @@ def _law_sheet(ws, r, law):
             _put(ws, r, vals, bold=str(vals[0]) == "Total")
             r += 1
 
-    c = law["by_category"]
-    table("Credits by category", ["Semester"] + c["heads"] + ["No Credit courses", "Total credits"],
-          [[x["sem"], *x["values"], x["no_credit"], x["credits"]] for x in c["rows"]]
-          + [["Total", *c["total"]["values"], c["total"]["no_credit"], c["total"]["credits"]]])
+    table("Credits by category", *_law_summary(law))
     if law["specs"]:
         table("Credits by specialisation", ["", "Specialisation", "Credits"],
               [[s["short"], s["name"], s["credits"]] for s in law["specs"]])
@@ -600,14 +626,18 @@ def _law_word(doc, law):
         doc.add_paragraph().add_run("Not entered yet.").italic = True
         return
     show = lambda v: "" if v is None else v
-    pick = (0, 1, 2, 11, 7, 8, 9, 10)         # the columns a portrait page has room for
-    _word_table(doc, [LAW_HEADS[i] for i in pick],
+    # the columns a portrait page has room for
+    pick = range(len(LAW_UG_HEADS)) if law.get("ug") else (0, 1, 2, 11, 7, 8, 9, 10)
+    _word_table(doc, [_law_heads(law)[i] for i in pick],
                 [[v[0]] + [""] * (len(pick) - 1) if kind == "band" else [show(v[i]) for i in pick] for kind, v in _law_rows(law)])
-    c = law["by_category"]
     doc.add_heading("Credits by category", level=2)
-    _word_table(doc, ["Semester"] + c["heads"] + ["No Credit courses", "Total credits"],
-                [[x["sem"], *x["values"], x["no_credit"], x["credits"]] for x in c["rows"]]
-                + [["Total", *c["total"]["values"], c["total"]["no_credit"], c["total"]["credits"]]])
+    if law.get("ug"):
+        c = law["by_category"]                 # courses / credits in one cell: sixteen columns are too many here
+        line = lambda x: [f"{n} / {cr}" if n else "–" for n, cr in zip([*x["counts"], x["courses"]], [*x["values"], x["credits"]])]
+        doc.add_paragraph("Courses / credits")
+        _word_table(doc, ["Semester"] + c["heads"] + ["Total"], [[x["sem"], *line(x)] for x in c["rows"]] + [["Total", *line(c["total"])]])
+    else:
+        _word_table(doc, *_law_summary(law))
     if law["specs"]:
         doc.add_heading("Credits by specialisation", level=2)
         _word_table(doc, ("Specialisation", "Credits"),

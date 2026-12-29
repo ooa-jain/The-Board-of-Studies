@@ -45,12 +45,12 @@ def test_a_law_ug_programme_has_ten_semesters_and_no_tracks(app, client):
     struct = next(s for s in stage["sections"] if s["key"] == "semester_structure")
     sem = next(c for c in struct["columns"] if c["name"] == "semester")
     assert sem["max"] == 10 and sem["choices"][-1] == 10
-    # No UGC with no track; its Honours specialisations on top, not needed
+    # No UGC with no track; no DSE specialisations either: its Honours courses are in their rows' pop-ups
     assert stage.get("flow") is True and not stage.get("tracks")
     details = next(s for s in stage["sections"] if s["key"] == "details")
     names = {f["name"]: f for f in details["fields"]}
     assert "dse_tracks" not in names
-    assert not names["minor_streams"].get("hidden") and not names["minor_streams"].get("required")
+    assert "minor_streams" not in names
     # the batch runs five years
     assert data["details"]["batch"].endswith(str(int(data["details"]["batch"][:4]) + 5))
     # a semester 10 course passes

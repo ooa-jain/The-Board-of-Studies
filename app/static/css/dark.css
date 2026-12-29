@@ -6931,6 +6931,9 @@ html[data-theme="dark"] table.rt td.law-auto {
 html[data-theme="dark"] table.rt td.law-auto {
   color: #aeb9ce;
 }
+html[data-theme="dark"] .law-type {
+  color: #a4adbe;
+}
 html[data-theme="dark"] .law-lv-H {
   background: #1e55b8;
   color: #ffffff;

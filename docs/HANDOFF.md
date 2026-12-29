@@ -142,6 +142,13 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Law's LL.B.s: the B.A. LL.B. Course Matrix** (Dec 2026). B.A. LL.B., B.B.A. LL.B. and LL.B., in every batch, have the
+  sheet's columns and categories (`ug_structure` in `app/law.py`), a Course type, and a stream for each Honours course
+  (`choice_courses[].stream`). Credits by category show courses and credits, as the sheet's Credit Summary; the report, Word
+  and Excel too. `fill_law` puts the sheet's courses (`app/data/ballb_matrix.json`, 250 credits) in B.A. LL.B. as drafts:
+  2027–28 all ten semesters, 2026–27 Semesters 3–4, 2025–26 Semesters 5–6, once each. Internship & Moot Court is under
+  Internship, as the Credit Summary has it (the matrix page of the sheet says SEC).
+
 - **Law: the LL.M. sheet's courses filled in** (Dec 2026). As the portal starts, `fill_law` (`app/law.py`, called in
   `db._bootstrap`) puts the sheet's courses in each LL.M. of the Department of Law (2027–28), once a programme
   (`settings.law_filled`), as a draft: all 29 in LLMCOM, 11 in each single specialisation. What was typed stays; a submitted

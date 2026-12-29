@@ -320,6 +320,8 @@ def _pg_category(value, credits=None, title=""):
 SEC_TD = "SEC (TD/PCL)"
 # Law's own pop-up categories, in every batch: rows Optional 1, Honours 1 … (app/law.py)
 LAW_CHOICE = ("Optional", "Honours")
+# the second Core of Law's five-year programmes, beside Core (Law), which is Major (Core)
+LAW_CORE = ("Core (BA)", "Core (BBA)")
 
 
 def course_category(value, credits=None, title="", flow=False, pg=False, law=False, sos=False):
@@ -328,12 +330,14 @@ def course_category(value, credits=None, title="", flow=False, pg=False, law=Fal
     category it stands for. A course with no credits is counted as non-credit
     by its zero, whichever category it sits in. A PG programme's course is
     one of the PG Course Matrix's six categories (PG_CATEGORIES). Law keeps
-    Optional and Honours in every batch, and in the current one (law=True, not
-    "earlier") SEC in its LL.M. and No Credit in its LL.B. (app/law.py); the School of
+    Optional and Honours in every batch, its LL.B. also Core (BA), Core (BBA) and
+    No Credit, and the current LL.M. (law=True, not "earlier") SEC (app/law.py); the School of
     Sciences keeps Major (DSE) and SEC (TD/PCL) (app/sos.py)."""
     if law and str(value or "").strip() in LAW_CHOICE:
         return str(value).strip()
-    if law is True and str(value or "").strip() == ("Skill Enhancement Courses (SEC)" if pg else "Mandatory Non-Credit Course"):
+    if law and not pg and str(value or "").strip() in LAW_CORE + ("Mandatory Non-Credit Course",):
+        return str(value).strip()
+    if law is True and pg and str(value or "").strip() == "Skill Enhancement Courses (SEC)":
         return str(value).strip()
     if pg:
         return _pg_category(value, credits, title)
@@ -1332,6 +1336,10 @@ def category_groups(data: dict, degree_level, key="semester_structure", flow=Fal
             if sos:
                 from .sos import blank_figures
                 r = blank_figures(r)          # SEC (TD/PCL) in an odd semester
+            if law and not pg:
+                from .law import no_credit
+                if no_credit(r):
+                    r["credits"] = 0          # a No Credit course of Law's LL.B.
         out.append(r)
     data = {**data, key: out}
     if pg and key == "semester_structure" and isinstance(data.get("minors"), list):

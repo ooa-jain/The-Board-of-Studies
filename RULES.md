@@ -145,12 +145,13 @@ headings (every cell needs `data-label`). Check by eye.
 ## 7. Law
 
 **7.1 Law has its own Curriculum; no other department gets it.** `is_law` and `applies` in `app/law.py` are the one
-place that decides it. It is for the current batch, LL.M. and LL.B. Allied Healthcare is not Law. Law's earlier batches keep
-their old form; only Optional and Honours (7.6) are added to them.
+place that decides it. It is for the current batch, LL.M. and LL.B. Allied Healthcare is not Law. The LL.M.'s earlier batches
+keep their old form; only Optional and Honours (7.6) are added to them. The LL.B.s' follow 7.8.
 - Test: `test_law_matrix.py::test_other_departments_are_as_they_were`
 - Test: `test_law_matrix.py::test_law_s_earlier_batches_do_not_change`
 
-**7.2 The DSE is the Honours specialisation and is optional.** Never make it needed for submitting.
+**7.2 The DSE is the Honours specialisation and is optional.** Never make it needed for submitting. An LL.B. shows it only
+where the department has used it (7.8).
 - Test: `test_law_matrix.py::test_the_honours_specialisation_may_stay_empty`
 
 **7.3 CA and ESE in Law are any number, or empty.** They need not make 100. Other departments keep the 100 rule.
@@ -187,7 +188,27 @@ their old form; only Optional and Honours (7.6) are added to them.
 - Test: `test_law_matrix.py::test_a_filled_page_opens_with_the_same_details_as_an_empty_one`
 - Test: `test_law_matrix.py::test_what_law_typed_stays_and_nothing_comes_twice`
 - Test: `test_law_matrix.py::test_it_is_done_once_and_a_course_taken_out_stays_out`
-- Test: `test_law_matrix.py::test_filling_leaves_submitted_pages_llb_and_other_departments`
+- Test: `test_law_matrix.py::test_filling_leaves_submitted_pages_other_llbs_and_other_departments`
+
+**7.8 The LL.B.s (B.A. LL.B., B.B.A. LL.B., LL.B.) follow the B.A. LL.B. Course Matrix, in every batch.**
+- What went wrong: the LL.M. sheet's structure (DSE, specialisations) was given to the UG programmes too.
+- Rule: `ug_structure` in `app/law.py` decides the columns and the categories (Core (Law), Core (BA) or Core (BBA), AEC, SEC,
+  Internship, Optional, Honours, No Credit), for the page and the check. An old category, a DSE or a Minor is offered only
+  where a row was saved with it.
+- Test: `test_law_matrix.py::test_every_llb_and_batch_has_the_sheet_s_structure`
+- Test: `test_law_matrix.py::test_what_an_llb_saved_before_stays`
+- What could go wrong: read without `law=`, a saved Core (BA) turns into Core (Law); a Non Credit course typed as SEC adds
+  credits; a list sent to the page as a dict comes out in alphabetical order.
+- Rule: a course carries no credits by its category or by its Course type: `no_credit` in `app/law.py` and `lawNoCredit` in
+  `stage.js`; change both together.
+- Test: `test_law_matrix.py::test_core_ba_course_type_and_stream_stay_as_chosen`
+
+**7.9 The B.A. LL.B. sheet's courses are filled as 7.7: once, a batch at a time, no PO, what Law typed stays.**
+- Rule: `fill_curriculum_ug` and `lawFillUg` are the same rule. An earlier batch gets only its own semesters. One title may be
+  two courses (Mind Management, Semesters 1 and 2): `twice` tells them apart by semester.
+- Test: `test_law_matrix.py::test_the_credits_are_the_sheet_s_credit_summary`
+- Test: `test_law_matrix.py::test_each_earlier_batch_has_its_own_semesters`
+- Test: `test_law_matrix.py::test_what_the_llb_typed_stays_and_nothing_comes_twice`
 
 ## 8. School of Sciences
 
