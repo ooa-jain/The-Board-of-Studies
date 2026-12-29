@@ -674,7 +674,8 @@ def apply_defaults(stage_key, data, programme=None, flow=False):
             from .law import rows_ready
             data = rows_ready(data)
     elif stage.get("existing_batch"):
-        data = category_groups(data, deg, "batch_courses", flow=flow, sos=sos)
+        data = category_groups(data, deg, "batch_courses", flow=flow, sos=sos,
+                               law="earlier" if (programme or {}).get("law") else False)
 
     def read(ref):
         sec, name = ref.split(".", 1)

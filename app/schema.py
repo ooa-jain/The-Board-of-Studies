@@ -318,6 +318,8 @@ def _pg_category(value, credits=None, title=""):
 
 # the School of Sciences' second SEC, beside Skill Enhancement (app/sos.py)
 SEC_TD = "SEC (TD/PCL)"
+# Law's own pop-up categories, in every batch: rows Optional 1, Honours 1 … (app/law.py)
+LAW_CHOICE = ("Optional", "Honours")
 
 
 def course_category(value, credits=None, title="", flow=False, pg=False, law=False, sos=False):
@@ -326,9 +328,12 @@ def course_category(value, credits=None, title="", flow=False, pg=False, law=Fal
     category it stands for. A course with no credits is counted as non-credit
     by its zero, whichever category it sits in. A PG programme's course is
     one of the PG Course Matrix's six categories (PG_CATEGORIES). Law keeps
-    SEC in its LL.M. and No Credit in its LL.B. (app/law.py); the School of
+    Optional and Honours in every batch, and in the current one (law=True, not
+    "earlier") SEC in its LL.M. and No Credit in its LL.B. (app/law.py); the School of
     Sciences keeps Major (DSE) and SEC (TD/PCL) (app/sos.py)."""
-    if law and str(value or "").strip() == ("Skill Enhancement Courses (SEC)" if pg else "Mandatory Non-Credit Course"):
+    if law and str(value or "").strip() in LAW_CHOICE:
+        return str(value).strip()
+    if law is True and str(value or "").strip() == ("Skill Enhancement Courses (SEC)" if pg else "Mandatory Non-Credit Course"):
         return str(value).strip()
     if pg:
         return _pg_category(value, credits, title)

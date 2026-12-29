@@ -19,7 +19,7 @@
         {% for x in s.lines %}
         <tr class="{{ 'law-dse' if x.dse else '' }}">
           <td class="law-hide">{{ x.label }}</td><td class="mono small{{ ' law-hide' if x.dse or not x.code }}">{{ x.code }}</td>
-          <td class="law-full">{{ x.title }}{% if x.dse %} <span class="small muted">· {{ 'choose the course of your specialisation' if x.kids else 'Honours specialisation, optional' }}</span>{% endif %}</td>
+          <td class="law-full">{{ x.title }}{% if x.note %} <span class="small muted">· {{ x.note }}</span>{% endif %}</td>
           <td class="{{ 'law-hide' if x.dse }}">{% if not x.dse %}{{ spec('Common') }}{% endif %}</td>
           {% for k, h in (('l', 'L'), ('t', 'T'), ('p', 'P'), ('e', 'E'), ('credits', 'Credits')) %}<td class="num" data-label="{{ h }}">{{ num(x[k]) }}</td>{% endfor %}
           {% for k, h in (('ca', 'CA'), ('ese', 'ESE'), ('total', 'Total')) %}<td class="num" data-label="{{ h }}">{{ num(x[k]) }}</td>{% endfor %}

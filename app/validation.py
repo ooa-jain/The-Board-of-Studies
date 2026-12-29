@@ -987,24 +987,29 @@ def _due_credits(row):
 
 
 def r_choice_courses(data, ctx, sk):
-    """The School of Sciences: each Major (DSE), SEC (TD/PCL) and
+    """Law: an Optional or Honours row may stay empty, and its L-T-P-E, credits
+    and marks are checked on the row. The School of Sciences: each Major (DSE), SEC (TD/PCL) and
     Multi-Disciplinary row has its courses. The credits are the row's (a
     student takes one course), and each course's L-T-P-E works out to them —
     but for SEC (TD/PCL), whose even semester may carry the credits of both."""
-    from .sos import SEC_TD, choice_rows, courses_of
+    from .law import CHOICE as LAW_ROWS
+    from .sos import CHOICE, SEC_TD, choice_rows, courses_of
+    law = bool(ctx.get("law"))
     source = "semester_structure" if ctx.get("stage_key") == "prog_curriculum" else "batch_courses"
     cfg = U.DEFAULT_OTHER_RULES
     all_, out = _rows(data, sk), []
-    for sid, label, row in choice_rows(_rows(data, source)):
+    for sid, label, row in choice_rows(_rows(data, source), LAW_ROWS if law else CHOICE):
         where = f"{label} (semester {row.get('semester') or '?'})"
         at = next((i for i, r in enumerate(_rows(data, source)) if r is row), None)
         courses = courses_of(data, sid)
+        if not courses and law:
+            continue
         if not courses:
             out.append(err(f"{where} has no courses yet — open it (→ Courses) and add them.",
                            section=source, row=at, field="course_title"))
             continue
         cr = _num(row.get("credits"))
-        if cr is not None and cr > cfg["max_credits_per_course"]:
+        if not law and cr is not None and cr > cfg["max_credits_per_course"]:
             out.append(err(f"{where}: {cr:g} credits exceeds the {cfg['max_credits_per_course']}-credit "
                            "ceiling for a single course.", section=source, row=at, field="credits"))
         seen = set()
@@ -1015,7 +1020,7 @@ def r_choice_courses(data, ctx, sk):
             if code and code in seen:
                 out.append(err(f"{where}: course code “{code}” is used twice.", section=sk, row=i, field="course_code"))
             seen.add(code)
-            due = _due_credits(c)
+            due = None if law else _due_credits(c)
             if due is not None and cr and row.get("nep_category") != SEC_TD \
                     and abs(due - cr) > cfg["credit_arithmetic_tolerance"]:
                 out.append(err(f"{where}, {name}: L-T-P-E works out to {due:g} credits, but the row has {cr:g}.",
@@ -1116,6 +1121,9 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
     if law:
         from .law import law_stage
         stage = law_stage(stage, data, {"programme_name": ctx.get("programme_name")})
+    elif ctx.get("law") and stage.get("existing_batch"):
+        from .law import law_choice
+        stage = law_choice(stage)                # Optional and Honours
     sos = bool(ctx.get("sos"))
     if sos:
         from .sos import FIGURES, no_credit, sos_stage
@@ -1130,7 +1138,8 @@ def validate_stage(stage_key: str, data: dict, ctx: dict | None = None):
     if stage_key == "prog_curriculum":
         data = category_groups(data, deg, flow=flow, law=law, sos=sos)
     elif stage.get("existing_batch"):
-        data = category_groups(data, deg, "batch_courses", flow=as_current, sos=sos)
+        data = category_groups(data, deg, "batch_courses", flow=as_current, sos=sos,
+                               law="earlier" if ctx.get("law") else False)
 
     for section in stage.get("sections", []):
         sk = section["key"]

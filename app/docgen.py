@@ -402,9 +402,15 @@ def _flow_dist_groups():
     return [(c, FLOW_SHORT[c]) for c in FLOW_CATEGORIES if c != AEC_LANGUAGE]
 
 
+def _law_groups(rows):
+    """Law's earlier batches: a column for Optional and Honours, when used."""
+    from .schema import LAW_CHOICE
+    return [(c, c) for c in LAW_CHOICE if any(r.get("nep_category") == c for r in rows)]
+
+
 def _used_groups(rows, flow=False):
     if not flow:
-        return DIST_GROUPS
+        return DIST_GROUPS + _law_groups(rows)
     groups = _flow_dist_groups()
     used = [g for g in groups if any(_in_group(r, g[0], True) for r in rows)]
     return used or groups[:1]
@@ -752,6 +758,10 @@ def _pg_semester_tables(doc, rows, width):
                     _fmt(r.get("total_marks") or ((_num(r.get("cia")) or 0) + (_num(r.get("ese")) or 0)) or "")]
             for i, v in enumerate(vals):
                 _write(cells[i], v, size=9, align=None if i in (0, 1, 2) else WD_ALIGN_PARAGRAPH.CENTER)
+            for k in r.get("kids") or []:            # Law's Optional and Honours rows: their courses
+                cells = t.add_row().cells
+                _write(cells[0], k.get("course_code") or "", size=9)
+                _write(cells[1], "– " + (k.get("course_title") or ""), size=9)
         tot = t.add_row().cells
         _write(tot[0], "Total", bold=True, size=9, align=WD_ALIGN_PARAGRAPH.CENTER)
         _write(tot[3], _fmt(_credits(rs)), bold=True, size=9, align=WD_ALIGN_PARAGRAPH.CENTER)
@@ -766,8 +776,8 @@ def _pg_category_table(doc, rows, width):
     credit categories, Mandatory Non-Credit (the number of such courses: they
     carry no credits) and TOTAL CREDITS, then a TOTAL row."""
     from .schema import PG_CATEGORIES, PG_CATEGORY_LABELS, PG_NON_CREDIT
-    cats = [c for c in PG_CATEGORIES if c != PG_NON_CREDIT]
-    heads = ["Semester"] + [PG_CATEGORY_LABELS[c] for c in cats] + ["Mandatory Non-Credit", "TOTAL CREDITS"]
+    cats = [c for c in PG_CATEGORIES if c != PG_NON_CREDIT] + [c for c, _ in _law_groups(rows)]
+    heads = ["Semester"] + [PG_CATEGORY_LABELS.get(c, c) for c in cats] + ["Mandatory Non-Credit", "TOTAL CREDITS"]
     t = doc.add_table(rows=0, cols=len(heads))
     _borders(t)
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -851,7 +861,7 @@ def _law_structure(doc, cur, width, pg):
             for par in c.paragraphs:
                 par.paragraph_format.keep_with_next = True
         for x in s["lines"]:
-            note = " — a course for each specialisation" if x["kids"] else " — Honours specialisation (optional)"
+            note = f" — {x['note']}" if x["note"] else ""
             _law_line(t, [x["label"], x["code"], x["title"] + (note if x["dse"] else ""), "" if x["dse"] else "Common",
                           x["l"], x["t"], x["p"], x["e"], x["credits"], x["ca"], x["ese"], x["total"]],
                       left=(0, 1, 2), bold=x["dse"], fill=PALE if x["dse"] else None)
@@ -1538,7 +1548,11 @@ def batch_curriculum_docx(db, dept_code, year, programme_code, part):
     data, sems, batch = _earlier(db, dept_code, year, prog, part)
     deg = (cur.get("details") or {}).get("degree_level") or prog.get("degree_level")
     flow = batch_flow(_dept, deg)                 # FET: the current batch's own categories
-    data = category_groups(data, deg, "batch_courses", flow=flow, sos=bool(prog.get("sos")))
+    data = category_groups(data, deg, "batch_courses", flow=flow, sos=bool(prog.get("sos")),
+                           law="earlier" if prog.get("law") else False)
+    if prog.get("law"):
+        from .law import with_courses
+        data = with_courses(data, "batch_courses")
     if prog.get("sos"):
         from .sos import with_courses
         data = with_courses(data, "batch_courses")

@@ -145,7 +145,8 @@ headings (every cell needs `data-label`). Check by eye.
 ## 7. Law
 
 **7.1 Law has its own Curriculum; no other department gets it.** `is_law` and `applies` in `app/law.py` are the one
-place that decides it. It is for the current batch, LL.M. and LL.B. Allied Healthcare is not Law.
+place that decides it. It is for the current batch, LL.M. and LL.B. Allied Healthcare is not Law. Law's earlier batches keep
+their old form; only Optional and Honours (7.6) are added to them.
 - Test: `test_law_matrix.py::test_other_departments_are_as_they_were`
 - Test: `test_law_matrix.py::test_law_s_earlier_batches_do_not_change`
 
@@ -164,6 +165,16 @@ place that decides it. It is for the current batch, LL.M. and LL.B. Allied Healt
 **7.5 No Hrs / Week, Hrs / Sem or Check columns in Law, and no notional hours.** The Office took them out (December 2026).
 - Rule: a column taken out goes from the page, the report, Word and Excel together.
 - Test: `test_law_matrix.py::test_no_hours_or_check_columns_anywhere`
+
+**7.6 Optional and Honours are in every Law programme and every batch, and may stay empty.**
+- What went wrong: the form had the DSE only, so Optional 1 and Honours 1 could not be entered.
+- What could go wrong: read without `law=`, a saved Optional or Honours turns into a Core course.
+- Rule: whatever reads an earlier batch of Law passes `law="earlier"` (these two alone are kept); the current batch passes
+  `law=True`. A row's credits count once, and L-T-P-E, credits and marks are the row's.
+- Test: `test_law_matrix.py::test_every_law_programme_and_batch_has_optional_and_honours`
+- Test: `test_law_matrix.py::test_optional_and_honours_stay_as_chosen_and_count_once`
+- Test: `test_law_matrix.py::test_an_earlier_batch_keeps_optional_and_honours`
+- Test: `test_law_matrix.py::test_optional_and_honours_may_stay_empty`
 
 ## 8. School of Sciences
 

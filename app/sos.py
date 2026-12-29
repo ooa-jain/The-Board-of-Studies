@@ -23,9 +23,6 @@ SECTION = "choice_courses"
 HOURS = ("l", "t", "p", "e")
 CARRIED = HOURS + ("credits", "cia", "ese")
 
-_ROW_NAME = re.compile(r"^(Major \(DSE\)|SEC \(TD/PCL\)|Multi-Disciplinary) \d+$")
-
-
 def is_sos(department) -> bool:
     return str((department or {}).get("school") or "").strip().lower() == "school of sciences"
 
@@ -55,12 +52,13 @@ def _rows(data, key):
 # the pop-up rows
 # ---------------------------------------------------------------------------
 
-def is_choice(row) -> bool:
+def is_choice(row, labels=CHOICE) -> bool:
     """A row whose courses are in its pop-up — not one with a course of its own
-    (typed on the row before the pop-ups, and kept as it is)."""
+    (typed on the row before the pop-ups, and kept as it is). `labels`: the
+    pop-up categories and their names (Law has its own, app/law.py)."""
     title = _txt(row.get("course_title"))
-    return row.get("nep_category") in CHOICE and not _txt(row.get("course_code")) \
-        and (not title or bool(_ROW_NAME.match(title)))
+    return row.get("nep_category") in labels and not _txt(row.get("course_code")) \
+        and (not title or any(re.fullmatch(re.escape(x) + r" \d+", title) for x in labels.values()))
 
 
 FIGURES = ("credits", "cia", "ese", "total_marks")
@@ -82,12 +80,12 @@ def blank_figures(row) -> dict:
     return {**row, **{k: "" for k in FIGURES}, "held": {**(row.get("held") or {}), **had}}
 
 
-def choice_rows(rows) -> list:
+def choice_rows(rows, labels=CHOICE) -> list:
     """[(slot_id, "Major (DSE) 1", row)] in order, numbered in each category.
     Honours and Honours with Research list one row twice: it is counted once."""
     out, seen, n = [], set(), {}
     for r in rows or []:
-        if not isinstance(r, dict) or not is_choice(r):
+        if not isinstance(r, dict) or not is_choice(r, labels):
             continue
         sid = _txt(r.get("slot_id"))
         if sid and sid in seen:
@@ -95,7 +93,7 @@ def choice_rows(rows) -> list:
         seen.add(sid)
         cat = r["nep_category"]
         n[cat] = n.get(cat, 0) + 1
-        out.append((sid, f"{CHOICE[cat]} {n[cat]}", r))
+        out.append((sid, f"{labels[cat]} {n[cat]}", r))
     return out
 
 
@@ -206,7 +204,7 @@ def sos_stage(stage):
     keys = [sec["key"] for sec in s["sections"]]
     if source not in keys:
         return s
-    s["choice"] = {"labels": CHOICE, "section": SECTION, "from": source, "tracks": current}
+    s["choice"] = {"labels": CHOICE, "section": SECTION, "from": source, "tracks": current, "hours": True}
     for sec in s["sections"]:
         if sec["key"] == source:
             for c in sec["columns"]:

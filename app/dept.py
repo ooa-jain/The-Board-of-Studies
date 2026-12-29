@@ -772,6 +772,7 @@ def stage(stage_key, programme_code=None):
         own_groups = batch_flow(dept, course_deg)          # FET: PCC, BSC … are shown as chosen
         # Law's current batch: its own list too (an earlier batch of Law keeps the old one)
         law_own = bool(programme.get("law")) and not stage_def.get("existing_batch")
+        law_cats = law_own or ("earlier" if programme.get("law") else False)
         own = (data.get("batch_courses") or []) if stage_def.get("existing_batch") and isinstance(data, dict) else []
         # the programme structure's own courses, code → title, to match an
         # earlier batch's course to the current one of the same name
@@ -784,7 +785,7 @@ def stage(stage_key, programme_code=None):
                 if code.upper() not in course_map:
                     course_map[code.upper()] = {"semester": r.get("semester"),
                                                 "group": course_category(r.get("nep_category"), r.get("credits"),
-                                                                         flow=own_groups or law_own, pg=pg, law=law_own,
+                                                                         flow=own_groups or law_own, pg=pg, law=law_cats,
                                                                          sos=bool(programme.get("sos"))),
                                                 "title": title}
         # the DSE basket's courses (the test department): grouped by track
@@ -804,7 +805,7 @@ def stage(stage_key, programme_code=None):
                     if code.upper() not in course_map:
                         course_map[code.upper()] = {"semester": slot.get("semester"),
                                                     "group": course_category(slot.get("nep_category"),
-                                                                             slot.get("credits"), flow=own_groups or law_own, pg=pg, law=law_own,
+                                                                             slot.get("credits"), flow=own_groups or law_own, pg=pg, law=law_cats,
                                                                          sos=bool(programme.get("sos"))),
                                                     "title": title, "track": label}
         # back to where the course link was clicked: the programme structure,
@@ -947,7 +948,11 @@ def stage(stage_key, programme_code=None):
         if flow:
             data = flow_rows(data)
     elif stage_def.get("existing_batch"):
-        data = category_groups(data, deg, "batch_courses", flow=as_current, sos=bool((programme or {}).get("sos")))
+        law = "earlier" if (programme or {}).get("law") else False
+        data = category_groups(data, deg, "batch_courses", flow=as_current, law=law, sos=bool((programme or {}).get("sos")))
+        if law:
+            from .law import law_choice
+            page_stage = law_choice(page_stage)          # Optional and Honours
     elif stage_key == "prog_syllabus" and programme and isinstance(data, dict):
         # each course's revision answers, as typed before on the Course Revision page
         from .workflow import adopt_revision

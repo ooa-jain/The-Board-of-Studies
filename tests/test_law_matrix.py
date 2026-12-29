@@ -1,7 +1,7 @@
 """Law only: the Curriculum as the School of Law's Course Matrix has it — one
 DSE (the Honours specialisation, optional) with a course for each
-specialisation, No Credit courses, any marks, and each course mapped to the POs. Every other department, and Law's own earlier
-batches, are as they were."""
+specialisation, No Credit courses, any marks, and each course mapped to the POs. Optional and Honours rows, with their
+courses in a pop-up, are in every batch of Law. Every other department is as it was."""
 
 import io
 import json
@@ -107,14 +107,15 @@ def test_other_departments_are_as_they_were(app, client, code, name, school, deg
 
 
 def test_law_s_earlier_batches_do_not_change(law):
-    from app.schema import NEP_CATEGORIES, PG_CATEGORIES
+    """The old list, and Optional and Honours alone added to it."""
+    from app.schema import LAW_CHOICE, NEP_CATEGORIES, PG_CATEGORIES
     for code, cats in (("BALLBH", NEP_CATEGORIES), ("LLMCOM", PG_CATEGORIES)):
         r = law.get(f"/department/stage/prog_syllabus_b2026/{code}?view=curriculum")
         assert r.status_code == 200, code
         stage = json.loads(r.get_data(as_text=True).split('id="stage-def" type="application/json">')[1].split("</script>")[0])
         assert "law" not in stage
         cols = {c["name"]: c for s in stage["sections"] if s["key"] == "batch_courses" for c in s["columns"]}
-        assert cols["nep_category"]["options"] == list(cats) and cols["cia"]["sums_with"] == "ese"
+        assert [x for x in cols["nep_category"]["options"] if x not in LAW_CHOICE] == list(cats) and cols["cia"]["sums_with"] == "ese"
 
 
 # --- the LL.M. as the sheet -------------------------------------------------
@@ -124,7 +125,7 @@ def test_the_llm_page_asks_what_the_sheet_has(law):
     cols = {c["name"]: c for s in stage["sections"] if s["key"] == "semester_structure" for c in s["columns"]}
     cat = cols["nep_category"]
     assert [cat["option_labels"][o] for o in cat["options"]] == [
-        "Core", "DSE — Honours specialisation", "SEC — Skill Enhancement Course", "Research Projects / Dissertation", "No Credit"]
+        "Core", "DSE — Honours specialisation", "Optional", "Honours", "SEC — Skill Enhancement Course", "Research Projects / Dissertation", "No Credit"]
     for k in ("cia", "ese"):
         assert "max" not in cols[k] and "sums_with" not in cols[k] and not cols[k]["required"]
     assert cols["total_marks"]["calc"] == "total" and "fixed_value" not in cols["total_marks"]
@@ -353,3 +354,152 @@ def test_no_hours_or_check_columns_anywhere(app, law, code):
         assert "Credits" in text, where
         for gone in ("Hrs", "Check", "Notional"):
             assert gone not in text, (where, gone)
+
+
+# --- Optional and Honours ------------------------------------------------------
+
+def _pop(cat, sid, sem=1, **k):
+    return _row(nep_category=cat, course_code="", course_title=f"{cat} 1", slot_id=sid, semester=sem, po_map=None, **k)
+
+
+def _kid(sid, code, title, **k):
+    return {"slot_id": sid, "course_code": code, "course_title": title, "semester": 1, "po_map": {"PO1": "M"}, **k}
+
+
+def _with_choice(code, *kids, **row):
+    data = _ug([_row(), _pop("Optional", "c1", **row), _pop("Honours", "c2", **row)])
+    if code.startswith("LLM"):
+        data["details"]["degree_level"] = "PG - 1 Year"
+        data["semester_structure"][0]["nep_category"] = "Generic Core"
+    data["choice_courses"] = list(kids)
+    return data
+
+
+KIDS = [_kid("c1", "LW201", "Media Law"), _kid("c1", "LW202", "Sports Law"), _kid("c2", "LW301", "Air and Space Law")]
+
+
+def _cats(client, stage_key, code, section):
+    html = client.get(f"/department/stage/{stage_key}/{code}?view=curriculum").get_data(as_text=True)
+    stage = json.loads(html.split('id="stage-def" type="application/json">')[1].split("</script>")[0])
+    data = json.loads(html.split('id="stage-data" type="application/json">')[1].split("</script>")[0])
+    col = next(c for s in stage["sections"] if s["key"] == section for c in s["columns"] if c["name"] == "nep_category")
+    return stage, data, col["options"]
+
+
+@pytest.mark.parametrize("code", [p["programme_code"] for p in LAW + [GROUPED]])
+def test_every_law_programme_and_batch_has_optional_and_honours(app, law, code):
+    from app.db import get_db
+    from app.workflow import programme_batches
+    with app.app_context():
+        prog = next(p for p in get_db().departments.find_one({"dept_code": "LAW"})["programmes_master"] if p["programme_code"] == code)
+        keys = [b["key"] for b in programme_batches({**prog, "degree_level": "PG - 2 Year" if prog["degree"] == "PG" else "UG - Law"})]
+    assert keys
+    for key, section in [("prog_curriculum", "semester_structure")] + [(k, "batch_courses") for k in keys]:
+        r = law.get(f"/department/stage/{key}/{code}?view=curriculum")
+        if r.status_code != 200:
+            continue                      # a batch this programme does not have
+        stage, _, options = _cats(law, key, code, section)
+        assert "Optional" in options and options.index("Honours") == options.index("Optional") + 1, (code, key)
+        assert stage["choice"]["from"] == section and not stage["choice"]["hours"]
+        assert "choice_courses" in [s["key"] for s in stage["sections"]]
+
+
+@pytest.mark.parametrize("code", ["BALLBH", "LLMCLJ"])
+def test_optional_and_honours_stay_as_chosen_and_count_once(app, law, code):
+    from app.law import matrix
+    errors, _ = _submit(law, code, _with_choice(code, *KIDS))
+    assert not errors, errors
+    kept = _stored(app, code)["data"]
+    assert [r["nep_category"] for r in kept["semester_structure"]][1:] == ["Optional", "Honours"]
+    assert [c["course_code"] for c in kept["choice_courses"]] == ["LW201", "LW202", "LW301"]
+    _, shown, _ = _cats(law, "prog_curriculum", code, "semester_structure")
+    assert [r["nep_category"] for r in shown["semester_structure"]][1:] == ["Optional", "Honours"]
+    m = matrix(kept, code.startswith("LLM"))
+    assert m["credits"] == 12 and m["by_category"]["heads"][1:] == ["Optional", "Honours"]
+    assert m["by_category"]["total"]["values"] == [4, 4, 4]
+    assert [(x["title"], [k["code"] for k in x["kids"]]) for x in m["semesters"][0]["lines"]][1:] == [
+        ("Optional 1", ["LW201", "LW202"]), ("Honours 1", ["LW301"])]
+    assert [r["code"] for r in m["po"]["rows"]] == ["LW101", "LW201", "LW202", "LW301"]
+
+
+@pytest.mark.parametrize("code", ["BALLBH", "LLMCLJ"])
+def test_optional_and_honours_may_stay_empty(law, code):
+    errors, j = _submit(law, code, _with_choice(code, cia="", ese=""))
+    assert not errors, errors
+    assert not [i for i in j["issues"] if "no courses yet" in i["message"]]
+
+
+def test_a_course_of_a_pop_up_needs_its_title_po_mapping_and_own_code(law):
+    bad = [_kid("c1", "LW201", ""), _kid("c1", "LW201", "Sports Law"), _kid("c2", "LW301", "Air Law", po_map={})]
+    said = " | ".join(e["message"] for e in _submit(law, "BALLBH", _with_choice("BALLBH", *bad))[0])
+    assert "used twice" in said and "Course title" in said and "for LW301" in said
+
+
+@pytest.mark.parametrize("code,core", [("BALLBH", "Major (Core)"), ("LLMCLJ", "Generic Core")])
+def test_an_earlier_batch_keeps_optional_and_honours(app, law, code, core):
+    from docx import Document
+    from app.db import get_db
+    from app.docgen import batch_curriculum_docx
+    key = "prog_syllabus_b2026"
+    rows = [_row(nep_category=core, semester=3, total_marks=100), _pop("Optional", "c1", 3, total_marks=100),
+            _pop("Honours", "c2", 3, total_marks=100)]
+    data = {"batch_courses": rows, "choice_courses": KIDS}
+    j = law.post(f"/department/api/{key}/{code}/validate", json=data).get_json()
+    assert not [i for i in j["issues"] if i["level"] == "error" and i.get("section") in ("batch_courses", "choice_courses")], j["issues"]
+    # the marks rule of an earlier batch stays
+    wrong = {**data, "batch_courses": [rows[0], {**rows[1], "cia": 20}]}
+    j = law.post(f"/department/api/{key}/{code}/validate", json=wrong).get_json()
+    assert [i for i in j["issues"] if "must total 100" in i["message"]]
+    assert law.post(f"/department/api/{key}/{code}/save", json=data).status_code == 200
+    _, shown, _ = _cats(law, key, code, "batch_courses")
+    assert [r["nep_category"] for r in shown["batch_courses"]] == [core, "Optional", "Honours"]
+    with app.app_context():
+        db = get_db()
+        sub = db.submissions.find_one({"dept_code": "LAW"})
+        doc = Document(batch_curriculum_docx(db, "LAW", sub["academic_year"], code, key))
+    text = "\n".join(c.text for t in doc.tables for r in t.rows for c in r.cells)
+    for word in ("Optional 1", "Honours 1", "Media Law", "Sports Law", "Air and Space Law", "Optional", "Honours"):
+        assert word in text, word
+
+
+def test_each_optional_and_honours_course_has_a_syllabus_report_word_and_excel(app, law):
+    from docx import Document
+    from app.db import get_db
+    from app.docgen import curriculum_docx
+    from app.workflow import course_fill_source
+    assert not _submit(law, "BALLBH", _with_choice("BALLBH", *KIDS))[0]
+    with app.app_context():
+        db = get_db()
+        sub = db.submissions.find_one({"dept_code": "LAW"})
+        fill = {c["course_code"]: c for c in course_fill_source(sub, "BALLBH")}
+        doc = Document(curriculum_docx(db, "LAW", sub["academic_year"], "BALLBH"))
+    assert set(fill) == {"LW101", "LW201", "LW202", "LW301"}
+    assert fill["LW202"]["credits"] == 4 and fill["LW202"]["ltpe"] == "3-1-0-0" and fill["LW202"]["track"] == "Optional 1"
+    with app.app_context():
+        db = get_db()
+        from flask import render_template
+        from openpyxl import load_workbook
+        from app.exporter import _NoLinks, department_excel, submission_word
+        from app.report import programme_context
+        dept, year = db.departments.find_one({"dept_code": "LAW"}), sub["academic_year"]
+        with app.test_request_context():
+            html = render_template("admin/_law_matrix.html", law=programme_context(db, dept, year, "BALLBH", _NoLinks())["law"])
+        sheet = load_workbook(department_excel("LAW", year))["Programmes"]
+        cells = [str(c) for r in sheet.iter_rows(values_only=True) for c in r if c is not None]
+        report = _words(submission_word("LAW", year).getvalue())
+    for word in ("Optional 1", "Honours 1", "Media Law", "Sports Law", "Air and Space Law"):
+        assert word in html and word in cells and word in report, word
+    text = "\n".join(c.text for t in doc.tables for r in t.rows for c in r.cells)
+    for word in ("Optional 1 — choose one course", "Honours 1", "Sports Law", "Air and Space Law"):
+        assert word in text, word
+
+
+def test_nobody_else_has_optional_and_honours():
+    from app.schema import course_category
+    for flow in (False, True):
+        assert course_category("Optional", flow=flow) == course_category("Honours", flow=flow) == "Major (Core)"
+    assert course_category("Honours", pg=True) == "Generic Core"
+    # an earlier batch of Law keeps only these two; its SEC and No Credit are read as before
+    for pg in (False, True):
+        assert course_category("Honours", pg=pg, law="earlier") == "Honours"
+        assert course_category(SEC, pg=pg, law="earlier") == course_category(SEC, pg=pg)

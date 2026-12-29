@@ -142,6 +142,12 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Law: Optional and Honours** (Dec 2026). Two course categories after the DSE, in LL.B. and LL.M., every batch
+  (`law_choice` in `app/law.py`, for the page and the check). Rows are Optional 1, Honours 1 …; their courses (code, title) are
+  in a pop-up and kept in `choice_courses` by `slot_id`, the School of Sciences' pop-ups with `choice.hours` off: L-T-P-E, credits
+  and marks stay on the row and count once. A row may stay empty. Current batch: each course is in the PO mapping. Shown in the
+  Syllabus, report, Word and Excel, with their own columns in Credits by category.
+
 - **School of Sciences: credits and marks on the row** (Dec 2026). The pop-ups of Major (DSE), SEC (TD/PCL) and
   Multi-Disciplinary ask code, title and L-T-P-E; Credits, CA and ESE are on the row (credits worked out from the L-T-P-E,
   and can be changed). SEC (TD/PCL) in an odd semester has none (`no_credit` in `app/sos.py`; kept in `held`). The Minor

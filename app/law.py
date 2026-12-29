@@ -7,10 +7,13 @@ out (LL.M. and LL.B.).
   worked out from them
 - the total marks (CA + ESE), worked out; no hours columns (the Office took them out)
 - each course mapped to the programme outcomes: H, M, L or –
+- Optional and Honours, in every batch: rows Optional 1, Honours 1 … whose
+  courses are in a pop-up (`choice_courses`, as the School of Sciences'); L-T-P-E,
+  credits and marks are the row's and count once, and a row may stay empty
 
 `is_law` is the one place that decides which department it is. Allied
-Healthcare, every other department and Law's own earlier batches are not
-touched by anything here."""
+Healthcare and every other department are not touched by anything here; Law's
+own earlier batches get Optional and Honours alone (`law_choice`)."""
 
 import copy
 import json
@@ -18,21 +21,34 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from .schema import (DSE, FLOW_CATEGORIES, FLOW_LABELS, FLOW_SHORT, PG_ELECTIVE, PG_NON_CREDIT, PG_RESEARCH,
-                     is_flow, is_pg, outcome_items)
+from .schema import (DSE, FLOW_CATEGORIES, FLOW_LABELS, FLOW_SHORT, LAW_CHOICE, PG_ELECTIVE, PG_NON_CREDIT,
+                     PG_RESEARCH, is_flow, is_pg, outcome_items)
+from .sos import SECTION, choice_rows, courses_of, is_choice
 
 SEC = "Skill Enhancement Courses (SEC)"
 NO_CREDIT_UG = "Mandatory Non-Credit Course"
 NO_CREDIT = (NO_CREDIT_UG, PG_NON_CREDIT)
 DSE_LABEL = "DSE — Honours specialisation"
 ONE_YEAR = "PG - 1 Year"
+CHOICE = {c: c for c in LAW_CHOICE}          # the pop-up categories, by the name of their rows
+
+
+def _after(names, key, extra=LAW_CHOICE):
+    """The list (or the dict's keys) with Optional and Honours after `key`."""
+    out = [x for x in names if x not in extra]
+    at = out.index(key) + 1 if key in out else len(out)
+    return out[:at] + list(extra) + out[at:]
+
 
 # the LL.M.: the sheet's own categories, each kept as the PG category it is
 PG_LABELS = {"Generic Core": "Core", PG_ELECTIVE: DSE_LABEL, SEC: "SEC — Skill Enhancement Course",
              PG_RESEARCH: "Research Projects / Dissertation", PG_NON_CREDIT: "No Credit"}
 PG_SHORT = {"Generic Core": "Core", "Specialisation Core": "Specialisation Core", PG_ELECTIVE: "DSE",
             "Open Elective": "Open Elective", SEC: "SEC", PG_RESEARCH: "Research / Dissertation"}
-UG_LABELS = {**FLOW_LABELS, DSE: DSE_LABEL, NO_CREDIT_UG: "No Credit"}
+UG_LABELS = {**FLOW_LABELS, **CHOICE, DSE: DSE_LABEL, NO_CREDIT_UG: "No Credit"}
+PG_LABELS = {c: {**PG_LABELS, **CHOICE}[c] for c in _after(PG_LABELS, PG_ELECTIVE)}
+PG_SHORT = {c: {**PG_SHORT, **CHOICE}[c] for c in _after(PG_SHORT, PG_ELECTIVE)}
+UG_SHORT = {c: {**FLOW_SHORT, **CHOICE}[c] for c in _after(FLOW_SHORT, DSE)}
 
 LEVELS = ("H", "M", "L", "-")
 LEVEL_NAMES = {"H": "High", "M": "Medium", "L": "Low", "-": "No mapping"}
@@ -132,10 +148,10 @@ def law_stage(stage, data=None, programme=None):
         cats = list(PG_LABELS)
         labels = dict(PG_LABELS)
     else:
-        cats, labels = FLOW_CATEGORIES + [NO_CREDIT_UG], dict(UG_LABELS)
+        cats, labels = _after(FLOW_CATEGORIES, DSE) + [NO_CREDIT_UG], dict(UG_LABELS)
     s["law"] = {"dse": dse_category(pg), "no_credit": PG_NON_CREDIT if pg else NO_CREDIT_UG,
                 "short": {full: short for short, full, _ in SPECIALISATIONS},
-                "columns": [[c, n] for c, n in (PG_SHORT if pg else FLOW_SHORT).items()
+                "columns": [[c, n] for c, n in (PG_SHORT if pg else UG_SHORT).items()
                             if c in cats or c in used]}
     if isinstance(s.get("slots"), dict):
         s["slots"] = {**s["slots"], "label": "DSE", "word": "Specialisation", "category_label": DSE_LABEL,
@@ -166,7 +182,7 @@ def law_stage(stage, data=None, programme=None):
             _structure(sec, pg, cats + sorted(c for c in used if c and c not in cats and pg), labels)
         elif key == "credit_classification":
             sec["title"] = "Credits by category"
-            sec["help"] = "Worked out from the programme structure. A DSE counts its credits once."
+            sec["help"] = "Worked out from the programme structure. A DSE, Optional or Honours row counts its credits once."
         sections.append(sec)
         if key == "semester_structure":
             sections.append({
@@ -176,7 +192,51 @@ def law_stage(stage, data=None, programme=None):
     s["sections"] = sections
     if pg:
         s["law"]["fill"] = fill_data((programme or {}).get("programme_name"))
+    return law_choice(s)
+
+
+def law_choice(stage):
+    """Optional and Honours in a Curriculum form of Law: the current batch's
+    (through law_stage) or an earlier batch's. The page and the checks both use this."""
+    current = (stage or {}).get("key") == "prog_curriculum"
+    source = "semester_structure" if current else "batch_courses"
+    keys = [sec["key"] for sec in (stage or {}).get("sections") or []]
+    if source not in keys or SECTION in keys:
+        return stage
+    s = copy.deepcopy(stage)
+    pg = s.get("level") == "PG"
+    for c in s["sections"][keys.index(source)]["columns"]:
+        if c["name"] == "nep_category":
+            had = list(c["options"])
+            c["options"] = _after(had, next((x for x in (dse_category(pg), "Major (Core)") if x in had), ""))
+            c["option_labels"] = {**(c.get("option_labels") or {}), **CHOICE}
+    at = keys.index("minors") if "minors" in keys else keys.index(source)
+    s["sections"].insert(at + 1, {
+        "key": SECTION, "type": "table", "min_rows": 0, "rules": ["choice_courses"],
+        "title": f"Optional and Honours courses · Annexure {'II' if 'minors' in keys else 'I'}"
+                 + ("" if current else f" · Batch of {stage.get('batch')}"),
+        "help": "Optional. Filled from the pop-ups (→ Courses) of the course list above.",
+        "columns": [
+            {"name": "slot", "label": "Row", "type": "readonly"},
+            {"name": "semester", "label": "Semester", "type": "readonly"},
+            {"name": "course_code", "label": "Course code", "type": "text",
+             "pattern": "^[A-Za-z0-9][A-Za-z0-9 /\\-.]{1,60}$"},
+            {"name": "course_title", "label": "Course title", "type": "text", "required": True}]})
+    s["choice"] = {"labels": CHOICE, "section": SECTION, "from": source, "tracks": False, "hours": False}
+    if not current:
+        sec = s["sections"][keys.index(source)]
+        sec["help"] = (sec.get("help") or "") + (" For Optional and Honours, the courses are entered in the pop-up "
+                                                 "(→ Courses); a student takes one, so the row's credits count once.")
     return s
+
+
+def with_courses(data, key="semester_structure") -> dict:
+    """For Word: each Optional and Honours row with its courses ("kids")."""
+    rows = []
+    for r in _rows(data, key):
+        kids = courses_of(data, r.get("slot_id")) if is_choice(r, CHOICE) else []
+        rows.append({**r, "kids": kids} if kids else r)
+    return {**data, key: rows} if isinstance(data, dict) else data
 
 
 def _structure(sec, pg, cats, labels):
@@ -208,7 +268,8 @@ def _structure(sec, pg, cats, labels):
     sec["columns"] = cols
     sec["rules"] = [r for r in sec.get("rules", []) if r not in ("marks_add_up", "credit_marks_ratio")] + ["law_courses"]
     sec["help"] = ("One row per course. DSE is the Honours specialisation and is optional: one DSE row holds a course "
-                   "for each specialisation (→ Courses) and its credits count once. Choose No Credit for a course "
+                   "for each specialisation (→ Courses) and its credits count once. Optional and Honours rows "
+                   "(Optional 1, Honours 1 …) list their courses the same way. Choose No Credit for a course "
                    "that carries none. CA and ESE can be any marks, or empty.")
 
 
@@ -258,7 +319,7 @@ def po_columns(data) -> list:
 
 def mapped_courses(data, pg) -> list:
     """[(the row that keeps its po_map, specialisation)]: every course entered,
-    in the structure's order — an empty DSE has none."""
+    in the structure's order — an empty DSE, Optional or Honours row has none."""
     out = []
     kids = _rows(data, "minors")
     for r in _rows(data, "semester_structure"):
@@ -266,6 +327,9 @@ def mapped_courses(data, pg) -> list:
             sid = _txt(r.get("slot_id"))
             out += [(k, _txt(k.get("minor_title"))) for k in kids
                     if sid and _txt(k.get("slot_id")) == sid and (_txt(k.get("course_title")) or _txt(k.get("course_code")))]
+        elif is_choice(r, CHOICE):
+            out += [(k, "") for k in courses_of(data, r.get("slot_id"))
+                    if _txt(k.get("course_title")) or _txt(k.get("course_code"))]
         elif _txt(r.get("course_title")) or _txt(r.get("course_code")):
             out.append((r, ""))
     return out
@@ -306,8 +370,9 @@ def matrix(data, pg) -> dict:
     details = data.get("details") if isinstance(data.get("details"), dict) else {}
     names = [_txt(x) for x in (details.get("minor_streams") or []) if _txt(x)] \
         if isinstance(details.get("minor_streams"), list) else []
-    short = {**(PG_SHORT if pg else {}), **FLOW_SHORT, **(PG_SHORT if pg else {})}   # the LL.M.'s own order first
+    short = {**(PG_SHORT if pg else {}), **UG_SHORT, **(PG_SHORT if pg else {})}   # the LL.M.'s own order first
     sems, lines, dse_no = {}, [], 0
+    popups = {sid: label for sid, label, _ in choice_rows(_rows(data, "semester_structure"), CHOICE)}
     for r in _rows(data, "semester_structure"):
         sem = _num(r.get("semester"))
         if sem is None:
@@ -318,7 +383,13 @@ def matrix(data, pg) -> dict:
         line = {"sem": sem, "category": cat, "label": "No Credit" if nc else short.get(cat, cat),
                 "code": _txt(r.get("course_code")), "title": _txt(r.get("course_title")), "dse": dse, "no_credit": nc,
                 **{x: _num(r.get(x)) for x in ("l", "t", "p", "e")}, "credits": credits,
-                "ca": _num(r.get("cia")), "ese": _num(r.get("ese")), "total": _num(r.get("total_marks")), "kids": []}
+                "ca": _num(r.get("cia")), "ese": _num(r.get("ese")), "total": _num(r.get("total_marks")), "kids": [], "note": ""}
+        if is_choice(r, CHOICE):
+            # Optional 1, Honours 1 …: a student takes one of its courses
+            line.update(dse=True, title=popups.get(_txt(r.get("slot_id"))) or line["title"] or cat)
+            line["kids"] = [{"code": _txt(k.get("course_code")), "title": _txt(k.get("course_title")), "spec": "",
+                             "short": "Common"} for k in courses_of(data, r.get("slot_id"))]
+            line["note"] = "choose one course" if len(line["kids"]) > 1 else "" if line["kids"] else "may stay empty"
         if dse:
             dse_no += 1
             line["title"] = f"DSE {dse_no}"
@@ -328,6 +399,7 @@ def matrix(data, pg) -> dict:
             for k in line["kids"]:
                 if k["spec"] and k["spec"] not in names:
                     names.append(k["spec"])
+            line["note"] = "a course for each specialisation" if line["kids"] else "Honours specialisation (optional)"
         lines.append(line)
         sems.setdefault(sem, []).append(line)
     total = lambda ls, k: sum(x[k] or 0 for x in ls)

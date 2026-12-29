@@ -579,9 +579,12 @@
      courses, each with its own L-T-P-E, are typed in a pop-up and kept in
      STAGE.choice.section by the row's slot_id. Credits, CA and ESE are the
      row's: a student takes one course, so they count once. The row carries
-     the first course's L-T-P-E, from which its credits are worked out. */
+     the first course's L-T-P-E, from which its credits are worked out.
+     Law's Optional and Honours rows (app/law.py) work the same way, but their
+     L-T-P-E stay on the row (no STAGE.choice.hours) and they may stay empty. */
   const CHOICE = STAGE.choice || null;
-  const CHOICE_ROW = /^(Major \(DSE\)|SEC \(TD\/PCL\)|Multi-Disciplinary) \d+$/;
+  const SOS = CHOICE && CHOICE.hours ? CHOICE : null;
+  const CHOICE_ROW = CHOICE && new RegExp(`^(${Object.values(CHOICE.labels).map(x => x.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).join("|")}) \\d+$`);
   const LTPE = ["l", "t", "p", "e"];
   const FIGURES = ["credits", "cia", "ese", "total_marks"];
   const choiceCat = r => !!(CHOICE && r && CHOICE.labels[r.nep_category]);
@@ -657,7 +660,7 @@
       const mine = choiceCourses(row);
       rows(CHOICE.from).filter(x => x && x.slot_id === row.slot_id && isChoice(x)).forEach(x => {
         set(x, "course_title", label);
-        if (mine.length) LTPE.forEach(k => { if (mine[0][k] !== undefined) set(x, k, mine[0][k]); });
+        if (SOS && mine.length) LTPE.forEach(k => { if (mine[0][k] !== undefined) set(x, k, mine[0][k]); });
         if (holdFigures(x)) changed = true;
       });
       mine.forEach(c => { set(c, "slot", label); if (row.semester != null && row.semester !== "") set(c, "semester", row.semester); });
@@ -674,7 +677,9 @@
     row.course_title = "";
     if (!row.slot_id) row.slot_id = "c" + Math.random().toString(36).slice(2, 10);
     if (had) titles.forEach((title, k) => rows(CHOICE.section).push(Object.assign({ course_code: codes[k] || "", course_title: title,
-      semester: row.semester, slot_id: row.slot_id }, Object.fromEntries(LTPE.map(k2 => [k2, row[k2] ?? ""])))));
+      semester: row.semester, slot_id: row.slot_id }, SOS ? Object.fromEntries(LTPE.map(k2 => [k2, row[k2] ?? ""]))
+      : row.po_map ? { po_map: Object.assign({}, row.po_map) } : {})));
+    if (!SOS) delete row.po_map;                 // each course keeps its own PO mapping
     syncChoice();
   }
   function choiceDrop(slotId, except) {
@@ -688,20 +693,27 @@
     b.type = "button";
     b.title = `The courses offered in ${choiceLabel(r)}`;
     b.addEventListener("click", () => choicePopup(r));
-    return b;
+    if (SOS) return b;
+    // Law: the row's courses, listed under its button
+    const box = el("div", "law-kids");
+    box.appendChild(b);
+    choiceCourses(r).forEach(c => box.appendChild(el("div", "law-kid-line", [c.course_code, c.course_title].filter(Boolean).join(" · "))));
+    if (!n) box.appendChild(el("span", "small muted", "May stay empty"));
+    return box;
   }
   function choicePopup(r) {
     const label = choiceLabel(r);
     const ro = !!CTX.readonly;
     const blank = from => Object.assign({ course_code: "", course_title: "" },
-      Object.fromEntries(LTPE.map(k => [k, (from || {})[k] ?? ""])));
+      SOS ? Object.fromEntries(LTPE.map(k => [k, (from || {})[k] ?? ""])) : {});
     const draft = choiceCourses(r).map(c => Object.assign({}, c));
     if (!draft.length) draft.push(blank(r));
     const body = el("div", "slot-body");
-    body.appendChild(el("p", "slot-help", `Each course offered in ${label}, with its own L-T-P-E. A student takes one of them. ` +
+    body.appendChild(el("p", "slot-help", !SOS ? `Each course offered in ${label}. A student takes one of them, so the credits count once. ` +
+      "L-T-P-E, credits, CA and ESE are filled on the row, in the list of courses." : `Each course offered in ${label}, with its own L-T-P-E. A student takes one of them. ` +
       (noCredit(r) ? "This is an odd semester, so it has no credits or marks." : "Credits, CA and ESE are filled on the row, in the list of courses.")));
     const t = el("table", "rt slot-table choice-table");
-    const heads = ["#", "Course code", "Course title *", "L", "T", "P", "E", ""];
+    const heads = ["#", "Course code", "Course title *"].concat(SOS ? ["L", "T", "P", "E"] : [], "");
     const hr = el("tr");
     heads.forEach(h => hr.appendChild(el("th", null, h)));
     const thead = el("thead");
@@ -729,7 +741,7 @@
           return box;
         };
         [text("course_code", "Course code", "slot-code"), text("course_title", "Course title", "slot-title")]
-          .concat(ltpeBoxes(d, k, ro)).forEach((box, i) => {
+          .concat(SOS ? ltpeBoxes(d, k, ro) : []).forEach((box, i) => {
             const td = el("td");
             td.dataset.label = heads[i + 1].replace(" *", "");
             td.appendChild(box);
@@ -777,14 +789,14 @@
         const bad = keep.find(d => LTPE.some(n => tx(d[n]) && num(d[n]) === null));
         if (bad) return stop(`${tx(bad.course_title)}: L, T, P and E are numbers only.`);
         const cr = keep.map(ltpeCredits).filter((x, i, a) => x !== null && a.indexOf(x) === i);
-        if (cr.length > 1 && CHOICE.labels[r.nep_category] !== "SEC (TD/PCL)")
+        if (SOS && cr.length > 1 && CHOICE.labels[r.nep_category] !== "SEC (TD/PCL)")
           return stop(`A student takes one of these courses, so the L-T-P-E of each must work out to the same credits. Now: ${cr.join(", ")}.`);
         const all = rows(CHOICE.section);
         for (let k = all.length - 1; k >= 0; k--) if (all[k] && all[k].slot_id === r.slot_id) all.splice(k, 1);
         keep.forEach(d => all.push(Object.assign({}, d, { course_code: tx(d.course_code), course_title: tx(d.course_title),
           semester: r.semester, slot_id: r.slot_id, slot: label })));
         // the row's credits follow the new L-T-P-E, unless the department typed its own
-        rows(CHOICE.from).filter(x => x && x.slot_id === r.slot_id).forEach(x => {
+        if (SOS) rows(CHOICE.from).filter(x => x && x.slot_id === r.slot_id).forEach(x => {
           const was = ltpeCredits(x);
           if (!keep.length) LTPE.forEach(n => { x[n] = ""; });
           if (num(x.credits) === null || (was !== null && num(x.credits) === was)) {
@@ -802,7 +814,8 @@
       foot.appendChild(ok);
     }
     ctl = Review.modal({ title: `${label} — courses`, sub: r.semester ? `Semester ${r.semester}` : "", body, foot: ro ? null : foot });
-    ctl.panel.classList.add("slot-panel", "is-wide");
+    ctl.panel.classList.add("slot-panel");
+    if (SOS) ctl.panel.classList.add("is-wide");
     popupKeys(tb, () => body.querySelector(".pop-add"));
     const first = body.querySelector("input");
     if (first && !ro) first.focus();
@@ -817,7 +830,7 @@
     words.appendChild(el("strong", null, section.title.replace(/ · .*$/, "")));
     words.appendChild(el("span", "small muted", list.length
       ? `${n} course${n === 1 ? "" : "s"} in ${list.length} row${list.length === 1 ? "" : "s"} (${list.map(x => x.label).join(", ")})`
-      : "No pop-up rows yet: choose Major (DSE), SEC (TD/PCL) or Multi-Disciplinary as a course category."));
+      : `No pop-up rows yet: choose ${Object.values(CHOICE.labels).join(", ").replace(/, ([^,]*)$/, " or $1")} as a course category.`));
     card.appendChild(words);
     if (!list.length) return;
     const go = el("button", "btn btn-gold btn-sm sg-view", "View annexure →");
@@ -828,7 +841,7 @@
       const wrap = el("div", "sg-scroll");
       const t = el("table", "sg-table");
       const hr = el("tr");
-      ["Row", "Sem", "Course code", "Course title", "L-T-P-E"].forEach((h, i) => hr.appendChild(el("th", i < 2 ? "sg-key" : "sg-name", h)));
+      ["Row", "Sem", "Course code", "Course title"].concat(SOS ? "L-T-P-E" : []).forEach((h, i) => hr.appendChild(el("th", i < 2 ? "sg-key" : "sg-name", h)));
       t.appendChild(hr);
       choiceList().forEach(({ row, label }) => {
         const mine = choiceCourses(row);
@@ -847,7 +860,7 @@
             tr.appendChild(sem);
           }
           (c ? [c.course_code, c.course_title, ["l", "t", "p", "e"].map(x => c[x] === "" || c[x] == null ? "–" : c[x]).join("-")]
-            : ["—", "No courses yet", ""]).forEach(v => tr.appendChild(el("td", null, v == null ? "" : String(v))));
+            : ["—", "No courses yet", ""]).slice(0, SOS ? 3 : 2).forEach(v => tr.appendChild(el("td", null, v == null ? "" : String(v))));
           t.appendChild(tr);
         });
       });
@@ -1315,7 +1328,7 @@
       return x;
     };
     let save;
-    if (CHOICE) {
+    if (SOS) {
       save = sosMinorTable(r, label, body, ro, inp, xBtn, () => ctl.close());
     } else if (!SLOTS.tracks) {
       // each minor's (or DSE stream's) course for this slot
@@ -1537,9 +1550,9 @@
     ctl = Review.modal({ title: `${label} — courses`, sub, body, foot: ro ? null : foot });
     ctl.panel.classList.add("slot-panel");
     if (LAW) ctl.panel.classList.add("is-law");
-    if (CHOICE) ctl.panel.classList.add("is-wide");
+    if (SOS) ctl.panel.classList.add("is-wide");
     if (SLOTS.tracks) ctl.panel.classList.add("is-wide");
-    const first = body.querySelector(CHOICE ? "input, select" : "input");
+    const first = body.querySelector(SOS ? "input, select" : "input");
     if (first && !ro) first.focus();
   }
 
@@ -4146,7 +4159,7 @@
           tr.appendChild(td);
           return;
         }
-        if (popup && (c.name === "course_code" || c.name === "course_title" || LTPE.includes(c.name) || (FIGURES.includes(c.name) && noCredit(row)))) {
+        if (popup && (c.name === "course_code" || c.name === "course_title" || (SOS && LTPE.includes(c.name)) || (FIGURES.includes(c.name) && noCredit(row)))) {
           td.className = "rt-slot";
           holder.appendChild(c.name === "course_code" ? el("span", "slot-chip", choiceLabel(row))
             : c.name === "course_title" ? choiceButton(row)
@@ -4214,6 +4227,7 @@
             holdFigures(row);
             row.course_code = one ? one.course_code : "";
             row.course_title = one ? one.course_title : "";
+            if (one && one.po_map) row.po_map = one.po_map;
             if (!isSlot(row)) { syncChoice(); touch(); slotRedraw(); return; }
           } else if (c.name === "nep_category" && CHOICE && section.key === CHOICE.from && choiceCat(row)) {
             if (was === v) return;             // the list tells of one choice twice
@@ -5206,6 +5220,10 @@
   }
   function lawCalc(kind, r) {
     if (kind === "total") return el("span", null, r.total_marks === "" || r.total_marks == null ? "–" : String(r.total_marks));
+    if (CHOICE && isChoice(r)) {
+      const k = choiceCourses(r).length;
+      return k ? el("span", "small muted", `${k} course${k === 1 ? "" : "s"}`) : lawSpec("");
+    }
     if (!isSlot(r) || !slotFresh(r)) return lawSpec("");
     const n = slotCourses(r).length;
     return el("span", "small muted", n ? `${n} course${n === 1 ? "" : "s"}` : "Optional");
@@ -5305,13 +5323,14 @@
     rows("semester_structure").forEach(r => {
       if (!r) return;
       if (isSlot(r) && !lawTxt(r.course_code)) slotCourses(r).filter(c => lawTxt(c.course_title) || lawTxt(c.course_code)).forEach(c => out.push([c, c.minor_title]));
+      else if (CHOICE && isChoice(r)) choiceCourses(r).filter(c => lawTxt(c.course_title) || lawTxt(c.course_code)).forEach(c => out.push([c, ""]));
       else if (lawTxt(r.course_title) || lawTxt(r.course_code)) out.push([r, ""]);
     });
     return out;
   }
   // a PO taken out: the ones after it move up in every course's mapping
   function lawPoGone(n) {
-    rows("semester_structure").concat(rows("minors")).forEach(r => {
+    rows("semester_structure").concat(rows("minors"), CHOICE ? rows(CHOICE.section) : []).forEach(r => {
       if (!r || !r.po_map) return;
       const now = {};
       Object.keys(r.po_map).forEach(k => {
