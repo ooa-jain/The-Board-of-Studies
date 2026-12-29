@@ -398,6 +398,8 @@ def _bootstrap(app):
             prepare_test_department(d)
             with app.app_context():
                 _add_departments(d)
+                from .law import fill_law              # the LL.M. sheet's courses, once
+                fill_law(d)
         except Exception:                 # never stop the portal from starting
             app.logger.exception("Could not bring the logins up to date")
     # the first admin — not a team member the Office added later

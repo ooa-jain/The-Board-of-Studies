@@ -142,6 +142,12 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Law: the LL.M. sheet's courses filled in** (Dec 2026). As the portal starts, `fill_law` (`app/law.py`, called in
+  `db._bootstrap`) puts the sheet's courses in each LL.M. of the Department of Law (2027–28), once a programme
+  (`settings.law_filled`), as a draft: all 29 in LLMCOM, 11 in each single specialisation. What was typed stays; a submitted
+  Curriculum is not touched; a copy of what was there is in `law_fill_backup`. The PO wording and mapping stay for the
+  department, and the button "Fill from the LL.M. matrix" no longer fills them either.
+
 - **Law: Optional and Honours** (Dec 2026). Two course categories after the DSE, in LL.B. and LL.M., every batch
   (`law_choice` in `app/law.py`, for the page and the check). Rows are Optional 1, Honours 1 …; their courses (code, title) are
   in a pop-up and kept in `choice_courses` by `slot_id`, the School of Sciences' pop-ups with `choice.hours` off: L-T-P-E, credits

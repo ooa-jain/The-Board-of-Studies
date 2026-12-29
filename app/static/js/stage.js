@@ -5242,13 +5242,14 @@
     if (LAW.fill && !CTX.readonly) {
       const b = el("button", "btn btn-ghost btn-sm law-fill", "Fill from the LL.M. matrix");
       b.type = "button";
-      b.title = "Puts in the courses, their PO mapping and the POs of the School of Law's Course Matrix. What you typed stays.";
+      b.title = "Puts in the courses of the School of Law's Course Matrix. What you typed stays; the POs and their mapping are yours to fill.";
       b.addEventListener("click", lawFill);
       bar.appendChild(b);
     }
     if (bar.lastChild !== key || key.childNodes.length) host.appendChild(bar);
   }
-  // fills only what is empty: a course already entered keeps what is typed in it
+  // fills only what is empty: a course already entered keeps what is typed in it. The POs and
+  // their mapping are the department's to fill (fill_curriculum in app/law.py; change both together)
   function lawFill() {
     const F = LAW.fill, S = rows("semester_structure"), K = rows("minors");
     const blank = v => v === "" || v == null;
@@ -5256,11 +5257,6 @@
     if (typed.length && !window.confirm(`Your ${typed.length} course row${typed.length === 1 ? " stays" : "s stay"} as typed. Courses of the LL.M. matrix that are not in your list are added, and only empty boxes are filled. Go on?`)) return;
     S.splice(0, S.length, ...typed);
     if (!state.details || typeof state.details !== "object") state.details = {};
-    if (!state.profile || typeof state.profile !== "object") state.profile = {};
-    const mine = lawPos().map(p => p[1]);
-    // the sheet's levels belong to the sheet's POs: not to a department's own
-    const samePos = !mine.length || mine.join("\n") === F.po.join("\n");
-    if (!mine.length) state.profile.programme_outcomes = F.po.slice();
     const have = lawSpecs();
     state.details.minor_streams = have.concat(F.specs.filter(x => !have.some(h => h.toLowerCase() === x.toLowerCase())));
     const same = (r, c) => (lawTxt(r.course_code) && lawTxt(r.course_code).toUpperCase() === c.code.toUpperCase()) ||
@@ -5271,15 +5267,14 @@
       if (blank(r.cia) && blank(r.ese)) { r.cia = c.cia; r.ese = c.ese; }
       if (blank(r.nep_category)) r.nep_category = c.category;
     };
-    const map = (r, c) => { if (samePos) r.po_map = Object.assign({}, c.po_map, r.po_map); };
     const groups = {};
     F.courses.forEach(c => {
+      if (CHOICE && rows(CHOICE.section).some(x => x && same(x, c))) return;      // in an Optional or Honours pop-up
       if (!c.dse) {
         let r = S.find(x => same(x, c));
         if (!r) { r = { course_code: c.code, course_title: c.title }; S.push(r); added++; }
         if (blank(r.course_code)) r.course_code = c.code;
         put(r, c);
-        map(r, c);
         return;
       }
       if (S.some(x => same(x, c))) return;            // entered as a row of its own
@@ -5295,14 +5290,12 @@
         groups[c.dse] = r;
       }
       const r = groups[c.dse], kids = K.filter(k => k.slot_id === r.slot_id);
-      let k = kids.find(x => same(x, c));
+      const k = kids.find(x => same(x, c));
       if (!k && kids.some(x => lawTxt(x.minor_title).toLowerCase() === c.spec.toLowerCase())) return;   // the department's own course
       if (!k) {
-        k = { minor_title: c.spec, course_code: c.code, course_title: c.title, slot_id: r.slot_id };
-        K.push(k);
+        K.push({ minor_title: c.spec, course_code: c.code, course_title: c.title, slot_id: r.slot_id });
         added++;
       }
-      map(k, c);
     });
     S.forEach(lawSettle);
     syncSlots();

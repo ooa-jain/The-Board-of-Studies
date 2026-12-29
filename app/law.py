@@ -18,6 +18,7 @@ own earlier batches get Optional and Honours alone (`law_choice`)."""
 import copy
 import json
 import re
+import uuid
 from functools import lru_cache
 from pathlib import Path
 
@@ -290,20 +291,150 @@ def programme_specs(name) -> list:
 
 def fill_data(name) -> dict:
     """"Fill from the LL.M. matrix": the sheet's courses this programme offers
-    (the common ones, and its own specialisations'), and the POs."""
+    (the common ones, and its own specialisations'). Its POs and PO mapping
+    are not filled: the department types them (the Office, December 2026)."""
     specs = programme_specs(name)
     full = {short: fn for short, fn, _ in SPECIALISATIONS}
     cat = {"Core": "Generic Core", "SEC": SEC, "Research Projects / Dissertation": PG_RESEARCH}
-    sheet = _sheet()
-    cols = [p["k"] for p in sheet["po"]]
     return {"specs": [full[x] for x in specs],
-            "po": [f"{p['t']}: {p['s']}" for p in sheet["po"]],
             "courses": [{"code": c["code"], "title": c["title"], "semester": c["sem"],
                          "dse": c["cat"] if c["cat"].startswith("DSE") else "",
                          "category": cat.get(c["cat"], PG_ELECTIVE), "spec": full.get(c["spec"], ""),
-                         **{k: c[k] for k in ("l", "t", "p", "e")}, "credits": c["cr"], "cia": c["ca"], "ese": c["ese"],
-                         "po_map": dict(zip(cols, c["po"]))}
-                        for c in sheet["courses"] if c["spec"] in specs or c["spec"] == "Common"]}
+                         **{k: c[k] for k in ("l", "t", "p", "e")}, "credits": c["cr"], "cia": c["ca"], "ese": c["ese"]}
+                        for c in _sheet()["courses"] if c["spec"] in specs or c["spec"] == "Common"]}
+
+
+def fill_curriculum(data, name) -> dict:
+    """An LL.M.'s Curriculum with the sheet's courses, as the button fills them
+    (lawFill in stage.js; change both together): what is typed stays, a course
+    not in the list is added, only empty boxes are filled, and no PO is."""
+    from .schema import course_category
+    f = fill_data(name)
+    data = copy.deepcopy(data) if isinstance(data, dict) else {}
+    blank = lambda v: v is None or v == ""
+    rows = [r for r in _rows(data, "semester_structure")
+            if any(_txt(r.get(k)) for k in ("course_title", "course_code", "nep_category"))]
+    kids = _rows(data, "minors")
+    elsewhere = _rows(data, SECTION)                    # in an Optional or Honours pop-up
+    details = data["details"] = dict(data["details"]) if isinstance(data.get("details"), dict) else {}
+    have = [_txt(x) for x in details["minor_streams"] if _txt(x)] if isinstance(details.get("minor_streams"), list) else []
+    details["minor_streams"] = have + [x for x in f["specs"] if x.lower() not in {h.lower() for h in have}]
+
+    if not _txt(details.get("degree_level")):
+        details["degree_level"] = default_length(data)      # the page sets it only on an empty Curriculum
+
+    def same(r, c):
+        code = _txt(r.get("course_code")).upper()
+        return bool(code) and code == c["code"].upper() or _txt(r.get("course_title")).lower() == c["title"].lower()
+
+    def bucket(r):
+        cat = course_category(r.get("nep_category"), r.get("credits"), r.get("course_title"), pg=True, law=True)
+        title = _txt(r.get("course_title"))
+        return cat == PG_ELECTIVE and not _txt(r.get("course_code")) and (
+            not title or bool(re.fullmatch(r"(DSE|Specialisation Elective|Minor|Track Specialisation)[\s-]*\d+", title, re.I)))
+
+    def put(r, c):
+        for k in ("semester", "l", "t", "p", "e", "credits"):
+            if blank(r.get(k)):
+                r[k] = c[k]
+        if blank(r.get("cia")) and blank(r.get("ese")):
+            r["cia"], r["ese"] = c["cia"], c["ese"]
+        if blank(r.get("nep_category")):
+            r["nep_category"] = c["category"]
+
+    groups = {}
+    for c in f["courses"]:
+        if any(same(k, c) for k in elsewhere):
+            continue
+        r = next((x for x in rows if same(x, c)), None)
+        if not c["dse"]:
+            if r is None:
+                r = {"course_code": c["code"], "course_title": c["title"]}
+                rows.append(r)
+            if blank(r.get("course_code")):
+                r["course_code"] = c["code"]
+            put(r, c)
+            continue
+        if r is not None:
+            continue                                    # entered as a row of its own
+        if c["dse"] not in groups:
+            # this DSE's row: the one that has one of its courses, or the same one of that semester
+            kin = [x for x in f["courses"] if x["dse"] == c["dse"]]
+            row = next((x for x in rows if bucket(x) and _txt(x.get("slot_id")) and any(
+                _txt(k.get("slot_id")) == _txt(x["slot_id"]) and any(same(k, y) for y in kin) for k in kids)), None)
+            if row is None:
+                nth = len({x["dse"] for x in f["courses"] if x["dse"] and x["semester"] == c["semester"] and x["dse"] < c["dse"]})
+                here = [x for x in rows if bucket(x) and _num(x.get("semester")) == c["semester"]]
+                row = here[nth] if nth < len(here) else None
+            if row is None:
+                row = {"nep_category": PG_ELECTIVE}
+                rows.append(row)
+            if not _txt(row.get("slot_id")):
+                row["slot_id"] = "s" + uuid.uuid4().hex[:8]
+            put(row, c)
+            groups[c["dse"]] = row
+        sid = groups[c["dse"]]["slot_id"]
+        mine = [k for k in kids if k.get("slot_id") == sid]
+        if any(same(k, c) or _txt(k.get("minor_title")).lower() == c["spec"].lower() for k in mine):
+            continue                                    # there already, or the department's own course
+        kids.append({"minor_title": c["spec"], "course_code": c["code"], "course_title": c["title"], "slot_id": sid})
+    # the names, semesters and credits the page keeps in step (syncSlots)
+    for n, row in enumerate([r for r in rows if bucket(r)], 1):
+        row.update(course_title=f"DSE {n}", course_code="")
+        for k in kids:
+            if _txt(row.get("slot_id")) and k.get("slot_id") == row["slot_id"]:
+                k.update(slot=f"DSE {n}", semester=row.get("semester"), credits=row.get("credits"))
+    data["semester_structure"], data["minors"] = rows, kids
+    return rows_ready(data)
+
+
+FILL_BACKUP = "law_fill_backup"
+
+
+def fill_law(d):
+    """The sheet's courses put into each LL.M. of the Department of Law, once a
+    programme (settings.law_filled), as the portal starts: a draft for the
+    department to change. A submitted Curriculum is left as it is. A copy of
+    what was there is kept in the collection law_fill_backup."""
+    from .db import now
+    from .workflow import get_or_create_submission, programmes_of
+    year = (d.settings.find_one({"_id": "app"}) or {}).get("academic_year")
+    for dept in d.departments.find({"test": {"$ne": True}, "active": {"$ne": False}}):
+        if not year or not is_law(dept):
+            continue
+        sub = get_or_create_submission(dept["dept_code"], year)
+        for p in programmes_of(sub, dept):
+            code, name = p["programme_code"], p.get("programme_name")
+            if not p.get("law") or not is_pg(p.get("degree_level")) or not re.search(r"\bLL\.?\s?M\b|master of laws?\b", _txt(name), re.I) \
+                    or "." in code or code.startswith("$"):
+                continue
+            key = f"{dept['dept_code']}:{code}"
+            if not d.settings.update_one({"_id": "app", "law_filled": {"$ne": key}},
+                                         {"$addToSet": {"law_filled": key}}).modified_count:
+                continue                                # done before, or by another worker
+            try:
+                _fill_one(d, sub["_id"], code, name, key, now)
+            except Exception:
+                d.settings.update_one({"_id": "app"}, {"$pull": {"law_filled": key}})      # the next start tries again
+                raise
+
+
+def _fill_one(d, sub_id, code, name, key, now):
+    path = f"programmes.{code}.prog_curriculum"
+    for _ in range(20):
+        sub = d.submissions.find_one({"_id": sub_id}) or {}
+        state = ((sub.get("programmes") or {}).get(code) or {}).get("prog_curriculum") or {}
+        if sub.get("status") == "sealed" or state.get("status") == "submitted":
+            return
+        d[FILL_BACKUP].update_one({"_id": key}, {"$set": {"state": state, "at": now()}}, upsert=True)
+        t = now()
+        # read again when the department saved it in between
+        if d.submissions.update_one({"_id": sub_id, f"{path}.updated_at": state.get("updated_at"),
+                                     f"{path}.status": state.get("status")},
+                                    {"$set": {f"{path}.data": fill_curriculum(state.get("data"), name),
+                                              f"{path}.status": state.get("status") or "draft", f"{path}.updated_at": t}}).matched_count:
+            return
+    raise RuntimeError(f"{key}: the Curriculum kept changing while it was filled")
 
 
 # ---------------------------------------------------------------------------

@@ -29,9 +29,12 @@ def law(app, client):
 
 
 def _filled(name=GROUPED["programme_name"]):
-    """What the "Fill from the LL.M. matrix" button puts in, as the page saves it."""
-    from app.law import fill_data
+    """The LL.M. as the sheet has it, its POs and PO mapping typed by the department, as the page saves it."""
+    from app.law import _sheet, fill_data
     f = fill_data(name)
+    f["po"] = [f"{p['t']}: {p['s']}" for p in _sheet()["po"]]
+    maps = {c["code"]: dict(zip([p["k"] for p in _sheet()["po"]], c["po"])) for c in _sheet()["courses"]}
+    f["courses"] = [{**c, "po_map": maps[c["code"]]} for c in f["courses"]]
     rows, kids, slots = [], [], {}
     for c in f["courses"]:
         base = {k: c[k] for k in ("semester", "l", "t", "p", "e", "credits", "cia", "ese")}
@@ -503,3 +506,135 @@ def test_nobody_else_has_optional_and_honours():
     for pg in (False, True):
         assert course_category("Honours", pg=pg, law="earlier") == "Honours"
         assert course_category(SEC, pg=pg, law="earlier") == course_category(SEC, pg=pg)
+
+
+# --- the LL.M. sheet's courses, filled in once for the department ---------------
+
+LLMS = {"LLMCOM": 29, "LLMCLJ": 11, "LLMIPL": 11, "LLMCCL": 11, "LLMCAL": 11, "MLCLAL": 11}
+
+
+@pytest.fixture
+def all_llm(app, client):
+    """The Department of Law with the programmes the University's list gives it."""
+    from pathlib import Path
+
+    from app.db import get_db
+    listed = [{k: p[k] for k in ("programme_code", "programme_name", "degree")}
+              for p in json.loads((Path(__file__).parents[1] / "app/data/programmes.json").read_text(encoding="utf-8"))
+              if p.get("department") == "Department of Law"]
+    u, p = make_department(app, "LAW", "Department of Law", "School of Law")
+    with app.app_context():
+        get_db().departments.update_one({"dept_code": "LAW"}, {"$set": {"programmes_master": listed}})
+    login(client, u, p)
+    return client
+
+
+def _fill(app):
+    from app.db import get_db
+    from app.law import fill_law
+    with app.app_context():
+        fill_law(get_db())
+
+
+def _codes(data):
+    return [r["course_code"] for r in data["semester_structure"] if r.get("course_code")] + [k["course_code"] for k in data["minors"]]
+
+
+@pytest.mark.parametrize("code", LLMS)
+def test_each_llm_has_the_sheet_s_courses_and_no_po(app, all_llm, code):
+    from app.law import _sheet, matrix, po_columns
+    _fill(app)
+    st = _stored(app, code)
+    data, sheet = st["data"], {c["code"]: c for c in _sheet()["courses"]}
+    assert st["status"] == "draft" and len(set(_codes(data))) == len(_codes(data)) == LLMS[code]
+    slots = {r["slot_id"]: r for r in data["semester_structure"] if r.get("slot_id")}
+    assert [r["course_title"] for r in slots.values()] == [f"DSE {n}" for n in range(1, 7)]
+    for r in data["semester_structure"] + data["minors"]:
+        if not r.get("course_code"):
+            continue
+        c, row = sheet[r["course_code"]], slots.get(r.get("slot_id"), r)
+        assert r["course_title"] == c["title"] and r["semester"] == c["sem"]
+        assert [row[k] for k in ("l", "t", "p", "e", "credits", "cia", "ese")] == [c[k] for k in ("l", "t", "p", "e", "cr", "ca", "ese")]
+    m = matrix(data, True)
+    assert [s["credits"] for s in m["semesters"]] == [24, 18] and {s["credits"] for s in m["specs"]} == {42}
+    # the POs and their mapping are the department's to fill
+    assert not po_columns(data) and not [r for r in data["semester_structure"] + data["minors"] if r.get("po_map")]
+    _, shown = _stage(all_llm, code)
+    assert _codes(shown) == _codes(data)
+
+
+def test_a_filled_page_opens_with_the_same_details_as_an_empty_one(app, all_llm):
+    _, before = _stage(all_llm, "LLMCLJ")
+    _fill(app)
+    _, after = _stage(all_llm, "LLMCLJ")
+    drop = lambda d: {k: v for k, v in d["details"].items() if k != "minor_streams" and v not in ("", None, [])}
+    assert drop(before) == drop(after) and after["details"]["degree_level"] == "PG - 1 Year"
+    assert after["profile"] == before["profile"]
+
+
+def test_the_filled_llm_submits_once_law_fills_its_pos(app, all_llm):
+    _fill(app)
+    data = {**_stored(app, "LLMCLJ")["data"], "profile": _filled()["profile"]}
+    data["details"] = {**data["details"], "batch": "2027-2028"}
+    errors, _ = _submit(all_llm, "LLMCLJ", data)
+    assert len([e for e in errors if "PO mapping" in e["message"]]) == len(errors) == 11
+    for r in data["semester_structure"] + data["minors"]:
+        if r.get("course_code"):
+            r["po_map"] = {f"PO{i}": "M" for i in range(1, 8)}
+    assert not _submit(all_llm, "LLMCLJ", data)[0]
+
+
+def test_what_law_typed_stays_and_nothing_comes_twice(app, all_llm):
+    typed = {"details": {"minor_streams": ["Criminal Law and Criminal Justice"]}, "profile": {"programme_outcomes": ["Our own PO"]},
+             "choice_courses": [{"slot_id": "c1", "course_code": "24LLCL203", "course_title": "Crime"}],
+             "minors": [{"minor_title": "Criminal Law and Criminal Justice", "course_code": "OWN1", "course_title": "Our course", "slot_id": "s1"}],
+             "semester_structure": [
+                 {"semester": 1, "nep_category": "Generic Core", "course_code": "24LLMC101", "course_title": "Our title", "credits": 5, "po_map": {"PO1": "H"}},
+                 {"semester": 1, "nep_category": PG_DSE, "course_title": "DSE 1", "slot_id": "s1", "l": 4},
+                 {"semester": 2, "nep_category": "Optional", "course_title": "Optional 1", "slot_id": "c1"}]}
+    assert all_llm.post("/department/api/prog_curriculum/LLMCOM/save", json=typed).status_code == 200
+    _fill(app)
+    data = _stored(app, "LLMCOM")["data"]
+    first = data["semester_structure"][0]
+    assert (first["course_title"], first["credits"], first["cia"], first["l"], first["po_map"]) == ("Our title", 5, 50, 2, {"PO1": "H"})
+    dse = data["semester_structure"][1]
+    assert dse["l"] == 4 and dse["t"] == 1 and dse["slot_id"] == "s1"
+    mine = [k["course_code"] for k in data["minors"] if k["slot_id"] == "s1"]
+    assert mine == ["OWN1", "24LLIP101", "24LLCC101", "26LLCA101"]                     # its own criminal law course stays
+    assert "24LLCL203" not in _codes(data) and _codes(data).count("24LLMC101") == 1
+    assert data["profile"]["programme_outcomes"] == ["Our own PO"]
+    assert data["choice_courses"] == typed["choice_courses"]
+    from app.db import get_db
+    with app.app_context():                                                              # and a copy of what was there
+        kept = get_db().law_fill_backup.find_one({"_id": "LAW:LLMCOM"})["state"]["data"]
+    assert len(kept["semester_structure"]) == 3 and len(kept["minors"]) == 1
+
+
+def test_it_is_done_once_and_a_course_taken_out_stays_out(app, all_llm):
+    _fill(app)
+    data = _stored(app, "LLMCLJ")["data"]
+    data["semester_structure"] = data["semester_structure"][1:]
+    all_llm.post("/department/api/prog_curriculum/LLMCLJ/save", json=data)
+    _fill(app)
+    assert "24LLMC101" not in _codes(_stored(app, "LLMCLJ")["data"])
+
+
+def test_filling_leaves_submitted_pages_llb_and_other_departments(app, all_llm):
+    from app.db import get_db
+    from app.law import fill_law
+    from app.workflow import get_or_create_submission
+    make_department(app, "AHS", "Department of Allied Healthcare and Sciences", "School of Allied Healthcare")
+    own = {"semester_structure": [_row(nep_category="Generic Core")]}
+    with app.app_context():
+        d = get_db()
+        d.departments.update_one({"dept_code": "AHS"}, {"$set": {"programmes_master": [
+            {"programme_code": "AHSM", "degree": "PG", "programme_name": "Master of Laws - LL.M."}]}})
+        year = d.settings.find_one({"_id": "app"})["academic_year"]
+        for code in ("LAW", "AHS"):
+            get_or_create_submission(code, year)
+        d.submissions.update_one({"dept_code": "LAW"}, {"$set": {"programmes.LLMCOM.prog_curriculum": {"status": "submitted", "data": own}}})
+        fill_law(d)
+        law, ahs = d.submissions.find_one({"dept_code": "LAW"}), d.submissions.find_one({"dept_code": "AHS"})
+    assert law["programmes"]["LLMCOM"]["prog_curriculum"] == {"status": "submitted", "data": own}
+    assert set(law["programmes"]) == set(LLMS) and not ahs.get("programmes")
+    assert all(set(p) == {"prog_curriculum"} for p in law["programmes"].values())        # no earlier batch

@@ -176,6 +176,19 @@ their old form; only Optional and Honours (7.6) are added to them.
 - Test: `test_law_matrix.py::test_an_earlier_batch_keeps_optional_and_honours`
 - Test: `test_law_matrix.py::test_optional_and_honours_may_stay_empty`
 
+**7.7 Filling in the LL.M. sheet never fills a PO, never changes what Law typed, and is done once.**
+- What went wrong: the button filled the PO wording and the H / M / L mapping, which are for the department to decide.
+- What could go wrong: details put in from outside stop the page's own defaults: the page sets Degree / Duration only when
+  the details are empty, so a filled Curriculum could not be submitted.
+- Rule: `fill_curriculum` in `app/law.py` (once, as the portal starts) and `lawFill` in `stage.js` (the button) are the same
+  rule; change both together. A submitted Curriculum is never touched. Once a programme is filled, a course Law takes out
+  does not come back.
+- Test: `test_law_matrix.py::test_each_llm_has_the_sheet_s_courses_and_no_po`
+- Test: `test_law_matrix.py::test_a_filled_page_opens_with_the_same_details_as_an_empty_one`
+- Test: `test_law_matrix.py::test_what_law_typed_stays_and_nothing_comes_twice`
+- Test: `test_law_matrix.py::test_it_is_done_once_and_a_course_taken_out_stays_out`
+- Test: `test_law_matrix.py::test_filling_leaves_submitted_pages_llb_and_other_departments`
+
 ## 8. School of Sciences
 
 **8.1 It has its own UG Curriculum; no other department gets it.** `applies` in `app/sos.py` is the one place that decides
