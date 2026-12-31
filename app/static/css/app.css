@@ -6304,8 +6304,10 @@ table.rt td.law-auto { padding-top: 12px; font-weight: 600; color: #40506b; whit
 #sec-semester_structure table.rt.is-ug [data-field=nep_category] select { min-width: 116px; width: 116px; }
 #sec-semester_structure [data-field=course_type] select, #sec-batch_courses [data-field=course_type] select { min-width: 104px; width: 104px; }
 .choice-table .slot-stream { min-width: 190px; }
-.cd-table.law-sum th, .cd-table.law-sum td { padding-left: 6px; padding-right: 6px; }
-table.data.law-ug th, table.data.law-ug td { padding-left: 5px !important; padding-right: 5px !important; }
+.cd-table.law-sum th, .cd-table.law-sum td { padding-left: 3px; padding-right: 3px; }
+.cd-table.law-sum th { letter-spacing: 0; font-size: .64rem; }
+table.data.law-ug th, table.data.law-ug td { padding-left: 3px !important; padding-right: 3px !important; }
+table.data.law-ug th { font-size: .66rem; letter-spacing: 0; }
 .law-type { color: #5b6880; font-size: .78rem; white-space: nowrap; }
 .law-kid-line { display: flex; align-items: baseline; gap: 7px; margin-top: 6px; font-size: .8rem; line-height: 1.35; }
 .law-kids > .small { display: block; margin-top: 5px; }

@@ -142,6 +142,9 @@ Status values: open, draft, submitted, returned, locked, approved.
 
 ## 6. Recent work (newest first)
 
+- **Law's LL.B.s: Clinical, and the form whatever the UGC rule** (Dec 2026). Clinical is a category of its own beside the
+  Course type; the sheet's filled courses keep the sheet's category. The LL.B. form no longer needs Law to be on No UGC
+  (`is_flow`, `track_mode` in `app/schema.py`), and No Honours does not cut it to six semesters.
 - **Law's LL.B.s: the B.A. LL.B. Course Matrix** (Dec 2026). B.A. LL.B., B.B.A. LL.B. and LL.B., in every batch, have the
   sheet's columns and categories (`ug_structure` in `app/law.py`), a Course type, and a stream for each Honours course
   (`choice_courses[].stream`). Credits by category show courses and credits, as the sheet's Credit Summary; the report, Word

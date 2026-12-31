@@ -25,8 +25,9 @@ import uuid
 from functools import lru_cache
 from pathlib import Path
 
-from .schema import (CATEGORY_LABELS, DSE, FLOW_LABELS, FLOW_SHORT, LAW_CHOICE, LAW_CORE, PG_ELECTIVE,
-                     PG_NON_CREDIT, PG_RESEARCH, is_flow, is_pg, outcome_items)
+from .schema import (CATEGORY_LABELS, DSE, FLOW_LABELS, FLOW_SHORT, LAW_CHOICE, LAW_CLINICAL, LAW_CORE, PG_ELECTIVE,
+                     PG_NON_CREDIT, PG_RESEARCH, is_pg, outcome_items,
+                     is_law_department)
 from .sos import SECTION, choice_rows, courses_of, is_choice
 
 SEC = "Skill Enhancement Courses (SEC)"
@@ -52,7 +53,7 @@ PG_SHORT = {"Generic Core": "Core", "Specialisation Core": "Specialisation Core"
 CORE, AEC, INTERNSHIP = "Major (Core)", "Ability Enhancement Courses (AEC)", "Summer Internship"
 # the B.A. LL.B. Course Matrix's own categories; an older one is offered only where a row has it
 UG_NAMES = {CORE: "Core (Law)", **{c: c for c in LAW_CORE}, AEC: "AEC", SEC: "SEC", INTERNSHIP: "Internship",
-            **CHOICE, NO_CREDIT_UG: "No Credit"}
+            LAW_CLINICAL: "Clinical", **CHOICE, NO_CREDIT_UG: "No Credit"}
 UG_LABELS = {**CATEGORY_LABELS, **FLOW_LABELS, DSE: DSE_LABEL, **UG_NAMES}
 PG_LABELS = {c: {**PG_LABELS, **CHOICE}[c] for c in _after(PG_LABELS, PG_ELECTIVE)}
 PG_SHORT = {c: {**PG_SHORT, **CHOICE}[c] for c in _after(PG_SHORT, PG_ELECTIVE)}
@@ -78,13 +79,12 @@ SPECIALISATIONS = [("Cl", "Criminal Law and Criminal Justice", "criminal"),
 
 def is_law(department) -> bool:
     """The Department of Law (not Allied Healthcare, which shares its No UGC rule)."""
-    name = str((department or {}).get("dept_name") or "")
-    return bool(re.search(r"\blaw\b", name, re.I)) and not re.search(r"allied\s+health", name, re.I)
+    return is_law_department(department)
 
 
 def applies(department, degree_level) -> bool:
-    """Law's own Curriculum: its LL.M., and its LL.B. while Law is No UGC."""
-    return is_law(department) and (is_pg(degree_level) or is_flow(department))
+    """Law's own Curriculum: its LL.M. and its LL.B., whatever Rules & UGC says."""
+    return is_law(department)
 
 
 def default_length(curriculum) -> str:

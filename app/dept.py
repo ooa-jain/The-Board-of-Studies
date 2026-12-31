@@ -932,7 +932,7 @@ def stage(stage_key, programme_code=None):
             page_stage = without_top_dse(page_stage)    # Law and Allied Healthcare: no DSE box on top
         # Admin › Rules & UGC: no Honours — the 3-year degree only
         from .schema import honours_on, without_honours
-        if not honours_on(dept):
+        if not honours_on(dept) and not (programme or {}).get("law"):       # an LL.B. runs five years
             page_stage = without_honours(page_stage)
     if (programme or {}).get("sos"):
         # the School of Sciences: tracks and streams, and the pop-up categories, in every batch

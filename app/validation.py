@@ -1227,7 +1227,7 @@ def build_context(submission: dict, programme: dict | None = None, rules_doc: di
             ctx["track_mode"] = track_mode(dept, programme) if not is_pg(deg) else None
             from .schema import honours_on, semester_limit
             ctx["semester_limit"] = semester_limit(dept, deg)
-            ctx["no_honours"] = not honours_on(dept) and not is_pg(deg)
+            ctx["no_honours"] = not honours_on(dept) and not is_pg(deg) and not ctx["law"]     # an LL.B. runs five years
             from .schema import no_top_dse
             ctx["no_stream"] = no_top_dse(dept) and not is_pg(deg)     # Law and Allied Healthcare
         except Exception:

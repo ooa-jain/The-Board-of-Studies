@@ -658,7 +658,7 @@ def test_every_llb_and_batch_has_the_sheet_s_structure(all_llm, code, key, secti
     stage, _, options = _cats(all_llm, key, code, section)
     col = next(c for s in stage["sections"] if s["key"] == section for c in s["columns"] if c["name"] == "nep_category")
     assert [col["option_labels"][o] for o in options] == ["Core (Law)", *([UGS[code]] if UGS[code] else []),
-                                                          "AEC", "SEC", "Internship", "Optional", "Honours", "No Credit"]
+                                                          "AEC", "SEC", "Internship", "Clinical", "Optional", "Honours", "No Credit"]
     cols = _names(stage, section)
     assert cols[:12] == ["course_code", "course_title", "nep_category", "course_type", "semester", "cia", "ese",
                          "l", "t", "p", "e", "credits"]
@@ -816,3 +816,62 @@ def test_nobody_else_keeps_core_ba():
     assert course_category("Core (BA)") == "Major (Core)" and course_category("Core (BA)", pg=True, law=True) == "Generic Core"
     for law in (True, "earlier"):
         assert course_category("Core (BA)", law=law) == "Core (BA)" and course_category(UG_NC, law=law) == UG_NC
+
+
+@pytest.mark.parametrize("key,section", UG_PAGES)
+def test_clinical_stays_as_chosen_and_counts(app, all_llm, key, section):
+    from app.law import matrix
+    sem = {"prog_curriculum": 7, "prog_syllabus_b2026": 3, "prog_syllabus_b2025": 5}[key]
+    data = {section: [_row(semester=sem, nep_category="Clinical", course_type="Clinical", course_code="LW707", course_title="ADR")]}
+    j = all_llm.post(f"/department/api/{key}/LLBHON/validate", json=data).get_json()
+    assert not [i for i in j["issues"] if i.get("field") == "nep_category"], j["issues"]
+    all_llm.post(f"/department/api/{key}/LLBHON/save", json=data)
+    _, shown, _ = _cats(all_llm, key, "LLBHON", section)
+    assert (shown[section][0]["nep_category"], shown[section][0]["credits"]) == ("Clinical", 4)
+    c = matrix({"semester_structure": shown[section]}, False)["by_category"]
+    assert c["heads"] == ["Clinical"] and c["total"]["values"] == [4]
+    from app.db import get_db
+    from app.docgen import batch_curriculum_docx, curriculum_docx
+    with app.test_request_context():
+        db = get_db()
+        year = db.submissions.find_one({"dept_code": "LAW"})["academic_year"]
+        word = curriculum_docx(db, "LAW", year, "LLBHON") if key == "prog_curriculum" else batch_curriculum_docx(db, "LAW", year, "LLBHON", key)
+    assert "LW707 | ADR | Clinical | Clinical" in _words(word.getvalue())
+
+
+def test_clinical_submits_and_is_law_s_llb_alone(app, all_llm):
+    from app.schema import course_category
+    row = _row(nep_category="Clinical", course_type="Clinical")
+    assert not _submit(all_llm, "BALLBH", _ug([row]))[0]
+    assert _stored(app, "BALLBH")["data"]["semester_structure"][0]["nep_category"] == "Clinical"
+    assert "Clinical" not in _cats(all_llm, "prog_curriculum", "LLMCLJ", "semester_structure")[2]
+    assert course_category("Clinical") != "Clinical" and course_category("Clinical", pg=True, law=True) != "Clinical"
+
+
+@pytest.mark.parametrize("rule", [{"credit_rules": "ugc"}, {"credit_rules": "ugc", "track_mode": "ugc_tracks"},
+                                  {"credit_rules": "flow", "track_mode": "flow"}, {"honours": "no"}])
+def test_the_llb_form_shows_whatever_the_office_s_rule(app, all_llm, rule):
+    from app.db import get_db
+    from app.schema import track_mode
+    before = [_stage(all_llm, c, )[0]["sections"] for c in UGS]
+    with app.app_context():
+        get_db().departments.update_one({"dept_code": "LAW"}, {"$set": rule})
+        assert "track_mode" not in rule or rule["track_mode"] == "flow" or \
+            track_mode(get_db().departments.find_one({"dept_code": "LAW"})) == rule["track_mode"]      # the Office's choice shows as chosen
+    assert [_stage(all_llm, c)[0]["sections"] for c in UGS] == before
+    _fill(app)
+    data = _stored(app, "BALLBH")["data"]
+    assert len(data["semester_structure"]) == 66 and "batch_courses" in _stored(app, "BALLBH", "prog_syllabus_b2026")["data"]
+    shown = {**_stage(all_llm, "BALLBH")[1], "profile": _ug([])["profile"]}
+    assert {"Optional", "Honours", "Core (BA)"} <= {r["nep_category"] for r in shown["semester_structure"]}
+    for r in shown["semester_structure"] + shown["choice_courses"]:
+        if r.get("course_code"):
+            r["po_map"] = {"PO1": "H"}
+    assert not _submit(all_llm, "BALLBH", shown)[0]
+
+
+def test_another_department_on_ugc_is_as_before():
+    from app.schema import is_flow, track_mode
+    for name in ("Department of Commerce", "Department of Allied Healthcare and Sciences"):
+        d = {"dept_name": name, "credit_rules": "ugc"}
+        assert not is_flow(d) and track_mode(d, {"programme_name": "Bachelor of Commerce"}) == "ugc"

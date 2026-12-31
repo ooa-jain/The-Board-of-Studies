@@ -322,6 +322,8 @@ SEC_TD = "SEC (TD/PCL)"
 LAW_CHOICE = ("Optional", "Honours")
 # the second Core of Law's five-year programmes, beside Core (Law), which is Major (Core)
 LAW_CORE = ("Core (BA)", "Core (BBA)")
+# a clinical paper of Law's LL.B.s (its Course type may say Clinical too)
+LAW_CLINICAL = "Clinical"
 
 
 def course_category(value, credits=None, title="", flow=False, pg=False, law=False, sos=False):
@@ -330,12 +332,12 @@ def course_category(value, credits=None, title="", flow=False, pg=False, law=Fal
     category it stands for. A course with no credits is counted as non-credit
     by its zero, whichever category it sits in. A PG programme's course is
     one of the PG Course Matrix's six categories (PG_CATEGORIES). Law keeps
-    Optional and Honours in every batch, its LL.B. also Core (BA), Core (BBA) and
-    No Credit, and the current LL.M. (law=True, not "earlier") SEC (app/law.py); the School of
+    Optional and Honours in every batch, its LL.B. also Core (BA), Core (BBA),
+    Clinical and No Credit, and the current LL.M. (law=True, not "earlier") SEC (app/law.py); the School of
     Sciences keeps Major (DSE) and SEC (TD/PCL) (app/sos.py)."""
     if law and str(value or "").strip() in LAW_CHOICE:
         return str(value).strip()
-    if law and not pg and str(value or "").strip() in LAW_CORE + ("Mandatory Non-Credit Course",):
+    if law and not pg and str(value or "").strip() in LAW_CORE + (LAW_CLINICAL, "Mandatory Non-Credit Course"):
         return str(value).strip()
     if law is True and pg and str(value or "").strip() == "Skill Enhancement Courses (SEC)":
         return str(value).strip()
@@ -1499,8 +1501,16 @@ def credit_mode(department) -> str:
     return "flow" if default_flow(department) else "ugc"
 
 
+def is_law_department(department) -> bool:
+    """The Department of Law (not Allied Healthcare, which shares its No UGC rule)."""
+    name = str((department or {}).get("dept_name") or "")
+    return bool(re.search(r"\blaw\b", name, re.I)) and not re.search(r"allied\s+health", name, re.I)
+
+
 def is_flow(department) -> bool:
-    return credit_mode(department) == "flow"
+    """One flow, no UGC Table 2: the Office's rule — and always the Department of
+    Law, whose LL.B.s follow their Course Matrix (app/law.py)."""
+    return credit_mode(department) == "flow" or is_law_department(department)
 
 
 # a No UGC department's course categories: no Minor; Major as CC / Core,
@@ -1667,6 +1677,8 @@ def track_mode(department, programme=None) -> str:
     with track, Tracks and Sub-tracks are for BCA programmes only (any other
     programme files as UGC); No UGC with track gives every programme them."""
     mode = _department_track_mode(department)
+    if programme is not None and is_law_department(department):
+        return "flow_plain"            # Law's form, whatever the Office's rule (is_flow)
     if programme is not None and mode in NO_TRACK_MODE and not is_bca(programme):
         return NO_TRACK_MODE[mode]
     return mode

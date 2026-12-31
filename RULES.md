@@ -193,7 +193,7 @@ where the department has used it (7.8).
 **7.8 The LL.B.s (B.A. LL.B., B.B.A. LL.B., LL.B.) follow the B.A. LL.B. Course Matrix, in every batch.**
 - What went wrong: the LL.M. sheet's structure (DSE, specialisations) was given to the UG programmes too.
 - Rule: `ug_structure` in `app/law.py` decides the columns and the categories (Core (Law), Core (BA) or Core (BBA), AEC, SEC,
-  Internship, Optional, Honours, No Credit), for the page and the check. An old category, a DSE or a Minor is offered only
+  Internship, Clinical, Optional, Honours, No Credit), for the page and the check. An old category, a DSE or a Minor is offered only
   where a row was saved with it.
 - Test: `test_law_matrix.py::test_every_llb_and_batch_has_the_sheet_s_structure`
 - Test: `test_law_matrix.py::test_what_an_llb_saved_before_stays`
@@ -202,6 +202,12 @@ where the department has used it (7.8).
 - Rule: a course carries no credits by its category or by its Course type: `no_credit` in `app/law.py` and `lawNoCredit` in
   `stage.js`; change both together.
 - Test: `test_law_matrix.py::test_core_ba_course_type_and_stream_stay_as_chosen`
+- Test: `test_law_matrix.py::test_clinical_stays_as_chosen_and_counts`
+- What could go wrong: with Law on a UGC rule, or on No Honours, in the Office's rules, an LL.B. opens the ordinary form:
+  no Optional, no Clinical, no filled courses.
+- Rule: `is_flow` and `track_mode` in `app/schema.py` are always No UGC for the Department of Law; whatever reads the
+  department for them reads `dept_name` too.
+- Test: `test_law_matrix.py::test_the_llb_form_shows_whatever_the_office_s_rule`
 
 **7.9 The B.A. LL.B. sheet's courses are filled as 7.7: once, a batch at a time, no PO, what Law typed stays.**
 - Rule: `fill_curriculum_ug` and `lawFillUg` are the same rule. An earlier batch gets only its own semesters. One title may be

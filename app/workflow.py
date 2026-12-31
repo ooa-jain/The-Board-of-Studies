@@ -719,7 +719,7 @@ def _flow_for(submission, stage_key, programme):
         return False
     from .schema import batch_flow, is_flow, is_pg
     dept = get_db().departments.find_one({"dept_code": submission.get("dept_code")},
-                                         {"credit_rules": 1, "school": 1, "faculty": 1})
+                                         {"credit_rules": 1, "school": 1, "faculty": 1, "dept_name": 1})
     if earlier:
         return batch_flow(dept, programme.get("degree_level"))
     return is_flow(dept) and not is_pg(programme.get("degree_level"))
